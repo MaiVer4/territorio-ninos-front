@@ -11,6 +11,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TiendaService } from '../../../../core/services/tienda.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import {
   CompraOnlineRequest,
   CatalogoAtraccionOnline,
@@ -221,7 +222,7 @@ import {
               <div class="grid grid-cols-2 gap-2">
                 <div>
                   <label for="adulto-cel-input" class="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Celular
+                    Celular <span class="text-rose-600">*</span>
                   </label>
                   <input
                     id="adulto-cel-input"
@@ -233,7 +234,7 @@ import {
 
                 <div>
                   <label for="adulto-email-input" class="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Correo electrónico
+                    Correo electrónico <span class="text-rose-600">*</span>
                   </label>
                   <input
                     id="adulto-email-input"
@@ -267,7 +268,7 @@ import {
                 <span class="font-mono font-medium">\${{ tiendaService.subtotal() | number }} COP</span>
               </div>
               <div class="flex justify-between text-slate-600">
-                <span>Impuesto (IVA 19%):</span>
+                <span>Impuesto (IVA {{ tiendaService.porcentajeImpuesto() }}%):</span>
                 <span class="font-mono font-medium">\${{ tiendaService.impuestosEstimados() | number }} COP</span>
               </div>
               <div class="pt-2 border-t border-slate-200 flex justify-between items-baseline font-extrabold text-slate-900 text-sm">
@@ -317,7 +318,8 @@ import {
 })
 export class CarritoDrawerComponent {
   readonly tiendaService = inject(TiendaService);
-  private router = inject(Router);
+  private readonly router = inject(Router);
+  private readonly notificationService = inject(NotificationService);
 
   @Output() close = new EventEmitter<void>();
   @Output() configurarAtraccion = new EventEmitter<CatalogoAtraccionOnline>();
@@ -346,16 +348,20 @@ export class CarritoDrawerComponent {
     }
   }
 
-  documentoAdulto = '';
-  nombreAdulto = '';
-  telefonoAdulto = '';
-  correoAdulto = '';
-  honeypot = '';
+  readonly documentoAdulto = signal<string>('');
+  readonly nombreAdulto = signal<string>('');
+  readonly telefonoAdulto = signal<string>('');
+  readonly correoAdulto = signal<string>('');
+  readonly honeypot = signal<string>('');
+
+  private readonly emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   readonly formularioValido = computed(() => {
     return (
-      this.documentoAdulto.trim().length >= 4 &&
-      this.nombreAdulto.trim().length >= 3 &&
+      this.documentoAdulto().trim().length >= 4 &&
+      this.nombreAdulto().trim().length >= 3 &&
+      this.telefonoAdulto().trim().length >= 7 &&
+      this.emailRegex.test(this.correoAdulto().trim()) &&
       this.tiendaService.carrito().length > 0
     );
   });
@@ -374,8 +380,13 @@ export class CarritoDrawerComponent {
     this.mostrarPasarela.set(false);
     this.guardandoCompra.set(true);
 
-    const partesNombre = this.nombreAdulto.trim().split(' ');
-    const nombres = partesNombre.length > 1 ? partesNombre.slice(0, -1).join(' ') : this.nombreAdulto.trim();
+    const nombreTrim = this.nombreAdulto().trim();
+    const docTrim = this.documentoAdulto().trim();
+    const telTrim = this.telefonoAdulto().trim();
+    const correoTrim = this.correoAdulto().trim().toLowerCase();
+
+    const partesNombre = nombreTrim.split(/\s+/);
+    const nombres = partesNombre.length > 1 ? partesNombre.slice(0, -1).join(' ') : nombreTrim;
     const apellidos = partesNombre.length > 1 ? partesNombre.slice(-1).join(' ') : '-';
 
     const itemsDto: ItemCompraOnlineDTO[] = this.tiendaService.carrito().map((it) => ({
@@ -393,23 +404,23 @@ export class CarritoDrawerComponent {
     }));
 
     const req: CompraOnlineRequest = {
-      documento: this.documentoAdulto.trim(),
-      documentoAdulto: this.documentoAdulto.trim(),
-      nombres: nombres,
-      nombreAdulto: this.nombreAdulto.trim(),
-      apellidos: apellidos,
-      telefono: this.telefonoAdulto.trim() || '3001234567',
-      telefonoAdulto: this.telefonoAdulto.trim() || '3001234567',
-      correo: this.correoAdulto.trim() || 'cliente@parque.com',
-      correoAdulto: this.correoAdulto.trim() || 'cliente@parque.com',
+      documento: docTrim,
+      documentoAdulto: docTrim,
+      nombres,
+      nombreAdulto: nombreTrim,
+      apellidos,
+      telefono: telTrim,
+      telefonoAdulto: telTrim,
+      correo: correoTrim,
+      correoAdulto: correoTrim,
       metodoPago: resultado.metodo,
       codigoReferenciaPago: resultado.codigoReferencia,
       items: itemsDto,
-      website: this.honeypot || null
+      website: this.honeypot().trim() || null
     };
 
     this.tiendaService.procesarCompra(req).subscribe({
-      next: (res) => {
+      next: () => {
         this.guardandoCompra.set(false);
         this.cerrar();
         // Redirigir inmediatamente a la pantalla de presentación de boletas con QR
@@ -417,10 +428,11 @@ export class CarritoDrawerComponent {
       },
       error: (err) => {
         this.guardandoCompra.set(false);
-        alert(
+        this.notificationService.error(
           err.error?.detalles ||
           err.error?.mensaje ||
-          'Ocurrió un error al procesar la compra online. Por favor intenta nuevamente.'
+          'Ocurrió un error al procesar la compra online. Por favor intenta nuevamente.',
+          'Error en la compra'
         );
       }
     });

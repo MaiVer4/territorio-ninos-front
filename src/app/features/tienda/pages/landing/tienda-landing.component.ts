@@ -39,96 +39,93 @@ interface FaqItem {
     CarritoDrawerComponent
   ],
   template: `
-    <div class="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans flex flex-col selection:bg-emerald-500 selection:text-white scroll-smooth relative overflow-x-hidden">
+    <div class="min-h-screen bg-[#FFFDF9] text-slate-900 font-sans flex flex-col selection:bg-[#FF5733] selection:text-white scroll-smooth relative overflow-x-hidden">
 
-      <!-- 1. Top Announcement Bar (Ticker Oficial de Parque) -->
-      <aside aria-label="Aviso comercial" class="bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white text-[11px] font-black py-2.5 px-4 shadow-sm relative z-50">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] uppercase font-black tracking-wider">
-              <span class="w-2 h-2 rounded-full bg-emerald-300 motion-safe:animate-pulse"></span>
-              En Vivo
-            </span>
-            <span class="tracking-wide">🟢 PARQUE ABIERTO HOY • 1:00 PM – 8:00 PM</span>
+      <!-- 1. Top Announcement Bar (Doble Ticker: Coral + Navy) [Captura 1] -->
+      <aside aria-label="Aviso de aforo y medios de pago" class="w-full relative z-50">
+        <!-- Barra 1: Coral Vibrante (Horario y Acceso) -->
+        <div class="bg-[#FF5733] text-white text-[11px] sm:text-xs font-black py-2.5 px-4 text-center tracking-wider">
+          <div class="max-w-7xl mx-auto flex items-center justify-center gap-2">
+            <span>¡PARQUE ABIERTO HOY HASTA LAS 9:00 PM!</span>
+            <span class="hidden sm:inline">•</span>
+            <span class="hidden sm:inline font-bold">Compra en línea y entra directo sin filas en taquilla</span>
           </div>
-          <div class="flex items-center gap-4 text-emerald-100 font-extrabold text-[11px]">
-            <span class="hidden md:inline">⚡ Compra tus boletas en línea y entra directo con tu código QR</span>
-            <a href="#atracciones" class="text-white underline decoration-emerald-400 hover:text-emerald-200 transition-colors">
-              Comprar Boletas ↓
-            </a>
+        </div>
+        <!-- Barra 2: Navy Oscuro (Seguridad y Pagos) -->
+        <div class="bg-[#0B2545] text-slate-200 text-[10px] sm:text-[11px] font-bold py-1.5 px-4 text-center">
+          <div class="max-w-7xl mx-auto flex items-center justify-center gap-2">
+            <span>Pagos 100% seguros</span>
+            <span class="text-slate-400">con Nequi, PSE y Tarjetas</span>
           </div>
         </div>
       </aside>
 
-      <!-- 2. Navbar Comercial Flotante (Pill Design Estilo E-Commerce de Parques) -->
-      <header class="sticky top-4 z-40 max-w-7xl w-[94%] mx-auto my-2">
-        <div class="rounded-full bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+      <!-- 2. Navbar Principal sobre Fondo Crema Cálido [Captura 1] -->
+      <header class="w-full bg-[#FFFDF9] border-b border-[#F2ECE1] sticky top-0 z-40 transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-8 py-3.5 flex items-center justify-between gap-6">
           
-          <!-- Logo de Marca -->
-          <a routerLink="/tienda" class="flex items-center gap-2.5 group">
-            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-600 via-teal-500 to-amber-400 flex items-center justify-center text-white text-xl shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform duration-150">
-              🎪
+          <!-- Logo de Marca (Badge Amarillo + Tipografía Oficial) -->
+          <a routerLink="/tienda" class="flex items-center gap-3 group">
+            <div class="w-11 h-11 rounded-full bg-[#F5BA31] flex items-center justify-center text-slate-950 text-xl font-black shadow-sm group-hover:scale-105 transition-transform duration-150">
+              ✨
             </div>
             <div class="flex flex-col">
-              <span class="font-display font-black text-slate-950 text-base sm:text-lg tracking-tight leading-none">
-                Territorio de Niños
+              <span class="text-[10px] font-black uppercase tracking-widest text-[#FF5733] leading-tight">
+                TERRITORIO DE
               </span>
-              <span class="text-[10px] text-emerald-600 font-extrabold uppercase tracking-widest mt-0.5">
-                Tickets & Aventuras
-              </span>
+              <div class="flex items-baseline gap-1.5 leading-none">
+                <span class="font-display font-black text-xl sm:text-2xl text-[#0F2942] tracking-tight">
+                  NIÑOS
+                </span>
+                <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-400 hidden sm:inline">
+                  PARQUE DE AVENTURAS
+                </span>
+              </div>
             </div>
           </a>
 
           <!-- Navegación de Contenido -->
-          <nav class="hidden md:flex items-center gap-1 text-xs font-black text-slate-600 uppercase tracking-wider">
-            <a href="#atracciones" class="px-4 py-2 rounded-full hover:bg-slate-100/80 hover:text-emerald-700 transition-[background-color,color] duration-150">
-              Boletas
-            </a>
-            <a href="#como-funciona" class="px-4 py-2 rounded-full hover:bg-slate-100/80 hover:text-emerald-700 transition-[background-color,color] duration-150">
-              Cómo Funciona
-            </a>
-            <a href="#cumpleanos" class="px-4 py-2 rounded-full hover:bg-slate-100/80 hover:text-emerald-700 transition-[background-color,color] duration-150">
-              Cumpleaños
-            </a>
-            <a href="#ubicacion" class="px-4 py-2 rounded-full hover:bg-slate-100/80 hover:text-emerald-700 transition-[background-color,color] duration-150">
-              Ubicación
-            </a>
+          <nav class="hidden lg:flex items-center gap-6 text-xs font-black text-slate-700 tracking-wide">
+            <a href="#entradas" class="hover:text-[#FF5733] transition-colors">Atracciones</a>
+            <a href="#como-funciona" class="hover:text-[#FF5733] transition-colors">Cómo Funciona</a>
+            <a href="#cumpleanos" class="hover:text-[#FF5733] transition-colors">Cumpleaños</a>
+            <a href="#beneficios" class="hover:text-[#FF5733] transition-colors">Por Qué Elegirnos</a>
+            <a href="#preguntas" class="hover:text-[#FF5733] transition-colors">Preguntas</a>
+            <a href="#ubicacion" class="hover:text-[#FF5733] transition-colors">Ubicación</a>
           </nav>
 
-          <!-- Acciones Comerciales -->
-          <div class="flex items-center gap-2.5">
-            <!-- Botón Mis Boletos -->
+          <!-- Acciones Comerciales (Mis Boletos | Personal | Carrito Navy) -->
+          <div class="flex items-center gap-3">
             <a
               routerLink="/tienda/mis-boletos"
-              class="px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-full border border-slate-200/90 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-[transform,background-color,border-color] duration-150 enabled:active:scale-[0.96] flex items-center gap-1.5 shadow-2xs"
-              title="Consultar mis boletas compradas">
-              <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              class="flex items-center gap-1.5 text-xs font-extrabold text-[#0F2942] hover:text-[#FF5733] transition-colors px-2 py-1"
+              title="Consultar mis boletos comprados">
+              <svg class="w-4 h-4 text-[#0F2942]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
               </svg>
               <span class="hidden sm:inline">Mis Boletos</span>
             </a>
 
-            <!-- Acceso a Colaboradores -->
+            <span class="text-slate-300 font-light">|</span>
+
             <a
               routerLink="/login"
-              class="p-2 sm:px-3 sm:py-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-[background-color,color] duration-150 text-xs font-bold"
+              class="text-xs font-bold text-slate-600 hover:text-[#0F2942] transition-colors px-2 py-1"
               title="Acceso funcionarios y taquilla">
-              <span class="hidden sm:inline">Taquilla</span>
-              <span class="sm:hidden">🔑</span>
+              Personal
             </a>
 
-            <!-- Cesta de Compras -->
+            <!-- Botón Cesta Circular Navy con Badge Amarillo -->
             <button
               type="button"
               (click)="tiendaService.abrirCarrito()"
-              class="relative px-4 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-md shadow-slate-900/20 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96] flex items-center gap-2"
-              aria-label="Abrir carrito de compras">
-              <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              class="relative w-10 h-10 rounded-full bg-[#0F2942] hover:bg-[#0B2239] text-white flex items-center justify-center transition-[transform,background-color] duration-150 enabled:active:scale-[0.96] shadow-sm ml-1"
+              aria-label="Abrir cesta de compras">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
-              <span class="hidden sm:inline">Bolsa</span>
               @if (tiendaService.totalItems() > 0) {
-                <span class="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 font-black text-[11px] flex items-center justify-center motion-safe:animate-bounce">
+                <span class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#F5BA31] text-slate-950 font-black text-[11px] flex items-center justify-center shadow-xs">
                   {{ tiendaService.totalItems() }}
                 </span>
               }
@@ -138,937 +135,663 @@ interface FaqItem {
         </div>
       </header>
 
-      <!-- 3. Hero Section Interactivo: "Tickets para Parque de Aventuras" -->
-      <section class="relative pt-10 pb-16 sm:pt-16 sm:pb-24 overflow-hidden">
+      <!-- 3. Hero Section Atmosférico: "Pequeñas aventuras, grandes historias." [Captura 1] -->
+      <section class="relative bg-[#0C2340] text-white overflow-hidden">
         
-        <!-- Auras de Color y Resplandor Ambiental -->
-        <div class="absolute -top-32 -left-32 w-[520px] h-[520px] bg-emerald-300/30 rounded-full blur-[110px] pointer-events-none"></div>
-        <div class="absolute top-1/4 -right-32 w-[540px] h-[540px] bg-amber-200/30 rounded-full blur-[120px] pointer-events-none"></div>
-        <div class="absolute bottom-0 left-1/3 w-[450px] h-[450px] bg-teal-200/20 rounded-full blur-[100px] pointer-events-none"></div>
+        <!-- Fotografía de Fondo de Carrusel / Parque con Superposición Navy -->
+        <div class="absolute inset-0 z-0">
+          <img
+            src="https://images.unsplash.com/photo-1513151233558-d860c5398176?auto=format&fit=crop&w=1920&q=80"
+            alt="Niños en el parque de diversiones"
+            class="w-full h-full object-cover object-right lg:object-center opacity-40 mix-blend-luminosity transform scale-105" />
+          <div class="absolute inset-0 bg-gradient-to-r from-[#0C2340] via-[#0C2340]/85 to-transparent"></div>
+        </div>
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-            
-            <!-- Columna Izquierda: Copy Persuasivo y Llamado a la Acción -->
-            <div class="lg:col-span-6 space-y-6 text-center lg:text-left">
+        <div class="max-w-7xl mx-auto px-4 sm:px-8 pt-16 sm:pt-24 pb-20 relative z-10">
+          <div class="max-w-2xl space-y-6">
 
-              <!-- Badge Temático Oficial -->
-              <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-black uppercase tracking-wider">
-                <span>🎟️</span>
-                <span>Boletería Digital Oficial • Parque de Aventuras</span>
-              </div>
-
-              <!-- Titular Principal con Font Display -->
-              <h1 class="font-display text-4xl sm:text-6xl lg:text-[64px] font-black text-slate-950 tracking-tight leading-[1.06]">
-                Donde la diversión <br class="hidden sm:inline" />
-                <span class="bg-gradient-to-r from-emerald-600 via-teal-500 to-amber-500 bg-clip-text text-transparent">
-                  no hace filas
-                </span>
-              </h1>
-
-              <!-- Subtítulo Comercial -->
-              <p class="text-base sm:text-lg text-slate-600 font-medium leading-relaxed max-w-xl mx-auto lg:mx-0">
-                Elige tu atracción favorita, selecciona los minutos de juego y recibe tus boletos con código QR en tu celular al instante. ¡Tus pequeños entran directo sin filas en taquilla!
-              </p>
-
-              <!-- Botones de Acción (Pill Design) -->
-              <div class="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">
-                <a
-                  href="#atracciones"
-                  class="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-sm shadow-xl shadow-emerald-500/30 hover:shadow-emerald-500/40 enabled:active:scale-[0.96] transition-[transform,background-color,box-shadow] duration-150 flex items-center justify-center gap-2.5 group">
-                  <svg class="w-5 h-5 group-hover:scale-110 transition-transform duration-150" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
-                  </svg>
-                  <span>Ver Boletas y Atracciones</span>
-                  <span class="group-hover:translate-x-1 transition-transform duration-150">↓</span>
-                </a>
-
-                <a
-                  href="#cumpleanos"
-                  class="w-full sm:w-auto px-7 py-4 rounded-full bg-white hover:bg-slate-50 text-slate-800 font-extrabold text-sm border border-slate-200 shadow-xs enabled:active:scale-[0.96] transition-[transform,background-color] duration-150 flex items-center justify-center gap-2">
-                  <span>🎂 Fiestas y Cumpleaños</span>
-                </a>
-              </div>
-
-              <!-- Sellos de Confianza Social Proof -->
-              <div class="pt-6 border-t border-slate-200/70 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-extrabold text-slate-700">
-                <div class="flex items-center justify-center lg:justify-start gap-1.5">
-                  <span class="text-amber-500 text-sm">★★★★★</span>
-                  <span>4.9 (+2.4k familias)</span>
-                </div>
-                <div class="flex items-center justify-center lg:justify-start gap-1.5">
-                  <span>🛡️</span>
-                  <span>Operarios Calificados</span>
-                </div>
-                <div class="flex items-center justify-center lg:justify-start gap-1.5">
-                  <span>🧼</span>
-                  <span>Higiene Continua</span>
-                </div>
-                <div class="flex items-center justify-center lg:justify-start gap-1.5">
-                  <span>☕</span>
-                  <span>Padres Gratis + WiFi</span>
-                </div>
-              </div>
-
+            <!-- Pill de Diversión para Toda la Familia -->
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white text-[11px] font-black uppercase tracking-wider">
+              <span class="w-2 h-2 rounded-full bg-[#F5BA31]"></span>
+              <span>DIVERSIÓN PARA TODA LA FAMILIA</span>
             </div>
 
-            <!-- Columna Derecha: Configurador Interactivo de Pases de Aventura (Inspirado en Mockup Figma Make) -->
-            <div class="lg:col-span-6 flex justify-center">
-              <div class="relative w-full max-w-md">
-                
-                <!-- Resplandor Detrás del Boletero -->
-                <div class="absolute -inset-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 rounded-[38px] opacity-35 blur-xl"></div>
-                
-                <!-- Tarjeta Principal de Boleto Interactivo (Adventure Pass Builder) -->
-                <div class="relative rounded-[32px] bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 p-6 sm:p-7 text-white shadow-2xl border border-white/10 overflow-hidden">
-                  
-                  <!-- Muescas de Perforación Lateral Troqueladas -->
-                  <div class="absolute top-[68%] -left-3.5 w-7 h-7 rounded-full bg-[#F8FAFC] border-r border-slate-200/90 shadow-inner z-20"></div>
-                  <div class="absolute top-[68%] -right-3.5 w-7 h-7 rounded-full bg-[#F8FAFC] border-l border-slate-200/90 shadow-inner z-20"></div>
+            <!-- Titular Gigante: Pequeñas aventuras, grandes historias -->
+            <h1 class="font-display text-5xl sm:text-7xl lg:text-[76px] font-black tracking-tight leading-[1.02] text-white">
+              Pequeñas <br />
+              aventuras, <br />
+              <span class="text-[#F5BA31]">grandes</span> <br />
+              <span class="text-[#F5BA31]">historias.</span>
+            </h1>
 
-                  <!-- Header del Boleto -->
-                  <div class="flex items-center justify-between pb-4 border-b border-white/10">
-                    <div class="flex items-center gap-2">
-                      <span class="text-2xl">🎫</span>
-                      <div>
-                        <span class="font-display font-black text-sm uppercase tracking-wide block leading-none text-white">
-                          Configura tu Pase Digital
-                        </span>
-                        <span class="text-[10px] text-emerald-400 font-extrabold uppercase tracking-widest">
-                          Boletería Express en Vivo
-                        </span>
-                      </div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black border border-emerald-500/30">
-                      VÁLIDO HOY
-                    </span>
-                  </div>
+            <!-- Subtítulo Emocional -->
+            <p class="text-base sm:text-lg text-slate-200 font-medium leading-relaxed max-w-lg">
+              Un territorio creado para que los niños exploren, rían y vivan momentos que recordarán para siempre.
+            </p>
 
-                  <!-- Paso 1: Selecciona la Atracción Real -->
-                  <div class="py-4 space-y-3">
-                    <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300">
-                      1. Selecciona la Atracción
-                    </label>
+            <!-- Acciones Principales: Botón Coral + Checkmark -->
+            <div class="pt-4 flex flex-col sm:flex-row items-start sm:items-center gap-5">
+              <a
+                href="#entradas"
+                class="px-8 py-4 rounded-full bg-[#FF5733] hover:bg-[#E84A27] text-white font-black text-sm tracking-wide shadow-xl shadow-[#FF5733]/30 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96] flex items-center gap-2.5">
+                <span>Comprar boletos</span>
+                <span>→</span>
+              </a>
 
-                    <div class="grid grid-cols-3 gap-2">
-                      @for (atr of atraccionesReales(); track atr.id) {
-                        <button
-                          type="button"
-                          (click)="seleccionarAtraccionHero(atr)"
-                          [class]="atraccionHeroSeleccionada()?.id === atr.id
-                            ? 'bg-emerald-500 text-slate-950 font-black shadow-lg shadow-emerald-500/30 border-emerald-400'
-                            : 'bg-white/10 text-white hover:bg-white/15 border-white/10'"
-                          class="p-2.5 rounded-2xl border text-center transition-[transform,background-color,border-color] duration-150 enabled:active:scale-[0.96] flex flex-col items-center justify-center gap-1">
-                          <span class="text-lg">
-                            {{ atr.nombre.toLowerCase().includes('castillo') ? '🏰' : atr.nombre.toLowerCase().includes('arena') ? '🏖️' : '🏐' }}
-                          </span>
-                          <span class="text-[10px] font-extrabold leading-tight line-clamp-1">
-                            {{ atr.nombre }}
-                          </span>
-                        </button>
-                      }
-                    </div>
-                  </div>
-
-                  <!-- Paso 2: Selecciona la Duración / Tarifa -->
-                  @if (atraccionHeroSeleccionada(); as atrActual) {
-                    <div class="py-2 space-y-2.5">
-                      <div class="flex items-center justify-between text-[11px] font-black uppercase tracking-wider text-slate-300">
-                        <span>2. Duración / Modalidad</span>
-                        <span class="text-emerald-400 font-bold">
-                          {{ isPorTiempo(atrActual) ? '⏱️ Por Tiempo' : '🎯 Por Caídas' }}
-                        </span>
-                      </div>
-
-                      <div class="grid grid-cols-2 gap-2">
-                        @if (isPorTiempo(atrActual) && atrActual.tarifasTiempo.length > 0) {
-                          @for (t of atrActual.tarifasTiempo; track t.id) {
-                            <button
-                              type="button"
-                              (click)="seleccionarTarifaHero(t)"
-                              [class]="tarifaHeroSeleccionada()?.id === t.id
-                                ? 'bg-white text-slate-950 font-black shadow-md border-white'
-                                : 'bg-white/10 text-slate-200 hover:bg-white/15 border-white/10 font-bold'"
-                              class="p-2.5 rounded-2xl border text-left transition-[transform,background-color,border-color] duration-150 enabled:active:scale-[0.96] flex items-center justify-between">
-                              <span class="text-xs">⏱️ {{ t.duracionMinutos }} min</span>
-                              <span class="font-mono text-xs font-black text-emerald-400">
-                                \${{ t.precio | number }}
-                              </span>
-                            </button>
-                          }
-                        } @else if (!isPorTiempo(atrActual) && atrActual.tarifasEvento.length > 0) {
-                          @for (t of atrActual.tarifasEvento; track t.id) {
-                            <button
-                              type="button"
-                              (click)="seleccionarTarifaHero(t)"
-                              [class]="tarifaHeroSeleccionada()?.id === t.id
-                                ? 'bg-white text-slate-950 font-black shadow-md border-white'
-                                : 'bg-white/10 text-slate-200 hover:bg-white/15 border-white/10 font-bold'"
-                              class="p-2.5 rounded-2xl border text-left transition-[transform,background-color,border-color] duration-150 enabled:active:scale-[0.96] flex items-center justify-between">
-                              <span class="text-xs">🎯 {{ t.intentos }} caídas</span>
-                              <span class="font-mono text-xs font-black text-emerald-400">
-                                \${{ t.precio | number }}
-                              </span>
-                            </button>
-                          }
-                        } @else {
-                          <div class="col-span-2 p-2.5 rounded-2xl bg-white/10 text-xs font-extrabold text-slate-200 flex items-center justify-between">
-                            <span>Tarifa estándar recomendada</span>
-                            <span class="font-mono text-emerald-400 font-black">
-                              \${{ calcularPrecioDesde(atrActual) | number }} COP
-                            </span>
-                          </div>
-                        }
-                      </div>
-                    </div>
-                  }
-
-                  <!-- Paso 3: Selector de Cantidad de Boletas -->
-                  <div class="pt-3 pb-4 flex items-center justify-between">
-                    <span class="text-xs font-black uppercase tracking-wider text-slate-300">
-                      3. Cantidad de Niños
-                    </span>
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        (click)="disminuirCantidadHero()"
-                        [disabled]="cantidadHero() <= 1"
-                        class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-40 text-white font-black text-sm flex items-center justify-center transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
-                        -
-                      </button>
-                      <span class="w-7 text-center font-mono font-black text-white text-base">
-                        {{ cantidadHero() }}
-                      </span>
-                      <button
-                        type="button"
-                        (click)="aumentarCantidadHero()"
-                        [disabled]="cantidadHero() >= 5"
-                        class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 disabled:opacity-40 text-white font-black text-sm flex items-center justify-center transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
-                        +
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Línea Punteada de Perforación de Boleto -->
-                  <div class="border-b-2 border-dashed border-white/20 my-2 -mx-7 relative z-10"></div>
-
-                  <!-- Resumen en Vivo del Pase y Botón de Compra Directa -->
-                  <div class="pt-3 space-y-3.5">
-                    <div class="flex items-center justify-between">
-                      <div>
-                        <span class="text-[10px] uppercase font-bold text-slate-400 block">Total a Pagar</span>
-                        <span class="text-2xl font-black font-mono text-white tracking-tight">
-                          \${{ totalHeroCalculado() | number }} <span class="text-xs font-sans text-emerald-400">COP</span>
-                        </span>
-                      </div>
-                      <div class="text-right text-[11px] text-slate-300 font-extrabold">
-                        <span>Acompañante adulto:</span>
-                        <strong class="text-emerald-400 block font-black">¡GRATIS!</strong>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        (click)="agregarDesdeHero()"
-                        class="col-span-2 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/25 transition-[transform,background-color,box-shadow] duration-150 enabled:active:scale-[0.96] flex items-center justify-center gap-2">
-                        <svg class="w-4 h-4 text-slate-950" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                        </svg>
-                        <span>Agregar Boleta a la Bolsa</span>
-                      </button>
-                    </div>
-                  </div>
-
-                </div>
+              <div class="flex items-center gap-2 text-xs font-extrabold text-slate-200">
+                <span class="text-emerald-400 font-black">✓</span>
+                <span>Entrada inmediata</span>
               </div>
             </div>
 
           </div>
         </div>
+
+        <!-- Barra Inferior de 4 Métricas (Translucent Navy Glass) [Captura 1] -->
+        <div class="relative z-10 border-t border-white/10 bg-[#0B1E34]/80 backdrop-blur-md">
+          <div class="max-w-7xl mx-auto px-4 sm:px-8 py-5 grid grid-cols-2 lg:grid-cols-4 gap-6 text-white text-xs">
+            
+            <!-- 1. Horario -->
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-base shrink-0">
+                🕒
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">HOY</span>
+                <strong class="font-black text-xs sm:text-sm text-white">10:00 AM – 9:00 PM</strong>
+              </div>
+            </div>
+
+            <!-- 2. Ubicación -->
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-base shrink-0">
+                📍
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">ESTAMOS EN</span>
+                <strong class="font-black text-xs sm:text-sm text-white">Cali, Colombia</strong>
+              </div>
+            </div>
+
+            <!-- 3. Rango de Edad -->
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-base shrink-0">
+                👥
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">PERFECTO PARA</span>
+                <strong class="font-black text-xs sm:text-sm text-white">Niños de 2 a 12 años</strong>
+              </div>
+            </div>
+
+            <!-- 4. Compra Tranquila -->
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-base shrink-0">
+                🛡️
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">COMPRA TRANQUILA</span>
+                <strong class="font-black text-xs sm:text-sm text-white">Cambios hasta 24 h antes</strong>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
       </section>
 
-      <!-- 4. Vitrina E-Commerce de Boletos Troquelados (Atracciones Reales) -->
-      <section id="atracciones" class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-14 sm:py-20 relative">
+      <!-- 4. Módulo Split de Compra de Entradas [Captura 2] -->
+      <section id="entradas" class="py-16 sm:py-24 max-w-7xl mx-auto px-4 sm:px-8 w-full">
         
-        <!-- Encabezado de Sección y Píldoras de Filtro -->
-        <div class="space-y-6 mb-10">
-          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <span class="text-xs font-black uppercase tracking-widest text-emerald-700 block mb-1">
-                Catálogo Oficial en Tiempo Real
-              </span>
-              <h2 class="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                Elige tus Boletas de Aventura
-              </h2>
-              <p class="text-xs sm:text-sm text-slate-500 font-medium mt-1">
-                Pases oficiales troquelados para cada atracción. Selecciona la duración, ajusta la cantidad y agrégalas a tu bolsa con un clic.
-              </p>
-            </div>
-
-            <!-- Botón de Actualizar Aforo -->
-            <button
-              type="button"
-              (click)="recargarCatalogo()"
-              class="self-start sm:self-auto px-4 py-2 rounded-full border border-slate-200/90 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-2 shadow-2xs transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]"
-              title="Consultar cupos en tiempo real">
-              <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              <span>Actualizar Aforo</span>
-            </button>
+        <!-- Encabezado de la Sección -->
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+          <div class="space-y-2">
+            <span class="text-xs font-black uppercase tracking-widest text-[#FF5733] block">
+              TU AVENTURA COMIENZA AQUÍ
+            </span>
+            <h2 class="font-display text-4xl sm:text-5xl font-black text-[#0F2942] tracking-tight">
+              Elige tu entrada <br class="hidden sm:inline" />
+              y prepárate para jugar
+            </h2>
           </div>
-
-          <!-- Píldoras de Filtro Horizontal (Mobile Touch-Friendly) -->
-          <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-            <button
-              type="button"
-              (click)="filtroActivo.set('TODAS')"
-              [class]="filtroActivo() === 'TODAS'
-                ? 'bg-slate-900 text-white shadow-md shadow-slate-900/20'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'"
-              class="px-5 py-2.5 rounded-full text-xs font-black shrink-0 transition-[transform,background-color,color] duration-150 enabled:active:scale-[0.96] flex items-center gap-1.5">
-              <span>🎟️ Todas las Boletas</span>
-              <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-white font-mono">
-                {{ totalAtracciones() }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              (click)="filtroActivo.set('TIEMPO')"
-              [class]="filtroActivo() === 'TIEMPO'
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'"
-              class="px-4 py-2.5 rounded-full text-xs font-black shrink-0 transition-[transform,background-color,color] duration-150 enabled:active:scale-[0.96] flex items-center gap-1.5">
-              <span>⏱️ Por Tiempo</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="filtroActivo.set('CAIDAS')"
-              [class]="filtroActivo() === 'CAIDAS'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'"
-              class="px-4 py-2.5 rounded-full text-xs font-black shrink-0 transition-[transform,background-color,color] duration-150 enabled:active:scale-[0.96] flex items-center gap-1.5">
-              <span>🎯 Por Caídas</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="filtroActivo.set('PEQUENOS')"
-              [class]="filtroActivo() === 'PEQUENOS'
-                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'"
-              class="px-4 py-2.5 rounded-full text-xs font-black shrink-0 transition-[transform,background-color,color] duration-150 enabled:active:scale-[0.96] flex items-center gap-1.5">
-              <span>🧸 Primera Infancia (0-3 años)</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="filtroActivo.set('GRANDES')"
-              [class]="filtroActivo() === 'GRANDES'
-                ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
-                : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'"
-              class="px-4 py-2.5 rounded-full text-xs font-black shrink-0 transition-[transform,background-color,color] duration-150 enabled:active:scale-[0.96] flex items-center gap-1.5">
-              <span>🚀 Exploradores (4+ años)</span>
-            </button>
-          </div>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium max-w-md leading-relaxed">
+            Compra ahora, recibe tus boletos en el correo y muéstralos desde tu celular al llegar. Así de fácil.
+          </p>
         </div>
 
-        <!-- Estado de Carga -->
-        @if (tiendaService.cargandoCatalogo()) {
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            @for (item of [1, 2, 3]; track item) {
-              <div class="h-96 rounded-[32px] bg-slate-200/70 motion-safe:animate-pulse"></div>
-            }
-          </div>
-        } @else if (atraccionesFiltradas().length === 0) {
-          <!-- Estado Vacío -->
-          <div class="p-12 text-center rounded-[32px] bg-white border border-slate-200/80 space-y-3">
-            <span class="text-4xl">🎪</span>
-            <h3 class="font-display font-black text-lg text-slate-900">No encontramos atracciones con este filtro</h3>
-            <p class="text-xs text-slate-500 max-w-sm mx-auto">
-              Prueba seleccionando la categoría "Todas las Boletas" para ver todas las atracciones del parque.
-            </p>
-            <button
-              type="button"
-              (click)="filtroActivo.set('TODAS')"
-              class="px-5 py-2.5 rounded-full bg-emerald-600 text-white font-black text-xs hover:bg-emerald-700 transition-colors">
-              Mostrar Todas las Boletas
-            </button>
-          </div>
-        } @else {
-          <!-- Grilla de Tarjetas de Boleto Troquelado (Voucher Ticket Style) -->
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            @for (atr of atraccionesFiltradas(); track atr.id) {
-              <div
-                class="group relative rounded-[32px] bg-white border border-slate-200/90 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hover:shadow-[0_20px_45px_-10px_rgba(0,0,0,0.12)] transition-[transform,box-shadow] duration-200 flex flex-col justify-between overflow-hidden">
+        <!-- Tarjeta Dividida (Split Card: Blanca a la Izquierda / Navy a la Derecha) [Captura 2] -->
+        <div class="max-w-5xl mx-auto rounded-[32px] sm:rounded-[36px] bg-white border border-[#EFE8DC] shadow-[0_20px_60px_-15px_rgba(15,41,66,0.12)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
 
-                <!-- Muescas de Perforación Lateral Troqueladas -->
-                <div class="absolute top-[48%] -left-3.5 w-7 h-7 rounded-full bg-[#F8FAFC] border-r border-slate-200/90 shadow-inner z-20"></div>
-                <div class="absolute top-[48%] -right-3.5 w-7 h-7 rounded-full bg-[#F8FAFC] border-l border-slate-200/90 shadow-inner z-20"></div>
-
-                <div>
-                  <!-- Banner Visual Temático con Zoom y Badges Flotantes -->
-                  <div class="relative h-48 bg-slate-950 overflow-hidden">
-                    <img
-                      [src]="obtenerImagenAtraccion(atr)"
-                      [alt]="atr.nombre"
-                      (error)="onImageError($event, atr)"
-                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out opacity-90" />
-
-                    <!-- Gradiente de Contraste para Badges -->
-                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent"></div>
-
-                    <!-- Badges Flotantes Superiores en Cristal (Glassmorphism) -->
-                    <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
-                      <!-- Badge Categoría Correcta (Por Tiempo vs Por Caídas) -->
-                      <span
-                        [class]="isPorTiempo(atr)
-                          ? 'bg-emerald-600/95 text-white'
-                          : 'bg-indigo-600/95 text-white'"
-                        class="px-3.5 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider backdrop-blur-md shadow-md">
-                        {{ isPorTiempo(atr) ? '⏱️ Por Tiempo' : '🎯 Por Caídas' }}
-                      </span>
-
-                      <!-- Badge Aforo en Vivo -->
-                      @if (atr.cuposLibres > 0) {
-                        <span class="px-3 py-1.5 rounded-full text-[11px] font-black bg-emerald-500/90 text-white backdrop-blur-md shadow-md flex items-center gap-1.5">
-                          <span class="w-2 h-2 rounded-full bg-white motion-safe:animate-pulse"></span>
-                          <span>{{ atr.cuposLibres }} cupos</span>
-                        </span>
-                      } @else {
-                        <span class="px-3 py-1.5 rounded-full text-[11px] font-black bg-amber-500/95 text-slate-950 backdrop-blur-md shadow-md">
-                          Lleno · {{ textoIngresoCatalogo(atr) }}
-                        </span>
-                      }
-                    </div>
-
-                    <!-- Badges Flotantes Inferiores sobre Imagen -->
-                    <div class="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-2 pointer-events-none">
-                      <!-- Nombre de la Atracción Real -->
-                      <div class="max-w-[70%]">
-                        <span class="text-[9px] uppercase font-black tracking-widest text-emerald-300 block mb-0.5">
-                          Pase de Aventura
-                        </span>
-                        <h3 class="font-display text-xl font-black text-white leading-tight drop-shadow-md">
-                          {{ atr.nombre }}
-                        </h3>
-                      </div>
-
-                      <!-- Chip de Precio Base Flotante en Cristal -->
-                      <div class="px-3 py-1.5 rounded-full bg-white/95 backdrop-blur-md text-slate-950 font-black shadow-lg text-right flex items-baseline gap-1">
-                        <span class="text-[9px] uppercase font-extrabold text-slate-500">Desde</span>
-                        <span class="text-sm font-black font-mono text-emerald-700">
-                          \${{ calcularPrecioDesde(atr) | number }}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Línea Punteada Troquelada de Separación de Pase -->
-                  <div class="border-b-2 border-dashed border-slate-200/90 my-0 relative z-10"></div>
-
-                  <!-- Cuerpo del Boleto: Selector de Duración, Tiempos y Precios -->
-                  <div class="p-6 space-y-4">
-                    
-                    <!-- Chips de Especificaciones (Edad, Aforo y Categoría) -->
-                    <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold text-slate-600">
-                      <span class="inline-flex items-center gap-1.5 bg-slate-100 px-3 py-1 rounded-full">
-                        <span>👶</span>
-                        <span>{{ atr.edadMinima }} a {{ atr.edadMaxima }} años</span>
-                      </span>
-
-                      <span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full">
-                        <span>👥</span>
-                        <span>Máx. {{ atr.capacidadMaxima }} niños</span>
-                      </span>
-                    </div>
-
-                    <!-- Selector Interactivo de Duración / Tarifa en la Tarjeta -->
-                    <div class="space-y-2">
-                      <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
-                        {{ isPorTiempo(atr) ? 'Selecciona la duración de juego:' : 'Selecciona el paquete de caídas:' }}
-                      </span>
-
-                      <div class="grid grid-cols-2 gap-2">
-                        @if (isPorTiempo(atr)) {
-                          @if (atr.tarifasTiempo.length > 0) {
-                            @for (tarifa of atr.tarifasTiempo; track tarifa.id) {
-                              <button
-                                type="button"
-                                (click)="seleccionarTarifaEnTarjeta(atr.id, tarifa)"
-                                [class]="obtenerTarifaSeleccionada(atr)?.id === tarifa.id
-                                  ? 'border-emerald-600 bg-emerald-50/90 text-emerald-950 ring-2 ring-emerald-500/20 font-black'
-                                  : 'border-slate-200/80 hover:border-slate-300 bg-slate-50/60 text-slate-700 font-bold'"
-                                class="p-2.5 rounded-2xl border text-left transition-[transform,background-color,border-color] duration-150 enabled:active:scale-[0.96] flex items-center justify-between">
-                                <span class="text-xs">⏱️ {{ tarifa.duracionMinutos }}m</span>
-                                <span class="font-mono text-xs font-black text-emerald-700">
-                                  \${{ tarifa.precio | number }}
-                                </span>
-                              </button>
-                            }
-                          } @else {
-                            <div class="col-span-2 p-2.5 rounded-2xl bg-emerald-50 text-emerald-900 border border-emerald-200 flex items-center justify-between text-xs font-black">
-                              <span>⏱️ {{ atr.duracionRecomendadaMinutos || 15 }} minutos</span>
-                              <span class="font-mono">\${{ calcularPrecioDesde(atr) | number }} COP</span>
-                            </div>
-                          }
-                        } @else {
-                          @if (atr.tarifasEvento.length > 0) {
-                            @for (tarifa of atr.tarifasEvento; track tarifa.id) {
-                              <button
-                                type="button"
-                                (click)="seleccionarTarifaEnTarjeta(atr.id, tarifa)"
-                                [class]="obtenerTarifaSeleccionada(atr)?.id === tarifa.id
-                                  ? 'border-indigo-600 bg-indigo-50/90 text-indigo-950 ring-2 ring-indigo-500/20 font-black'
-                                  : 'border-slate-200/80 hover:border-slate-300 bg-slate-50/60 text-slate-700 font-bold'"
-                                class="p-2.5 rounded-2xl border text-left transition-[transform,background-color,border-color] duration-150 enabled:active:scale-[0.96] flex items-center justify-between">
-                                <span class="text-xs">🎯 {{ tarifa.intentos }} caídas</span>
-                                <span class="font-mono text-xs font-black text-indigo-700">
-                                  \${{ tarifa.precio | number }}
-                                </span>
-                              </button>
-                            }
-                          } @else {
-                            <div class="col-span-2 p-2.5 rounded-2xl bg-indigo-50 text-indigo-900 border border-indigo-200 flex items-center justify-between text-xs font-black">
-                              <span>🎯 1 caída / intento</span>
-                              <span class="font-mono">\${{ calcularPrecioDesde(atr) | number }} COP</span>
-                            </div>
-                          }
-                        }
-                      </div>
-                    </div>
-
-                    <!-- Control de Cantidad y Subtotal de la Tarjeta -->
-                    <div class="pt-2 flex items-center justify-between border-t border-slate-100">
-                      <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Subtotal</span>
-                        <span class="font-display font-black text-xl text-slate-900 font-mono">
-                          \${{ obtenerSubtotalTarjeta(atr) | number }} <span class="text-[10px] text-slate-400 font-sans">COP</span>
-                        </span>
-                      </div>
-
-                      <div class="flex items-center gap-2">
-                        <button
-                          type="button"
-                          (click)="cambiarCantidadTarjeta(atr.id, -1)"
-                          [disabled]="obtenerCantidadTarjeta(atr.id) <= 1"
-                          class="w-8 h-8 rounded-xl border border-slate-200 bg-white text-slate-700 font-black text-sm flex items-center justify-center disabled:opacity-40 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
-                          -
-                        </button>
-                        <span class="w-6 text-center font-mono font-black text-slate-900 text-sm">
-                          {{ obtenerCantidadTarjeta(atr.id) }}
-                        </span>
-                        <button
-                          type="button"
-                          (click)="cambiarCantidadTarjeta(atr.id, 1)"
-                          [disabled]="obtenerCantidadTarjeta(atr.id) >= 5"
-                          class="w-8 h-8 rounded-xl border border-slate-200 bg-white text-slate-700 font-black text-sm flex items-center justify-center disabled:opacity-40 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
-                          +
-                        </button>
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-
-                <!-- Botones de Acción (Pill Design) -->
-                <div class="p-6 pt-0 space-y-2">
-                  <div class="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      (click)="abrirModalNormas(atr)"
-                      class="py-3 px-2 rounded-full border border-slate-200/90 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-[transform,background-color] duration-150 enabled:active:scale-[0.96] flex items-center justify-center gap-1 shadow-2xs"
-                      title="Ver normas y reglas de seguridad">
-                      <span>Normas</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      (click)="agregarDirectoDesdeTarjeta(atr)"
-                      class="col-span-2 py-3 px-4 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xs shadow-md shadow-emerald-500/25 transition-[transform,background-color,box-shadow] duration-150 enabled:active:scale-[0.96] flex items-center justify-center gap-1.5">
-                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                      </svg>
-                      <span>Agregar a la Bolsa</span>
-                    </button>
-                  </div>
-
+          <!-- Columna Izquierda (Configurador y Beneficios) -->
+          <div class="lg:col-span-7 p-6 sm:p-10 space-y-6 flex flex-col justify-between">
+            
+            <div class="space-y-5">
+              <!-- Selector Rápido de Atracción Real -->
+              <div class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                @for (atr of atraccionesReales(); track atr.id) {
                   <button
                     type="button"
-                    (click)="abrirModalAtraccion(atr)"
-                    class="w-full py-2 text-[11px] font-bold text-slate-500 hover:text-emerald-700 transition-colors text-center block">
-                    ⚙️ Personalizar nombre del menor antes de agregar
+                    (click)="seleccionarAtraccionHero(atr)"
+                    [class]="atraccionHeroSeleccionada()?.id === atr.id
+                      ? 'bg-[#0F2942] text-white shadow-sm'
+                      : 'bg-slate-100 hover:bg-slate-200/70 text-slate-700'"
+                    class="px-4 py-2 rounded-full text-xs font-black shrink-0 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
+                    {{ atr.nombre }}
                   </button>
+                }
+              </div>
+
+              <!-- Cabecera de la Entrada Seleccionada -->
+              <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-slate-100 pb-5">
+                <div>
+                  <span class="inline-block px-3 py-1 rounded-full bg-[#E6F7F2] text-[#0F766E] text-[10px] font-black uppercase tracking-wider mb-2">
+                    MÁS ELEGIDO
+                  </span>
+                  <h3 class="font-display text-2xl sm:text-3xl font-black text-[#0F2942]">
+                    {{ atraccionHeroSeleccionada()?.nombre || 'Entrada Aventura' }}
+                  </h3>
+                  <p class="text-xs text-slate-500 font-medium mt-0.5">
+                    Acceso de juego seguro · Atracciones acolchadas oficiales
+                  </p>
                 </div>
 
+                <div class="text-left sm:text-right">
+                  <span class="text-[10px] uppercase font-bold text-slate-400 block">Desde</span>
+                  <span class="font-display font-black text-2xl text-[#0F2942]">
+                    \${{ precioUnitarioHero() | number }}
+                  </span>
+                  <span class="text-[10px] text-slate-400 font-medium block">por menor</span>
+                </div>
               </div>
-            }
+
+              <!-- Selector de Duración / Tarifa en Píldoras -->
+              @if (atraccionHeroSeleccionada(); as atrActual) {
+                <div class="space-y-2">
+                  <span class="text-[11px] font-black uppercase tracking-wider text-slate-500 block">
+                    Selecciona los minutos de diversión:
+                  </span>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    @for (t of atrActual.tarifasTiempo; track t.id) {
+                      <button
+                        type="button"
+                        (click)="seleccionarTarifaHero(t)"
+                        [class]="tarifaHeroSeleccionada()?.id === t.id
+                          ? 'border-[#0F2942] bg-[#0F2942] text-white font-black'
+                          : 'border-slate-200 hover:border-slate-300 bg-white text-slate-700 font-bold'"
+                        class="p-2.5 rounded-2xl border text-center transition-[transform,background-color,border-color] duration-150 enabled:active:scale-[0.96] flex flex-col items-center">
+                        <span class="text-xs">⏱️ {{ t.duracionMinutos }} min</span>
+                        <span class="text-[11px] opacity-90">\${{ t.precio | number }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <!-- 4 Beneficios con Checks [Captura 2] -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs font-bold text-slate-700">
+                <div class="flex items-center gap-2">
+                  <span class="text-[#FF5733] font-black">✓</span>
+                  <span>Entrada sin filas</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[#FF5733] font-black">✓</span>
+                  <span>Acompañante adulto GRATIS</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[#FF5733] font-black">✓</span>
+                  <span>Zona de juegos libre</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[#FF5733] font-black">✓</span>
+                  <span>Cambio de fecha flexible</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Caja Beige de Fecha y Stepper de Cantidad [Captura 2] -->
+            <div class="p-4 rounded-2xl bg-[#FBF7EE] border border-[#EFE7D8] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="text-xl">📅</span>
+                <div>
+                  <strong class="font-black text-xs text-[#0F2942] block">Visita cuando quieras</strong>
+                  <span class="text-[11px] text-slate-500 font-medium">Válido por 90 días</span>
+                </div>
+              </div>
+
+              <!-- Stepper Circular Navy -->
+              <div class="flex items-center gap-3 self-end sm:self-auto">
+                <button
+                  type="button"
+                  (click)="disminuirCantidadHero()"
+                  [disabled]="cantidadHero() <= 1"
+                  class="w-9 h-9 rounded-full bg-[#0F2942] text-white disabled:opacity-30 font-black text-sm flex items-center justify-center transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
+                  −
+                </button>
+                <span class="font-display font-black text-sm text-[#0F2942] tabular-nums">
+                  {{ cantidadHero() }} {{ cantidadHero() === 1 ? 'boleto' : 'boletos' }}
+                </span>
+                <button
+                  type="button"
+                  (click)="aumentarCantidadHero()"
+                  [disabled]="cantidadHero() >= 5"
+                  class="w-9 h-9 rounded-full bg-[#0F2942] text-white disabled:opacity-30 font-black text-sm flex items-center justify-center transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
+                  +
+                </button>
+              </div>
+            </div>
+
           </div>
-        }
+
+          <!-- Columna Derecha (Navy "Tu Cesta" con Botón Amarillo) [Captura 2] -->
+          <div class="lg:col-span-5 bg-[#0F2942] p-6 sm:p-10 text-white flex flex-col justify-between space-y-8">
+            
+            <div class="space-y-6">
+              <!-- Header Cesta -->
+              <div class="flex items-center justify-between border-b border-white/10 pb-4">
+                <span class="text-xs font-black uppercase tracking-widest text-slate-300">
+                  TU CESTA
+                </span>
+                <span class="text-sm">🛍️</span>
+              </div>
+
+              <!-- Resumen de Boletos -->
+              <div class="space-y-3 text-xs">
+                <div class="flex items-center justify-between font-bold">
+                  <span>{{ atraccionHeroSeleccionada()?.nombre || 'Entrada Aventura' }} × {{ cantidadHero() }}</span>
+                  <span class="font-mono">\${{ totalHeroCalculado() | number }}</span>
+                </div>
+                <div class="flex items-center justify-between text-slate-400 font-medium">
+                  <span>Servicio</span>
+                  <span class="text-emerald-400 font-bold">Gratis</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Total y Botón de Pago -->
+            <div class="space-y-4 pt-6 border-t border-white/10">
+              <div class="flex items-baseline justify-between">
+                <span class="text-sm font-bold text-slate-300">Total</span>
+                <span class="font-display font-black text-3xl sm:text-4xl text-white font-mono tracking-tight">
+                  \${{ totalHeroCalculado() | number }}
+                </span>
+              </div>
+
+              <!-- Botón Amarillo de Pago [Captura 2] -->
+              <button
+                type="button"
+                (click)="agregarDesdeHero()"
+                class="w-full py-4 px-6 rounded-full bg-[#F5BA31] hover:bg-[#E8AF2A] text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-[#F5BA31]/20 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96] flex items-center justify-center gap-2">
+                <span>Continuar al pago</span>
+                <span>→</span>
+              </button>
+
+              <div class="flex items-center justify-center gap-2 text-[10px] font-bold text-slate-400">
+                <span>🛡️</span>
+                <span>Pago cifrado y 100% seguro</span>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
 
       </section>
 
-      <!-- 5. Paso a Paso: Cómo Funciona en 3 Pasos (Proceso E-Commerce Lúdico) -->
-      <section id="como-funciona" class="bg-white py-16 sm:py-24 border-y border-slate-200/80 relative">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
+      <!-- 5. Vitrina de Atracciones con Tarjetas en Bloques de Color [Captura 3] -->
+      <section class="bg-[#0C2340] py-16 sm:py-24 text-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-12">
           
-          <div class="text-center max-w-2xl mx-auto space-y-2">
-            <span class="text-xs font-black uppercase tracking-widest text-emerald-700">Simple, Rápido y Seguro</span>
-            <h2 class="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-              ¿Cómo Comprar y Entrar en 3 Pasos?
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-500 font-medium">
-              Diseñado para que los padres compren en minutos desde el carro o el transporte antes de llegar.
+          <!-- Encabezado de la Vitrina -->
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div class="space-y-2">
+              <span class="text-xs font-black uppercase tracking-widest text-[#F5BA31] block">
+                HAY UN MUNDO POR DESCUBRIR
+              </span>
+              <h2 class="font-display text-4xl sm:text-6xl font-black text-white tracking-tight">
+                Diversión a su medida
+              </h2>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-300 font-medium max-w-md leading-relaxed">
+              Atracciones seguras, diseñadas para despertar la curiosidad, la imaginación y muchas sonrisas.
             </p>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <!-- Grilla de Tarjetas Monocromáticas con Gráficos [Captura 3] -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+            <!-- Tarjeta 01: Coral (CASTILLO MÁGICO) -->
+            <div
+              (click)="seleccionarAtraccionPorNombre('CASTILLO')"
+              class="group relative rounded-[32px] bg-[#FF5733] p-7 text-white flex flex-col justify-between min-h-[360px] cursor-pointer shadow-lg hover:-translate-y-1.5 transition-all duration-200 overflow-hidden">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black opacity-80 font-mono">01</span>
+                <span class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-sm font-black group-hover:scale-110 transition-transform">→</span>
+              </div>
+
+              <!-- Gráfico Concétrico Central -->
+              <div class="flex items-center justify-center py-6">
+                <div class="w-28 h-28 rounded-full border-8 border-white/20 flex items-center justify-center">
+                  <div class="w-16 h-16 rounded-full bg-white/30"></div>
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <h3 class="font-display text-2xl font-black text-white leading-tight">Castillo Mágico</h3>
+                <p class="text-xs text-white/90 font-medium">Para soñar en grande</p>
+              </div>
+            </div>
+
+            <!-- Tarjeta 02: Menta / Cyan (PISCINA DE PELOTAS) -->
+            <div
+              (click)="seleccionarAtraccionPorNombre('PELOTA')"
+              class="group relative rounded-[32px] bg-[#38B2AC] p-7 text-white flex flex-col justify-between min-h-[360px] cursor-pointer shadow-lg hover:-translate-y-1.5 transition-all duration-200 overflow-hidden">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black opacity-80 font-mono">02</span>
+                <span class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-sm font-black group-hover:scale-110 transition-transform">→</span>
+              </div>
+
+              <!-- Gráfico de Cruz Central -->
+              <div class="flex items-center justify-center py-6">
+                <div class="w-28 h-28 rounded-full border-4 border-white/30 flex items-center justify-center relative">
+                  <div class="w-full h-0.5 bg-white/30 absolute"></div>
+                  <div class="h-full w-0.5 bg-white/30 absolute"></div>
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <h3 class="font-display text-2xl font-black text-white leading-tight">Piscina Pelotas</h3>
+                <p class="text-xs text-white/90 font-medium">Diversión sensorial continua</p>
+              </div>
+            </div>
+
+            <!-- Tarjeta 03: Amarillo Sol (PISCINA DE ARENA) -->
+            <div
+              (click)="seleccionarAtraccionPorNombre('ARENA')"
+              class="group relative rounded-[32px] bg-[#F5BA31] p-7 text-slate-950 flex flex-col justify-between min-h-[360px] cursor-pointer shadow-lg hover:-translate-y-1.5 transition-all duration-200 overflow-hidden">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black opacity-80 font-mono">03</span>
+                <span class="w-9 h-9 rounded-full bg-slate-950/15 flex items-center justify-center text-sm font-black group-hover:scale-110 transition-transform">→</span>
+              </div>
+
+              <!-- Gráfico de Estrellas / Destellos -->
+              <div class="flex items-center justify-center py-6 text-4xl opacity-50">
+                ✨
+              </div>
+
+              <div class="space-y-1">
+                <h3 class="font-display text-2xl font-black text-slate-950 leading-tight">Piscina de Arena</h3>
+                <p class="text-xs text-slate-800 font-medium">Retos para pequeños valientes</p>
+              </div>
+            </div>
+
+            <!-- Tarjeta 04: Azul Índigo (TREN EXPLORADOR / PAQUETE VIP) -->
+            <div
+              (click)="seleccionarAtraccionHero(atraccionesReales()[0])"
+              class="group relative rounded-[32px] bg-[#5B67CA] p-7 text-white flex flex-col justify-between min-h-[360px] cursor-pointer shadow-lg hover:-translate-y-1.5 transition-all duration-200 overflow-hidden">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black opacity-80 font-mono">04</span>
+                <span class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-sm font-black group-hover:scale-110 transition-transform">↘</span>
+              </div>
+
+              <!-- Gráfico de Bloques -->
+              <div class="flex items-center justify-center py-6">
+                <div class="flex items-center gap-3 opacity-40">
+                  <div class="w-12 h-12 rounded-xl bg-white"></div>
+                  <div class="w-8 h-8 rounded-full bg-white"></div>
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <h3 class="font-display text-2xl font-black text-white leading-tight">Pase Aventuras</h3>
+                <p class="text-xs text-white/90 font-medium">Un viaje lleno de sorpresas</p>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 6. Cómo Funciona en 3 Pasos Conectados [Captura 4] -->
+      <section id="como-funciona" class="py-16 sm:py-24 max-w-7xl mx-auto px-4 sm:px-8 w-full">
+        
+        <div class="text-center max-w-2xl mx-auto space-y-2 mb-16">
+          <span class="text-xs font-black uppercase tracking-widest text-[#FF5733] block">
+            CERO COMPLICACIONES
+          </span>
+          <h2 class="font-display text-4xl sm:text-5xl font-black text-[#0F2942] tracking-tight">
+            De tu celular a la diversión
+          </h2>
+        </div>
+
+        <!-- 3 Pasos con Línea Conectora [Captura 4] -->
+        <div class="relative max-w-4xl mx-auto">
+          <!-- Línea punteada que conecta los círculos -->
+          <div class="hidden md:block absolute top-10 left-[15%] right-[15%] h-0.5 border-t-2 border-dashed border-slate-300 z-0"></div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-10 relative z-10 text-center">
+            
             <!-- Paso 1 -->
-            <div class="p-8 rounded-[32px] bg-slate-50 border border-slate-200/60 space-y-4 relative hover:shadow-lg transition-shadow">
-              <span class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white font-black text-lg flex items-center justify-center shadow-md shadow-emerald-500/25">
-                01
-              </span>
-              <h3 class="font-display text-lg font-black text-slate-900">1. Elige la atracción y duración</h3>
-              <p class="text-xs text-slate-600 leading-relaxed font-medium">
-                Selecciona tus boletas troqueladas con los minutos de juego que prefieras y agrégalas a tu bolsa en un toque.
+            <div class="flex flex-col items-center space-y-4">
+              <div class="relative">
+                <div class="w-20 h-20 rounded-full bg-white border border-slate-200/90 shadow-md flex items-center justify-center text-2xl">
+                  📅
+                </div>
+                <span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FF5733] text-white text-xs font-black flex items-center justify-center shadow-xs">
+                  1
+                </span>
+              </div>
+              <h3 class="font-display text-lg font-black text-[#0F2942]">Elige tu fecha</h3>
+              <p class="text-xs text-slate-500 font-medium max-w-xs leading-relaxed">
+                Selecciona el día que mejor le quede a tu familia.
               </p>
             </div>
 
             <!-- Paso 2 -->
-            <div class="p-8 rounded-[32px] bg-slate-50 border border-slate-200/60 space-y-4 relative hover:shadow-lg transition-shadow">
-              <span class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-teal-500 to-cyan-400 text-white font-black text-lg flex items-center justify-center shadow-md shadow-teal-500/25">
-                02
-              </span>
-              <h3 class="font-display text-lg font-black text-slate-900">2. Paga seguro en línea</h3>
-              <p class="text-xs text-slate-600 leading-relaxed font-medium">
-                Paga en segundos con Nequi, PSE o tarjeta sin crear cuentas pesadas. Recibes tus boletos digitales de inmediato en tu pantalla.
+            <div class="flex flex-col items-center space-y-4">
+              <div class="relative">
+                <div class="w-20 h-20 rounded-full bg-white border border-slate-200/90 shadow-md flex items-center justify-center text-2xl">
+                  💳
+                </div>
+                <span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FF5733] text-white text-xs font-black flex items-center justify-center shadow-xs">
+                  2
+                </span>
+              </div>
+              <h3 class="font-display text-lg font-black text-[#0F2942]">Paga en línea</h3>
+              <p class="text-xs text-slate-500 font-medium max-w-xs leading-relaxed">
+                Usa Nequi, PSE o tu tarjeta de forma segura.
               </p>
             </div>
 
             <!-- Paso 3 -->
-            <div class="p-8 rounded-[32px] bg-slate-50 border border-slate-200/60 space-y-4 relative hover:shadow-lg transition-shadow">
-              <span class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 to-orange-400 text-slate-950 font-black text-lg flex items-center justify-center shadow-md shadow-amber-400/25">
-                03
-              </span>
-              <h3 class="font-display text-lg font-black text-slate-900">3. Muestra el QR y ¡a jugar!</h3>
-              <p class="text-xs text-slate-600 leading-relaxed font-medium">
-                Llegas al parque, el operario escanea tu código QR en 2 segundos desde tu celular y tus pequeños ingresan a disfrutar sin filas.
+            <div class="flex flex-col items-center space-y-4">
+              <div class="relative">
+                <div class="w-20 h-20 rounded-full bg-white border border-slate-200/90 shadow-md flex items-center justify-center text-2xl">
+                  🎫
+                </div>
+                <span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FF5733] text-white text-xs font-black flex items-center justify-center shadow-xs">
+                  3
+                </span>
+              </div>
+              <h3 class="font-display text-lg font-black text-[#0F2942]">Entra directo</h3>
+              <p class="text-xs text-slate-500 font-medium max-w-xs leading-relaxed">
+                Muestra el código desde tu celular. Sin imprimir.
               </p>
             </div>
+
           </div>
         </div>
+
       </section>
 
-      <!-- 6. Zona Comercial de Fiestas y Cumpleaños (Paquetes VIP) -->
-      <section id="cumpleanos" class="py-16 sm:py-24 bg-gradient-to-b from-purple-950 via-slate-950 to-slate-950 text-white relative overflow-hidden">
-        
-        <!-- Elementos de luz decorativos -->
-        <div class="absolute top-0 right-0 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute bottom-0 left-0 w-96 h-96 bg-amber-500/15 rounded-full blur-3xl pointer-events-none"></div>
+      <!-- 7. Banner Split de Cumpleaños (Amarillo + Coral) [Captura 4] -->
+      <section id="cumpleanos" class="max-w-7xl mx-auto px-4 sm:px-8 pb-16 sm:pb-24 w-full">
+        <div class="rounded-[36px] sm:rounded-[44px] overflow-hidden grid grid-cols-1 lg:grid-cols-2 shadow-xl">
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 space-y-12">
-          <div class="text-center max-w-2xl mx-auto space-y-3">
-            <span class="inline-block px-4 py-1 rounded-full bg-purple-500/20 text-purple-300 text-xs font-black uppercase tracking-widest border border-purple-500/30">
-              Celebraciones Mágicas
-            </span>
-            <h2 class="font-display text-3xl sm:text-5xl font-black tracking-tight text-white">
-              ¡Celebra el Mejor Cumpleaños!
-            </h2>
-            <p class="text-xs sm:text-sm text-purple-200/80 font-medium">
-              Paquetes todo incluido con anfitrión exclusivo, dinámicas, torta y atracciones liberadas para que los padres solo se dediquen a disfrutar.
-            </p>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <!-- Plan 1 -->
-            <div class="p-8 rounded-[36px] bg-white/5 border border-white/10 space-y-6 flex flex-col justify-between backdrop-blur-md hover:bg-white/10 transition-[background-color] duration-150">
-              <div class="space-y-3">
-                <span class="text-xs font-black uppercase tracking-wider text-purple-300 block">Plan Aventurero</span>
-                <h3 class="font-display text-2xl font-black text-white">Hasta 10 niños</h3>
-                <p class="text-xs text-slate-300 font-medium">Ideal para celebraciones íntimas y familiares.</p>
-                <ul class="text-xs text-slate-300 space-y-2.5 pt-4 border-t border-white/10 font-medium">
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-black">✓</span> 2 atracciones incluidas</li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-black">✓</span> Invitaciones digitales personalizadas</li>
-                  <li class="flex items-center gap-2"><span class="text-emerald-400 font-black">✓</span> Anfitrión de juegos y dinámicas</li>
-                </ul>
-              </div>
-              <a
-                href="#ubicacion"
-                class="w-full py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-black text-xs text-center border border-white/20 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
-                Consultar en Recepción
-              </a>
-            </div>
-
-            <!-- Plan 2 (Destacado VIP) -->
-            <div class="p-8 rounded-[36px] bg-gradient-to-b from-amber-400/10 via-amber-400/5 to-white/5 border-2 border-amber-400 space-y-6 flex flex-col justify-between shadow-2xl relative backdrop-blur-md">
-              <span class="absolute -top-3.5 right-8 px-4 py-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-widest shadow-md">
-                ⭐ Más Elegido
-              </span>
-              <div class="space-y-3">
-                <span class="text-xs font-black uppercase tracking-wider text-amber-400 block">Plan Mágico VIP</span>
-                <h3 class="font-display text-2xl font-black text-white">Hasta 20 niños</h3>
-                <p class="text-xs text-amber-100 font-medium">3 horas completas con todas las atracciones liberadas.</p>
-                <ul class="text-xs text-slate-200 space-y-2.5 pt-4 border-t border-amber-400/20 font-medium">
-                  <li class="flex items-center gap-2"><span class="text-amber-400 font-black">✓</span> Acceso ilimitado a todas las atracciones</li>
-                  <li class="flex items-center gap-2"><span class="text-amber-400 font-black">✓</span> Torta temática y refrigerios premium</li>
-                  <li class="flex items-center gap-2"><span class="text-amber-400 font-black">✓</span> Animación profesional y fotografías HD</li>
-                  <li class="flex items-center gap-2"><span class="text-amber-400 font-black">✓</span> Salón privado decorado para piñata</li>
-                </ul>
-              </div>
-              <a
-                href="#ubicacion"
-                class="w-full py-4 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-slate-950 font-black text-xs text-center shadow-lg shadow-amber-400/30 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
-                Consultar Plan VIP
-              </a>
-            </div>
-
-            <!-- Plan 3 (Escolar) -->
-            <div class="p-8 rounded-[36px] bg-white/5 border border-white/10 space-y-6 flex flex-col justify-between backdrop-blur-md hover:bg-white/10 transition-[background-color] duration-150">
-              <div class="space-y-3">
-                <span class="text-xs font-black uppercase tracking-wider text-blue-300 block">Plan Escolar & Grupos</span>
-                <h3 class="font-display text-2xl font-black text-white">+30 niños</h3>
-                <p class="text-xs text-slate-300 font-medium">Tarifas especiales para colegios, jardines y empresas.</p>
-                <ul class="text-xs text-slate-300 space-y-2.5 pt-4 border-t border-white/10 font-medium">
-                  <li class="flex items-center gap-2"><span class="text-blue-400 font-black">✓</span> Descuentos por volumen grupal</li>
-                  <li class="flex items-center gap-2"><span class="text-blue-400 font-black">✓</span> Coordinador operativo dedicado</li>
-                  <li class="flex items-center gap-2"><span class="text-blue-400 font-black">✓</span> Horarios matutinos exclusivos</li>
-                </ul>
-              </div>
-              <a
-                href="#ubicacion"
-                class="w-full py-3.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-black text-xs text-center border border-white/20 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
-                Consultar Grupos
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 7. Pilares de Confianza / Por Qué Elegirnos -->
-      <section id="beneficios" class="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-        <div class="text-center max-w-2xl mx-auto space-y-2 mb-14">
-          <span class="text-xs font-black uppercase tracking-widest text-emerald-700">Tranquilidad Total</span>
-          <h2 class="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-            ¿Por Qué las Familias Nos Eligen?
-          </h2>
-          <p class="text-xs sm:text-sm text-slate-500 font-medium">
-            Diseñamos cada atracción pensando tanto en la felicidad de los niños como en la paz mental de los papás.
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div class="p-8 rounded-[32px] bg-white border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] space-y-3">
-            <span class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 text-2xl flex items-center justify-center mb-4">🛡️</span>
-            <h3 class="font-display text-lg font-black text-slate-900">Seguridad Certificada</h3>
-            <p class="text-xs text-slate-600 leading-relaxed font-medium">
-              Estructuras acolchadas de alto impacto, mallas de protección reforzadas y revisiones técnicas diarias.
-            </p>
-          </div>
-
-          <div class="p-8 rounded-[32px] bg-white border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] space-y-3">
-            <span class="w-12 h-12 rounded-2xl bg-teal-100 text-teal-800 text-2xl flex items-center justify-center mb-4">🧼</span>
-            <h3 class="font-display text-lg font-black text-slate-900">Higiene Continua</h3>
-            <p class="text-xs text-slate-600 leading-relaxed font-medium">
-              Desinfección periódica con vapor y agentes antibacteriales grado hospitalario seguros para niños.
-            </p>
-          </div>
-
-          <div class="p-8 rounded-[32px] bg-white border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] space-y-3">
-            <span class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 text-2xl flex items-center justify-center mb-4">☕</span>
-            <h3 class="font-display text-lg font-black text-slate-900">Zona para Padres</h3>
-            <p class="text-xs text-slate-600 leading-relaxed font-medium">
-              Cafetería climatizada con vista directa a las áreas de juego, WiFi gratuito y conexión para dispositivos.
-            </p>
-          </div>
-
-          <div class="p-8 rounded-[32px] bg-white border border-slate-200/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] space-y-3">
-            <span class="w-12 h-12 rounded-2xl bg-purple-100 text-purple-800 text-2xl flex items-center justify-center mb-4">👥</span>
-            <h3 class="font-display text-lg font-black text-slate-900">Acompañantes Gratis</h3>
-            <p class="text-xs text-slate-600 leading-relaxed font-medium">
-              Los adultos acudientes no pagan entrada para ingresar a las zonas perimetrales del parque infantil.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- 8. Preguntas Frecuentes (FAQ Accordion) -->
-      <section class="bg-slate-50 py-16 sm:py-24 border-t border-slate-200/80">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
-          
-          <div class="text-center space-y-2">
-            <span class="text-xs font-black uppercase tracking-widest text-emerald-700">Respuestas Claras</span>
-            <h2 class="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-              Preguntas Frecuentes
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-500 font-medium">
-              Todo lo que necesitas saber antes de comprar y llegar al parque.
-            </p>
-          </div>
-
-          <div class="space-y-3">
-            @for (faq of faqs(); track faq.pregunta; let idx = $index) {
-              <div class="rounded-2xl bg-white border border-slate-200/80 overflow-hidden shadow-2xs">
-                <button
-                  type="button"
-                  (click)="toggleFaq(idx)"
-                  class="w-full p-5 text-left font-display font-black text-slate-900 text-sm flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors">
-                  <span>{{ faq.pregunta }}</span>
-                  <span class="text-lg text-emerald-600 font-bold shrink-0">
-                    {{ faq.abierto ? '−' : '+' }}
-                  </span>
-                </button>
-                @if (faq.abierto) {
-                  <div class="px-5 pb-5 text-xs text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
-                    {{ faq.respuesta }}
-                  </div>
-                }
-              </div>
-            }
-          </div>
-
-        </div>
-      </section>
-
-      <!-- 9. Ubicación, Horarios y Contacto Directo -->
-      <section id="ubicacion" class="bg-white py-16 sm:py-24 border-t border-slate-200/80">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
-            
-            <!-- Información de Llegada y Horarios -->
-            <div class="space-y-6">
-              <span class="text-xs font-black uppercase tracking-widest text-emerald-700 block">Visítanos Hoy</span>
-              <h2 class="font-display text-3xl sm:text-5xl font-black text-slate-950 tracking-tight">
-                ¿Dónde Estamos y Cuáles son los Horarios?
-              </h2>
-              
-              <div class="space-y-4 text-xs font-medium text-slate-600">
-                <div class="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 space-y-2">
-                  <strong class="font-display font-black text-slate-900 block text-base">📍 Ubicación del Parque</strong>
-                  <p>Parque Infantil Territorio de Niños • Calle Principal de Atracciones, Cali, Valle del Cauca.</p>
-                  <div class="pt-3 flex items-center gap-2">
-                    <a
-                      href="https://maps.google.com/?q=Territorio+de+Ninos"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs transition-[transform,background-color] duration-150 enabled:active:scale-[0.96] shadow-md shadow-emerald-600/20">
-                      Abrir en Google Maps ↗
-                    </a>
-                  </div>
-                </div>
-
-                <div class="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 space-y-2">
-                  <strong class="font-display font-black text-slate-900 block text-base">⏰ Horarios de Atención</strong>
-                  <p><strong>Lunes a Viernes:</strong> 1:00 PM – 8:00 PM</p>
-                  <p><strong>Sábados, Domingos y Festivos:</strong> 10:00 AM – 9:00 PM</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Banner Visual del Parque -->
-            <div class="rounded-[40px] bg-gradient-to-br from-emerald-600 via-teal-700 to-indigo-800 p-8 sm:p-10 text-white shadow-2xl flex flex-col justify-between min-h-[340px]">
-              <div class="space-y-3">
-                <span class="text-4xl">🎪</span>
-                <h3 class="font-display text-3xl font-black">¡Te esperamos para vivir un día mágico!</h3>
-                <p class="text-xs sm:text-sm text-emerald-100 font-medium leading-relaxed">
-                  Recuerda traer calcetines para los pequeños. Si no tienes, también disponemos de medias antideslizantes oficiales del parque en la entrada.
-                </p>
-              </div>
-
-              <div class="pt-6 border-t border-white/20 flex items-center justify-between text-xs font-black">
-                <span>🚗 Parqueadero propio</span>
-                <span>❄️ Zonas 100% climatizadas</span>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      <!-- 10. Floating Sticky Bottom Bar (Móvil First cuando hay items en bolsa) -->
-      @if (tiendaService.totalItems() > 0) {
-        <aside
-          aria-label="Resumen de bolsa de boletos"
-          class="fixed bottom-4 left-4 right-4 z-40 sm:hidden">
-          <button
-            type="button"
-            (click)="tiendaService.abrirCarrito()"
-            class="w-full p-4 rounded-full bg-slate-950 text-white shadow-2xl flex items-center justify-between border border-white/20 transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
-            <div class="flex items-center gap-2.5">
-              <span class="w-7 h-7 rounded-full bg-emerald-500 text-slate-950 font-black text-xs flex items-center justify-center">
-                {{ tiendaService.totalItems() }}
-              </span>
-              <span class="text-xs font-black uppercase tracking-wider">Ver Mi Bolsa</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="font-mono font-black text-sm text-emerald-400">
-                \${{ tiendaService.totalPagar() | number }} COP
-              </span>
-              <span>→</span>
-            </div>
-          </button>
-        </aside>
-      }
-
-      <!-- 11. Footer Comercial E-Commerce Completo -->
-      <footer class="bg-slate-950 text-white pt-16 pb-12 border-t border-slate-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6">
-          
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-slate-800/80">
-            <!-- Columna 1: Marca -->
+          <!-- Mitad Izquierda (Amarillo Sol) [Captura 4] -->
+          <div class="bg-[#F5BA31] p-8 sm:p-14 flex flex-col justify-between space-y-8">
             <div class="space-y-4">
-              <div class="flex items-center gap-2">
-                <span class="text-2xl">🎪</span>
-                <span class="font-display font-black text-xl text-white">Territorio de Niños</span>
-              </div>
-              <p class="text-xs text-slate-400 leading-relaxed font-medium">
-                Parque de diversiones infantil premium. Boletas oficiales en línea para disfrutar sin filas ni esperas.
+              <span class="text-xs font-black uppercase tracking-widest text-[#FF5733] block">
+                CELEBRA CON NOSOTROS
+              </span>
+              <h2 class="font-display text-4xl sm:text-5xl font-black text-[#0F2942] tracking-tight leading-tight">
+                Su día especial <br />
+                merece ser gigante.
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-800 font-medium leading-relaxed max-w-md">
+                Armamos una celebración llena de juegos, comida rica y aventuras. Tú disfruta; nosotros nos ocupamos del resto.
               </p>
-              <div class="flex items-center gap-2 text-xs font-bold text-emerald-400">
-                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span>Sistema oficial en línea activo</span>
-              </div>
             </div>
 
-            <!-- Columna 2: Navegación -->
+            <a
+              href="#ubicacion"
+              class="self-start px-7 py-3.5 rounded-full bg-[#0F2942] hover:bg-[#0B2239] text-white font-black text-xs uppercase tracking-wider transition-[transform,background-color] duration-150 enabled:active:scale-[0.96]">
+              Conocer planes →
+            </a>
+          </div>
+
+          <!-- Mitad Derecha (Coral Rojizo con Destellos) [Captura 4] -->
+          <div class="bg-[#FF5733] p-8 sm:p-14 flex flex-col justify-end min-h-[300px] relative overflow-hidden">
+            <!-- Círculos de luz decorativos -->
+            <div class="absolute -top-10 -right-10 w-64 h-64 rounded-full bg-white/10 pointer-events-none"></div>
+            <div class="absolute bottom-8 left-8 w-32 h-32 rounded-full bg-white/15 flex items-center justify-center text-4xl text-white pointer-events-none">
+              ✨
+            </div>
+
+            <p class="font-display text-3xl sm:text-4xl font-black text-white leading-tight max-w-xs relative z-10 self-end text-right">
+              Fiestas que <br />
+              nunca se <br />
+              olvidan.
+            </p>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 8. Preguntas Frecuentes [Captura 5] -->
+      <section id="preguntas" class="py-16 sm:py-24 border-t border-[#F2ECE1]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-8">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            
+            <!-- Columna Izquierda: Título y Contacto -->
+            <div class="lg:col-span-5 space-y-4">
+              <span class="text-xs font-black uppercase tracking-widest text-[#FF5733] block">
+                ANTES DE VENIR
+              </span>
+              <h2 class="font-display text-4xl sm:text-5xl font-black text-[#0F2942] tracking-tight">
+                Preguntas <br />
+                frecuentes
+              </h2>
+              <p class="text-xs sm:text-sm text-slate-500 font-medium leading-relaxed max-w-sm">
+                ¿No encuentras lo que buscas? Nuestro equipo está listo para ayudarte.
+              </p>
+              <a
+                href="#ubicacion"
+                class="inline-flex items-center gap-1.5 text-xs font-black text-[#FF5733] hover:underline pt-2">
+                <span>Hablar con nosotros</span>
+                <span>→</span>
+              </a>
+            </div>
+
+            <!-- Columna Derecha: Acordeón Limpio de Preguntas [Captura 5] -->
+            <div class="lg:col-span-7 divide-y divide-slate-200">
+              @for (faq of faqs(); track faq.pregunta; let idx = $index) {
+                <div class="py-5">
+                  <button
+                    type="button"
+                    (click)="toggleFaq(idx)"
+                    class="w-full text-left flex items-center justify-between gap-4 font-display font-black text-slate-900 text-sm sm:text-base hover:text-[#0F2942]">
+                    <span>{{ faq.pregunta }}</span>
+                    <span class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-xs font-black shrink-0 text-[#0F2942]">
+                      {{ faq.abierto ? '▲' : '▼' }}
+                    </span>
+                  </button>
+                  @if (faq.abierto) {
+                    <p class="mt-3 text-xs text-slate-500 leading-relaxed max-w-xl">
+                      {{ faq.respuesta }}
+                    </p>
+                  }
+                </div>
+              }
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. Banner de Ubicación (Pastilla Verde Menta) [Captura 5] -->
+      <section id="ubicacion" class="max-w-7xl mx-auto px-4 sm:px-8 pb-16 sm:pb-24 w-full">
+        <div class="rounded-full bg-[#E6F7F2] border border-[#C5EDE1] p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xs">
+          
+          <div class="flex items-center gap-4 text-center sm:text-left">
+            <div class="w-12 h-12 rounded-full bg-[#0F2942] text-white flex items-center justify-center text-xl shrink-0">
+              📍
+            </div>
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-widest text-[#0F766E] block">
+                VEN A VISITARNOS
+              </span>
+              <strong class="font-display font-black text-lg sm:text-xl text-[#0F2942] block">
+                Cali, Valle del Cauca
+              </strong>
+              <span class="text-xs text-slate-500 font-medium">
+                Abierto todos los días · 10:00 AM a 9:00 PM
+              </span>
+            </div>
+          </div>
+
+          <a
+            href="https://maps.google.com/?q=Territorio+de+Ninos"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-6 py-3 rounded-full border-2 border-[#0F2942] hover:bg-[#0F2942] hover:text-white text-[#0F2942] font-black text-xs transition-[background-color,color] duration-150 enabled:active:scale-[0.96] shrink-0">
+            Ver cómo llegar →
+          </a>
+
+        </div>
+      </section>
+
+      <!-- 10. Footer Oficial Navy con Marca Amarilla [Captura 5] -->
+      <footer class="bg-[#0F2942] text-white pt-16 pb-12 border-t border-[#163654]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-8">
+          
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-10 pb-12 border-b border-white/10">
+            <!-- Marca en Amarillo Grande [Captura 5] -->
+            <div class="md:col-span-2 space-y-3">
+              <h3 class="font-display font-black text-2xl sm:text-3xl text-[#F5BA31] tracking-tight">
+                TERRITORIO <br />
+                DE NIÑOS
+              </h3>
+              <p class="text-xs text-slate-300 font-medium">
+                Donde cada visita se convierte en una historia
+              </p>
+            </div>
+
+            <!-- Explora -->
             <div class="space-y-3">
-              <h4 class="font-display font-black text-sm uppercase tracking-wider text-white">Explorar</h4>
-              <ul class="text-xs text-slate-400 space-y-2 font-medium">
-                <li><a href="#atracciones" class="hover:text-white transition-colors">Atracciones y Precios</a></li>
-                <li><a href="#como-funciona" class="hover:text-white transition-colors">Cómo Funciona</a></li>
-                <li><a href="#cumpleanos" class="hover:text-white transition-colors">Fiestas y Cumpleaños</a></li>
-                <li><a routerLink="/tienda/mis-boletos" class="hover:text-white transition-colors">Mis Boletos Digitales</a></li>
+              <h4 class="text-xs font-black uppercase tracking-widest text-slate-400">EXPLORA</h4>
+              <ul class="text-xs space-y-2 text-slate-300 font-medium">
+                <li><a href="#entradas" class="hover:text-white">Atracciones</a></li>
+                <li><a href="#como-funciona" class="hover:text-white">Cómo funciona</a></li>
+                <li><a href="#cumpleanos" class="hover:text-white">Cumpleaños</a></li>
               </ul>
             </div>
 
-            <!-- Columna 3: Medios de Pago -->
+            <!-- Ayuda -->
             <div class="space-y-3">
-              <h4 class="font-display font-black text-sm uppercase tracking-wider text-white">Medios de Pago</h4>
-              <p class="text-xs text-slate-400 font-medium">Aceptamos transacciones directas y seguras:</p>
-              <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-black">
-                <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-purple-400">Nequi</span>
-                <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-blue-400">PSE</span>
-                <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-white">Visa</span>
-                <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-amber-400">Mastercard</span>
-              </div>
-            </div>
-
-            <!-- Columna 4: Legal & Personal -->
-            <div class="space-y-3">
-              <h4 class="font-display font-black text-sm uppercase tracking-wider text-white">Personal y Accesos</h4>
-              <ul class="text-xs text-slate-400 space-y-2 font-medium">
-                <li><a routerLink="/login" class="hover:text-emerald-400 transition-colors">Acceso Operarios y Taquilla</a></li>
-                <li><a routerLink="/tienda/mis-boletos" class="hover:text-emerald-400 transition-colors">Verificar Boleta QR</a></li>
+              <h4 class="text-xs font-black uppercase tracking-widest text-slate-400">AYUDA</h4>
+              <ul class="text-xs space-y-2 text-slate-300 font-medium">
+                <li><a href="#preguntas" class="hover:text-white">Preguntas frecuentes</a></li>
+                <li><a routerLink="/tienda/mis-boletos" class="hover:text-white">Mis boletos</a></li>
+                <li><a routerLink="/login" class="hover:text-white">Personal y Taquilla</a></li>
               </ul>
             </div>
           </div>
 
           <!-- Bottom Copyright -->
-          <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 font-medium text-center sm:text-left">
+          <div class="pt-8 text-xs text-slate-400 font-medium flex flex-col sm:flex-row items-center justify-between gap-4">
             <p>© {{ anioActual }} Territorio de Niños S.A.S. Todos los derechos reservados.</p>
-            <p>Parque Infantil Temático • Cali, Colombia</p>
+            <p>Parque de Aventuras y Diversión Infantil</p>
           </div>
 
         </div>
@@ -1076,7 +799,7 @@ interface FaqItem {
 
     </div>
 
-    <!-- Modal de Configuración de Boleta -->
+    <!-- Modal de Configuración Detallada de Boleta -->
     @if (atraccionSeleccionada()) {
       <app-modalidad-modal
         [atraccion]="atraccionSeleccionada()"
@@ -1092,7 +815,7 @@ interface FaqItem {
         (comprar)="onComprarDesdeNormas()" />
     }
 
-    <!-- Drawer del Carrito con Cross-Selling -->
+    <!-- Drawer del Carrito con Checkout -->
     @if (tiendaService.carritoAbierto()) {
       <app-carrito-drawer
         (close)="tiendaService.cerrarCarrito()"
@@ -1107,7 +830,7 @@ export class TiendaLandingComponent implements OnInit {
   readonly atraccionNormas = signal<CatalogoAtraccionOnline | null>(null);
   readonly filtroActivo = signal<FiltroCategoria>('TODAS');
 
-  // Estado del Configurador Interactivo de Pases en el Hero
+  // Estado del Configurador Interactivo de Pases en el Hero / Split Card
   readonly atraccionHeroSeleccionada = signal<CatalogoAtraccionOnline | null>(null);
   readonly tarifaHeroSeleccionada = signal<TarifaTiempoItem | TarifaEventoItem | null>(null);
   readonly cantidadHero = signal<number>(1);
@@ -1120,28 +843,28 @@ export class TiendaLandingComponent implements OnInit {
 
   readonly faqs = signal<FaqItem[]>([
     {
-      pregunta: '¿Qué pasa si compro boletas en línea hoy y llego más tarde?',
-      respuesta: 'Tus boletas son válidas durante todo el día de la compra (hasta la hora de cierre del parque). No te preocupes si hay tráfico o imprevistos: al llegar, tu código QR estará 100% activo en el sistema.',
+      pregunta: '¿Desde qué edad pagan los niños?',
+      respuesta: 'Los niños menores de 2 años entran gratis acompañados de un adulto. A partir de los 2 años, todos los visitantes requieren boleto.',
       abierto: false
     },
     {
-      pregunta: '¿Los adultos o acudientes acompañantes pagan entrada?',
-      respuesta: '¡No! Los acudientes ingresan gratis a las zonas perimetrales y cafetería del parque. Solo se paga por los niños que ingresan a disfrutar de las atracciones.',
+      pregunta: '¿Puedo cambiar la fecha de mi visita?',
+      respuesta: 'Tus boletas son válidas durante toda la jornada de compra. Si necesitas reprogramar, puedes hacerlo comunicándote con nuestro equipo.',
+      abierto: false
+    },
+    {
+      pregunta: '¿Qué incluye el boleto de entrada?',
+      respuesta: 'Incluye el acceso completo al área de juegos seleccionada por el tiempo adquirido, seguro infantil y acompañamiento de operarios certificados.',
+      abierto: false
+    },
+    {
+      pregunta: '¿Puedo ingresar alimentos?',
+      respuesta: 'Disponemos de cafetería con snacks, bebidas y alimentos seguros. Por políticas de higiene y seguridad no se permite el ingreso de alimentos externos a las áreas acolchadas.',
       abierto: false
     },
     {
       pregunta: '¿Cómo le muestro el boleto al operario al llegar?',
-      respuesta: 'Simplemente entra a la sección "Mis Boletos" desde tu celular. Allí verás el código QR de cada niño en alta resolución. El operario lo escaneará con su lector óptico en menos de 2 segundos.',
-      abierto: false
-    },
-    {
-      pregunta: '¿Qué ropa o calzado deben llevar los niños?',
-      respuesta: 'Ropa cómoda para jugar y es obligatorio el uso de calcetines o medias por higiene. No se permite el ingreso con zapatos dentro de las áreas acolchadas o piscinas de pelotas/arena.',
-      abierto: false
-    },
-    {
-      pregunta: '¿Qué métodos de pago puedo usar en la página?',
-      respuesta: 'Aceptamos Nequi, PSE (cuentas de ahorros y corrientes de todos los bancos de Colombia) y tarjetas de crédito o débito Visa y Mastercard.',
+      respuesta: 'Simplemente entra a la sección "Mis Boletos" desde tu celular. El operario escaneará tu código QR en 2 segundos.',
       abierto: false
     }
   ]);
@@ -1172,14 +895,16 @@ export class TiendaLandingComponent implements OnInit {
     }
   });
 
-  // Cálculo del total para el pase express del Hero
-  readonly totalHeroCalculado = computed(() => {
-    const atr = this.atraccionHeroSeleccionada();
-    if (!atr) return 0;
+  // Cálculo del precio unitario y total para el pase express del Hero / Split Card
+  readonly precioUnitarioHero = computed(() => {
     const tarifa = this.tarifaHeroSeleccionada();
-    const cant = this.cantidadHero();
-    const precioUnitario = tarifa?.precio || this.calcularPrecioDesde(atr);
-    return precioUnitario * cant;
+    if (tarifa) return tarifa.precio;
+    const atr = this.atraccionHeroSeleccionada() || this.atraccionesReales()[0];
+    return this.calcularPrecioDesde(atr);
+  });
+
+  readonly totalHeroCalculado = computed(() => {
+    return this.precioUnitarioHero() * this.cantidadHero();
   });
 
   ngOnInit(): void {
@@ -1208,6 +933,15 @@ export class TiendaLandingComponent implements OnInit {
     }
   }
 
+  seleccionarAtraccionPorNombre(termino: string): void {
+    const match = this.atraccionesReales().find((a) => a.nombre.toLowerCase().includes(termino.toLowerCase()));
+    if (match) {
+      this.seleccionarAtraccionHero(match);
+      const el = document.getElementById('entradas');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
   seleccionarTarifaHero(tarifa: TarifaTiempoItem | TarifaEventoItem): void {
     this.tarifaHeroSeleccionada.set(tarifa);
   }
@@ -1221,7 +955,7 @@ export class TiendaLandingComponent implements OnInit {
   }
 
   agregarDesdeHero(): void {
-    const atr = this.atraccionHeroSeleccionada();
+    const atr = this.atraccionHeroSeleccionada() || this.atraccionesReales()[0];
     if (!atr) return;
 
     const tarifa = this.tarifaHeroSeleccionada();
@@ -1328,12 +1062,14 @@ export class TiendaLandingComponent implements OnInit {
     this.tiendaService.abrirCarrito();
   }
 
-  isPorTiempo(atr: CatalogoAtraccionOnline): boolean {
+  isPorTiempo(atr: CatalogoAtraccionOnline | null | undefined): boolean {
+    if (!atr) return true;
     const tipo = atr.tipoAtraccion || atr.tipo;
     return tipo === 'TEMPORIZADA' || (atr.tarifasTiempo?.length > 0 && (!atr.tarifasEvento || atr.tarifasEvento.length === 0));
   }
 
-  isPorCaidas(atr: CatalogoAtraccionOnline): boolean {
+  isPorCaidas(atr: CatalogoAtraccionOnline | null | undefined): boolean {
+    if (!atr) return false;
     const tipo = atr.tipoAtraccion || atr.tipo;
     return tipo === 'EVENTOS_CAIDAS' || (atr.tarifasEvento?.length > 0 && (!atr.tarifasTiempo || atr.tarifasTiempo.length === 0));
   }
@@ -1368,19 +1104,8 @@ export class TiendaLandingComponent implements OnInit {
     );
   }
 
-  textoIngresoCatalogo(atr: CatalogoAtraccionOnline): string {
-    const texto = (atr.ingresoTexto || '').trim();
-    if (texto && texto.toUpperCase() !== 'AHORA') {
-      return texto;
-    }
-    if (atr.horaProximoIngreso) {
-      const m = String(atr.horaProximoIngreso).match(/T(\d{2}:\d{2})/);
-      if (m) return `${m[1]} (aprox.)`;
-    }
-    return 'Próximo turno';
-  }
-
-  calcularPrecioDesde(atr: CatalogoAtraccionOnline): number {
+  calcularPrecioDesde(atr: CatalogoAtraccionOnline | null | undefined): number {
+    if (!atr) return 15000;
     if (this.isPorTiempo(atr)) {
       if (atr.tarifasTiempo?.length) {
         return Math.min(...atr.tarifasTiempo.map((t) => t.precio));
@@ -1391,27 +1116,6 @@ export class TiendaLandingComponent implements OnInit {
         return Math.min(...atr.tarifasEvento.map((t) => t.precio));
       }
       return 5000;
-    }
-  }
-
-  obtenerImagenAtraccion(atr: CatalogoAtraccionOnline): string {
-    const nombre = (atr.nombre || '').toLowerCase();
-    if (nombre.includes('pelota')) {
-      return 'https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=800&q=80';
-    } else if (nombre.includes('arena')) {
-      return 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80';
-    } else if (nombre.includes('castillo') || nombre.includes('inflable')) {
-      return 'https://images.unsplash.com/photo-1513151233558-d860c5398176?auto=format&fit=crop&w=800&q=80';
-    } else if (nombre.includes('elastica') || nombre.includes('trampolin')) {
-      return 'https://images.unsplash.com/photo-1546776310-eef45dd6d63c?auto=format&fit=crop&w=800&q=80';
-    }
-    return 'https://images.unsplash.com/photo-1566454825481-4e48f80aa4d7?auto=format&fit=crop&w=800&q=80';
-  }
-
-  onImageError(event: Event, atr: CatalogoAtraccionOnline): void {
-    const imgElement = event.target as HTMLImageElement;
-    if (imgElement) {
-      imgElement.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="%23059669"/><stop offset="100%" stop-color="%230f172a"/></linearGradient></defs><rect width="800" height="400" fill="url(%23g)"/><text x="50%" y="50%" font-family="sans-serif" font-size="28" font-weight="900" fill="white" text-anchor="middle" dominant-baseline="middle">Territorio de Niños</text></svg>';
     }
   }
 }

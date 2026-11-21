@@ -42,9 +42,11 @@ export class TiendaService {
     this.carrito().reduce((acc, item) => acc + item.subtotal, 0)
   );
 
-  // Impuesto estimado (19% IVA estándar para referencia visual en carrito)
+  // Porcentaje de IVA sincronizado con ConfiguracionParque del backend (default 19% hasta recibir catálogo)
+  readonly porcentajeImpuesto = signal<number>(19);
+
   readonly impuestosEstimados = computed(() =>
-    Math.round(this.subtotal() * 0.19)
+    Math.round(this.subtotal() * (this.porcentajeImpuesto() / 100))
   );
 
   readonly totalPagar = computed(() =>
@@ -84,6 +86,7 @@ export class TiendaService {
             duracionRecomendadaMinutos: raw.duracionMinutosBase || raw.duracionRecomendadaMinutos || 15,
             horaProximoIngreso: raw.horaProximoIngreso ?? null,
             ingresoTexto: raw.ingresoTexto ?? null,
+            porcentajeImpuesto: raw.porcentajeImpuesto ?? null,
             tarifasTiempo: tarifasT,
             tarifasEvento: tarifasE
           } as CatalogoAtraccionOnline;
@@ -91,6 +94,10 @@ export class TiendaService {
       ),
       tap({
         next: (items) => {
+          const impuestoServidor = items.find((it) => it.porcentajeImpuesto !== null && it.porcentajeImpuesto !== undefined)?.porcentajeImpuesto;
+          if (impuestoServidor !== null && impuestoServidor !== undefined && !isNaN(Number(impuestoServidor))) {
+            this.porcentajeImpuesto.set(Number(impuestoServidor));
+          }
           this.catalogo.set(items);
           this.cargandoCatalogo.set(false);
         },
@@ -174,13 +181,23 @@ export class TiendaService {
   }
 
   /**
-   * Consulta los boletos vigentes del día por documento o email del acudiente
+   * Consulta los boletos vigentes del día verificando documento + correo o código de orden
    */
-  consultarBoletos(identificador: string): Observable<TicketOnline[]> {
-    const val = identificador.trim();
-    const params = new HttpParams()
-      .set('documento', val)
-      .set('identificador', val);
+  consultarBoletos(documento: string, verificacion?: string): Observable<TicketOnline[]> {
+    const doc = documento.trim();
+    let params = new HttpParams()
+      .set('documento', doc)
+      .set('identificador', doc);
+
+    const verif = (verificacion || '').trim();
+    if (verif) {
+      if (verif.includes('@')) {
+        params = params.set('correo', verif.toLowerCase());
+      } else {
+        params = params.set('codigoOrden', verif.toUpperCase());
+      }
+    }
+
     return this.http.get<TicketOnline[]>(`${this.baseUrl}/mis-boletos`, { params }).pipe(
       tap((boletos) => {
         if (boletos && boletos.length > 0) {

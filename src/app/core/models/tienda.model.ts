@@ -29,6 +29,7 @@ export interface CatalogoAtraccionOnline {
   duracionRecomendadaMinutos?: number | null;
   horaProximoIngreso?: string | null;
   ingresoTexto?: string | null;
+  porcentajeImpuesto?: number | null;
   tarifasTiempo: TarifaTiempoItem[];
   tarifasEvento: TarifaEventoItem[];
 }

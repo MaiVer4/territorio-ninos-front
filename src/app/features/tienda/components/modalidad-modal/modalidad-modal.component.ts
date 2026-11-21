@@ -250,7 +250,28 @@ import {
   `
 })
 export class ModalidadModalComponent {
-  @Input() atraccion: CatalogoAtraccionOnline | null = null;
+  private readonly _atraccion = signal<CatalogoAtraccionOnline | null>(null);
+
+  @Input()
+  set atraccion(value: CatalogoAtraccionOnline | null) {
+    this._atraccion.set(value);
+    if (value) {
+      if (value.tipoAtraccion === 'TEMPORIZADA' && value.tarifasTiempo?.length) {
+        this.tarifaTiempoSeleccionada.set(value.tarifasTiempo[0]);
+        this.tarifaEventoSeleccionada.set(null);
+      } else if (value.tipoAtraccion === 'EVENTOS_CAIDAS' && value.tarifasEvento?.length) {
+        this.tarifaEventoSeleccionada.set(value.tarifasEvento[0]);
+        this.tarifaTiempoSeleccionada.set(null);
+      } else {
+        this.tarifaTiempoSeleccionada.set(null);
+        this.tarifaEventoSeleccionada.set(null);
+      }
+    }
+  }
+  get atraccion(): CatalogoAtraccionOnline | null {
+    return this._atraccion();
+  }
+
   @Output() close = new EventEmitter<void>();
   @Output() addToCart = new EventEmitter<ItemCarritoOnline>();
 
@@ -261,17 +282,6 @@ export class ModalidadModalComponent {
   readonly edadMenor = signal<number | null>(null);
   readonly documentoMenor = signal<string>('');
   readonly cantidad = signal<number>(1);
-
-  // Inicialización de tarifas por defecto
-  ngOnInit(): void {
-    if (this.atraccion) {
-      if (this.atraccion.tipoAtraccion === 'TEMPORIZADA' && this.atraccion.tarifasTiempo?.length) {
-        this.tarifaTiempoSeleccionada.set(this.atraccion.tarifasTiempo[0]);
-      } else if (this.atraccion.tipoAtraccion === 'EVENTOS_CAIDAS' && this.atraccion.tarifasEvento?.length) {
-        this.tarifaEventoSeleccionada.set(this.atraccion.tarifasEvento[0]);
-      }
-    }
-  }
 
   seleccionarTarifaTiempo(tarifa: TarifaTiempoItem): void {
     this.tarifaTiempoSeleccionada.set(tarifa);
@@ -290,8 +300,13 @@ export class ModalidadModalComponent {
   }
 
   readonly precioUnitario = computed(() => {
-    if (this.atraccion?.tipoAtraccion === 'TEMPORIZADA') {
-      return this.tarifaTiempoSeleccionada()?.precio || this.atraccion.tarifaMinuto || 1000;
+    const atr = this._atraccion();
+    if (atr?.tipoAtraccion === 'TEMPORIZADA') {
+      const bloque = this.tarifaTiempoSeleccionada();
+      if (bloque) return bloque.precio;
+      const tarifaMinuto = atr.tarifaMinuto ?? 1000;
+      const duracionBase = atr.duracionRecomendadaMinutos || 15;
+      return tarifaMinuto * duracionBase;
     }
     return this.tarifaEventoSeleccionada()?.precio || 5000;
   });
@@ -303,19 +318,21 @@ export class ModalidadModalComponent {
   readonly edadValida = computed(() => {
     const edad = this.edadMenor();
     if (edad === null || isNaN(edad)) return false;
-    const min = this.atraccion?.edadMinima ?? 0;
-    const max = this.atraccion?.edadMaxima ?? 99;
+    const atr = this._atraccion();
+    const min = atr?.edadMinima ?? 0;
+    const max = atr?.edadMaxima ?? 99;
     return edad >= min && edad <= max;
   });
 
   readonly formularioValido = computed(() => {
+    const atr = this._atraccion();
     return (
-      Boolean(this.atraccion) &&
+      Boolean(atr) &&
       this.nombreMenor().trim().length >= 2 &&
       this.edadValida() &&
       this.cantidad() > 0 &&
-      (this.atraccion?.tipoAtraccion === 'TEMPORIZADA'
-        ? Boolean(this.tarifaTiempoSeleccionada() || this.atraccion.tarifaMinuto)
+      (atr?.tipoAtraccion === 'TEMPORIZADA'
+        ? Boolean(this.tarifaTiempoSeleccionada() || atr.tarifaMinuto)
         : Boolean(this.tarifaEventoSeleccionada()))
     );
   });

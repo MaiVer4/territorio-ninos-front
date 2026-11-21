@@ -55,28 +55,33 @@ describe('MisBoletosComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    // Permitir resolución asíncrona de QRCode.toDataURL
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Esperar resolución asíncrona determinista de QRCode.toDataURL
+    await vi.waitFor(() => {
+      expect(component.boletosConQr()[0]?.qrDataUrl).toBeDefined();
+    });
     fixture.detectChanges();
 
     expect(component).toBeTruthy();
     expect(component.boletosConQr().length).toBe(1);
     expect(component.boletosConQr()[0].codigoCorto).toBe('TDN-A1B2C3D4');
-    expect(component.boletosConQr()[0].qrDataUrl).toBeDefined();
     expect(component.boletosConQr()[0].qrDataUrl).toContain('data:image/png;base64');
   });
 
-  it('debe buscar boletos por documento o correo vía HTTP', async () => {
+  it('debe buscar boletos verificando documento y correo vía HTTP', async () => {
     fixture = TestBed.createComponent(MisBoletosComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
 
     component.criterioBusqueda = '1098765432';
+    component.verificacionBusqueda = 'laura@mail.com';
     component.buscarBoletos();
     expect(component.buscando()).toBe(true);
 
     const req = httpTesting.expectOne(
-      (r) => r.url.endsWith('/tienda/mis-boletos') && r.params.get('identificador') === '1098765432'
+      (r) =>
+        r.url.endsWith('/tienda/mis-boletos') &&
+        r.params.get('documento') === '1098765432' &&
+        r.params.get('correo') === 'laura@mail.com'
     );
     expect(req.request.method).toBe('GET');
     req.flush(mockBoletos);
@@ -86,6 +91,16 @@ describe('MisBoletosComponent', () => {
 
     expect(component.buscando()).toBe(false);
     expect(component.boletosConQr().length).toBe(1);
+  });
+
+  it('no debe duplicar unidades en formatearModalidad cuando backend ya envía texto formateado', () => {
+    fixture = TestBed.createComponent(MisBoletosComponent);
+    component = fixture.componentInstance;
+
+    expect(component.formatearModalidad({ tipoTarifa: 'TIEMPO', modalidadTexto: '15 min' })).toBe('15 min');
+    expect(component.formatearModalidad({ tipoTarifa: 'EVENTO', modalidadTexto: '3 caídas' })).toBe('3 caídas');
+    expect(component.formatearModalidad({ tipoTarifa: 'MINUTO_BASE', modalidadTexto: '20 min (Base)' })).toBe('20 min (Base)');
+    expect(component.formatearModalidad({ tipoTarifa: 'TIEMPO', duracionMinutos: 30 })).toBe('30 min');
   });
 
   it('debe mostrar la factura de compra y los badges de ingreso estimado cuando el aforo está lleno', async () => {

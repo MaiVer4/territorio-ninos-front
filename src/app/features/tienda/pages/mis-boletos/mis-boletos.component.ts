@@ -144,13 +144,13 @@ interface TicketConQr extends TicketOnline {
           </section>
         }
 
-        <!-- Buscador de Boletas por Documento o Correo -->
+        <!-- Buscador de Boletas por Documento + Correo o Código de Orden -->
         <div class="p-5 rounded-3xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
           <label for="buscar-doc-input" class="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
             Consultar boletas activas
           </label>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <div class="relative flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <div class="relative sm:col-span-5">
               <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -161,15 +161,25 @@ interface TicketConQr extends TicketOnline {
                 type="text"
                 [(ngModel)]="criterioBusqueda"
                 (keydown.enter)="buscarBoletos()"
-                placeholder="Ingresa cédula del adulto o correo electrónico"
+                placeholder="Cédula del adulto"
                 class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600" />
+            </div>
+
+            <div class="relative sm:col-span-5">
+              <input
+                id="buscar-verificacion-input"
+                type="text"
+                [(ngModel)]="verificacionBusqueda"
+                (keydown.enter)="buscarBoletos()"
+                placeholder="Correo electrónico o código ORD-..."
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600" />
             </div>
 
             <button
               type="button"
               (click)="buscarBoletos()"
-              [disabled]="buscando() || criterioBusqueda.trim().length < 3"
-              class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white font-extrabold text-xs transition-[background-color,transform] duration-150 enabled:active:scale-[0.96] disabled:opacity-50 flex items-center justify-center gap-1.5">
+              [disabled]="buscando() || criterioBusqueda.trim().length < 3 || verificacionBusqueda.trim().length < 3"
+              class="sm:col-span-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white font-extrabold text-xs transition-[background-color,transform] duration-150 enabled:active:scale-[0.96] disabled:opacity-50 flex items-center justify-center gap-1.5">
               @if (buscando()) {
                 <span class="inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin"></span>
                 <span>Buscando...</span>
@@ -374,6 +384,7 @@ export class MisBoletosComponent implements OnInit {
   readonly tiendaService = inject(TiendaService);
 
   criterioBusqueda = '';
+  verificacionBusqueda = '';
   readonly buscando = signal<boolean>(false);
   readonly mensajeBusqueda = signal<string | null>(null);
 
@@ -401,10 +412,16 @@ export class MisBoletosComponent implements OnInit {
 
   formatearModalidad(ticket: Partial<TicketOnline> | null | undefined): string {
     if (!ticket) return '-';
-    if (ticket.tipoTarifa === 'TIEMPO') {
-      return `${ticket.duracionMinutos || ticket.modalidadTexto || '15'} min`;
+    const texto = ticket.modalidadTexto?.trim();
+    if (texto && /\b(min|ca[ií]da|intento)/i.test(texto)) {
+      return texto;
     }
-    return `${ticket.intentosTotales || ticket.modalidadTexto || '3'} caídas`;
+    if (ticket.tipoTarifa === 'TIEMPO' || ticket.tipoTarifa === 'MINUTO_BASE') {
+      const minutos = ticket.duracionMinutos || (texto && /^\d+$/.test(texto) ? texto : '15');
+      return `${minutos} min`;
+    }
+    const intentos = ticket.intentosTotales || (texto && /^\d+$/.test(texto) ? texto : '3');
+    return `${intentos} caídas`;
   }
 
   formatearFechaFactura(fecha?: Date | string | null): string {
@@ -419,18 +436,22 @@ export class MisBoletosComponent implements OnInit {
   }
 
   buscarBoletos(): void {
-    const term = this.criterioBusqueda.trim();
-    if (term.length < 3) return;
+    const doc = this.criterioBusqueda.trim();
+    const verif = this.verificacionBusqueda.trim();
+    if (doc.length < 3 || verif.length < 3) return;
 
     this.buscando.set(true);
     this.mensajeBusqueda.set(null);
 
-    this.tiendaService.consultarBoletos(term).subscribe({
+    this.tiendaService.consultarBoletos(doc, verif).subscribe({
       next: (boletos) => {
         this.buscando.set(false);
         if (!boletos || boletos.length === 0) {
-          this.mensajeBusqueda.set('No se encontraron boletas activas para el documento o correo ingresado.');
+          this.mensajeBusqueda.set('No se encontraron boletas activas que coincidan con el documento y correo/orden ingresados.');
         } else {
+          if (this.tiendaService.ordenReciente()?.clienteDocumento !== doc) {
+            this.tiendaService.ordenReciente.set(null);
+          }
           this.cargarQrs(boletos);
         }
       },

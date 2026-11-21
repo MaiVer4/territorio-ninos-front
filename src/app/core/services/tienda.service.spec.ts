@@ -194,7 +194,7 @@ describe('TiendaService', () => {
     expect(service.boletosLocales()[0].codigoCorto).toBe('TDN-A1B2C3D4');
   });
 
-  it('debe consultar boletos por identificador', () => {
+  it('debe consultar boletos verificando documento y correo o código de orden', () => {
     const mockBoletos: TicketOnline[] = [
       {
         uuidCodigo: '550e8400-e29b-41d4-a716-446655440000',
@@ -208,17 +208,44 @@ describe('TiendaService', () => {
       }
     ];
 
-    service.consultarBoletos('1098765432').subscribe((res) => {
+    service.consultarBoletos('1098765432', 'carlos@gmail.com').subscribe((res) => {
       expect(res.length).toBe(1);
       expect(res[0].codigoCorto).toBe('TDN-A1B2C3D4');
     });
 
     const req = httpTesting.expectOne(
-      (r) => r.url.endsWith('/tienda/mis-boletos') && r.params.get('identificador') === '1098765432'
+      (r) =>
+        r.url.endsWith('/tienda/mis-boletos') &&
+        r.params.get('documento') === '1098765432' &&
+        r.params.get('correo') === 'carlos@gmail.com'
     );
     expect(req.request.method).toBe('GET');
     req.flush(mockBoletos);
 
     expect(service.boletosLocales().length).toBe(1);
+  });
+
+  it('debe sincronizar el porcentaje de impuesto desde el catálogo del backend', () => {
+    service.obtenerCatalogo().subscribe();
+    const req = httpTesting.expectOne((r) => r.url.endsWith('/tienda/catalogo'));
+    req.flush([{ ...mockCatalogo[0], porcentajeImpuesto: 0 }]);
+
+    expect(service.porcentajeImpuesto()).toBe(0);
+    service.agregarAlCarrito({
+      id: 'item-iva-0',
+      atraccionId: 1,
+      nombreAtraccion: 'Piscina de Pelotas',
+      tipoAtraccion: 'TEMPORIZADA',
+      tipoTarifa: 'TIEMPO',
+      tarifaTiempoId: 10,
+      duracionMinutos: 20,
+      precioUnitario: 10000,
+      cantidad: 1,
+      subtotal: 10000,
+      nombreMenor: 'Sofía',
+      edadMenor: 5
+    });
+    expect(service.impuestosEstimados()).toBe(0);
+    expect(service.totalPagar()).toBe(10000);
   });
 });

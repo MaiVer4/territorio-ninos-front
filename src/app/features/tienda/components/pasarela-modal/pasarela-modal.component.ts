@@ -3,6 +3,7 @@ import {
   Component,
   EventEmitter,
   Input,
+  OnDestroy,
   Output,
   signal
 } from '@angular/core';
@@ -202,7 +203,7 @@ export interface ResultadoPagoSimulado {
     </div>
   `
 })
-export class PasarelaModalComponent {
+export class PasarelaModalComponent implements OnDestroy {
   @Input() totalPagar: number = 0;
   @Output() pagoCompletado = new EventEmitter<ResultadoPagoSimulado>();
   @Output() cancelar = new EventEmitter<void>();
@@ -216,11 +217,15 @@ export class PasarelaModalComponent {
   expTarjeta = '12/28';
   cvvTarjeta = '888';
 
+  private pagoTimer: ReturnType<typeof setTimeout> | null = null;
+
   simularPago(): void {
+    if (this.procesando()) return;
     this.procesando.set(true);
 
-    // Simulación de latencia bancaria (1.2s)
-    setTimeout(() => {
+    // Simulación de latencia bancaria (1.2s) con limpieza segura al destruir
+    this.pagoTimer = setTimeout(() => {
+      this.pagoTimer = null;
       this.procesando.set(false);
       const ref = `TX-${this.metodoSeleccionado()}-${Date.now().toString().slice(-6)}`;
       this.pagoCompletado.emit({
@@ -228,5 +233,12 @@ export class PasarelaModalComponent {
         codigoReferencia: ref
       });
     }, 1200);
+  }
+
+  ngOnDestroy(): void {
+    if (this.pagoTimer !== null) {
+      clearTimeout(this.pagoTimer);
+      this.pagoTimer = null;
+    }
   }
 }
