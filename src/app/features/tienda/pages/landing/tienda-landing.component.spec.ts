@@ -166,4 +166,25 @@ describe('TiendaLandingComponent', () => {
     expect(ultimoItem.cantidad).toBe(2);
     expect(ultimoItem.subtotal).toBe(22000);
   });
+
+  it('debe calcular métricas de aforo en vivo y permitir cambiar fecha de visita', () => {
+    inicializarConCatalogo();
+
+    expect(component.cuposTotalesLibres()).toBe(8);
+    expect(component.capacidadTotalParque()).toBe(10);
+
+    // Cambiar a fecha de mañana
+    component.seleccionarFechaManana();
+    expect(component.fechaVisita()).not.toBe(component.fechaMinima);
+    expect(component.fechaVisitaFormateada()).toBeTruthy();
+
+    // Regresar a hoy
+    component.seleccionarFechaHoy();
+    expect(component.fechaVisita()).toBe(component.fechaMinima);
+
+    // Verificar paleta de tarjetas Better-UI
+    expect(component.cardColorClass(0)).toContain('bg-[#ff6b47]');
+    expect(component.cardColorClass(1)).toContain('bg-[#28b5a5]');
+    expect(component.cardColorClass(2)).toContain('bg-[#f5c94f]');
+  });
 });

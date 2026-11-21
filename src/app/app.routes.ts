@@ -108,6 +108,11 @@ export const routes: Routes = [
     ]
   },
   {
+    path: 'tienda/mis-boletos',
+    redirectTo: 'mis-boletos',
+    pathMatch: 'full'
+  },
+  {
     path: '',
     loadComponent: () => import('./features/tienda/pages/landing/tienda-landing.component').then(m => m.TiendaLandingComponent)
   },
