@@ -399,15 +399,48 @@ describe('ColaEmisionService', () => {
       req.flush({
         idVenta: 500,
         idOrden: orden.idOrden,
+        subtotal: 21849,
+        impuestos: 4151,
+        montoTotal: 26000,
+        montoRecibido: 30000,
+        cambio: 4000,
+        fechaVenta: '2026-06-01T14:20:00',
         boletas: [
-          { uuid: '11111111-1111-4111-8111-111111111111', codigoBoleta: 'SRV-001' },
-          { uuid: '22222222-2222-4222-8222-222222222222', codigoBoleta: 'SRV-002' },
-          { uuid: '33333333-3333-4333-8333-333333333333', codigoBoleta: 'SRV-003' }
+          {
+            uuid: '11111111-1111-4111-8111-111111111111',
+            codigoBoleta: 'SRV-001',
+            horaIngresoEstimada: '2026-06-01T14:35:00',
+            ingresoTexto: '14:35 (aprox.)'
+          },
+          {
+            uuid: '22222222-2222-4222-8222-222222222222',
+            codigoBoleta: 'SRV-002',
+            horaIngresoEstimada: '2026-06-01T14:40:00',
+            ingresoTexto: '14:40 (aprox.)'
+          },
+          {
+            uuid: '33333333-3333-4333-8333-333333333333',
+            codigoBoleta: 'SRV-003',
+            horaIngresoEstimada: null,
+            ingresoTexto: 'AHORA'
+          }
         ]
       });
 
       expect(service.boletasGeneradas()[0].uuid).toBe('11111111-1111-4111-8111-111111111111');
       expect(service.boletasGeneradas()[0].codigoBoleta).toBe('SRV-001');
+      expect(service.boletasGeneradas()[0].horaIngresoEstimada).toBe('2026-06-01T14:35:00');
+      expect(service.boletasGeneradas()[0].ingresoTexto).toBe('14:35 (aprox.)');
+      expect(service.boletasGeneradas()[2].horaIngresoEstimada).toBeNull();
+      expect(service.boletasGeneradas()[2].ingresoTexto).toBe('AHORA');
+
+      const reciente = service.ordenReciente();
+      expect(reciente?.ventaId).toBe(500);
+      expect(reciente?.subtotal).toBe(21849);
+      expect(reciente?.impuestos).toBe(4151);
+      expect(reciente?.granTotal).toBe(26000);
+      expect(reciente?.cambio).toBe(4000);
+      expect(reciente?.boletas[0].ingresoTexto).toBe('14:35 (aprox.)');
     });
   });
 });

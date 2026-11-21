@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, H
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, NonNullableFormBuilder, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { debounceTime, distinctUntilChanged, filter, switchMap, finalize, catchError } from 'rxjs/operators';
-import { of, throwError } from 'rxjs';
+import { debounceTime, distinctUntilChanged, filter, switchMap, finalize, catchError, shareReplay, timeout, take } from 'rxjs/operators';
+import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CajaService } from '../../../../core/services/caja.service';
 import { ClienteService } from '../../../../core/services/cliente.service';
@@ -11,7 +11,7 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { ResultadoArqueoDTO, TurnoResponseDTO } from '../../../../core/models/caja.model';
 import { Cliente, Menor } from '../../../../core/models/cliente.model';
 import { Atraccion, AtraccionCatalogoVenta, OrdenEmisionFisica, ResumenLiquidacionPOS, SeleccionCatalogoPOS } from '../../../../core/models/atraccion.model';
-import { Ticket } from '../../../../core/models/ticket.model';
+import { Ticket, VentaResponseDTO } from '../../../../core/models/ticket.model';
 import { AtraccionService } from '../../../../core/services/atraccion.service';
 import { PosAudioService } from '../../../../core/services/pos-audio.service';
 import { ColaEmisionService } from '../../../../core/services/cola-emision.service';
@@ -466,6 +466,13 @@ import { CodigoMotivoReimpresion } from '../../../../core/models/ticket.model';
                                 <span class="text-[9px] font-mono text-slate-400 block">
                                   {{ boleta.codigoBoleta }}
                                 </span>
+                                @if (boleta.ingresoTexto && boleta.ingresoTexto !== 'AHORA') {
+                                  <span
+                                    [attr.data-testid]="'cola-ingreso-aprox-' + $index"
+                                    class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold">
+                                    ⏰ Ingreso aprox.: {{ boleta.ingresoTexto }}
+                                  </span>
+                                }
                               </div>
                               <div class="text-right shrink-0">
                                 <span class="text-slate-500 text-[10px] block font-medium">
@@ -531,6 +538,13 @@ import { CodigoMotivoReimpresion } from '../../../../core/models/ticket.model';
                                   <p class="text-[10px] text-slate-600">
                                     Menor: <span class="font-semibold text-slate-800">{{ boletaActiva.menorNombre }}</span>
                                   </p>
+                                  @if (boletaActiva.ingresoTexto && boletaActiva.ingresoTexto !== 'AHORA') {
+                                    <p
+                                      data-testid="carrusel-ingreso-aprox"
+                                      class="mt-0.5 inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold">
+                                      ⏰ Ingreso aprox.: {{ boletaActiva.ingresoTexto }}
+                                    </p>
+                                  }
                                   @if (boletaActiva.uuid) {
                                     <p class="text-[8px] font-mono text-slate-400 truncate max-w-full" [title]="boletaActiva.uuid">
                                       UUID: {{ boletaActiva.uuid }}
@@ -670,7 +684,7 @@ import { CodigoMotivoReimpresion } from '../../../../core/models/ticket.model';
       <!-- Plantilla de Impresión Térmica 80mm / 58mm (Visible únicamente en @media print - HU-21.05 / HU-21.07) -->
       <div class="only-print" data-testid="contenedor-impresion-pos">
         <app-ticket-print-template
-          [orden]="printService.ordenEnImpresion() || colaEmisionService.ordenReciente()"
+          [orden]="printService.boletasEnImpresion().length > 0 ? printService.ordenEnImpresion() : colaEmisionService.ordenReciente()"
           [boletas]="printService.boletasEnImpresion().length > 0 ? printService.boletasEnImpresion() : boletasGeneradas()"
           [paperWidthMm]="printService.anchoPapelMm()"
           [config]="printService.configParque()">
@@ -694,6 +708,7 @@ export class TaquillaPosComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly notificationService = inject(NotificationService, { optional: true });
   private readonly webSocketService = inject(WebSocketService, { optional: true });
+  private readonly sincronizacionesPendientes = new Map<string, Observable<VentaResponseDTO | null>>();
 
   readonly mostrarModalApertura = signal<boolean>(false);
   readonly mostrarModalArqueo = signal<boolean>(false);
@@ -794,12 +809,16 @@ export class TaquillaPosComponent implements OnInit {
         }
         return;
       }
+      let recienLlena = false;
       this.atracciones.update(lista =>
         lista.map(a => {
           if (String(a.id) === String(event.atraccionId)) {
             const capacidad = event.capacidadMaxima ?? a.capacidadMaxima ?? a.maxCapacity ?? 1;
             const ocupados = event.ninosActivos ?? 0;
             const aforoDisponible = Math.max(0, capacidad - ocupados);
+            if (aforoDisponible === 0 && (a.aforoDisponible ?? 1) > 0) {
+              recienLlena = true;
+            }
             return {
               ...a,
               ninosActivos: ocupados,
@@ -813,6 +832,9 @@ export class TaquillaPosComponent implements OnInit {
           return a;
         })
       );
+      if (recienLlena) {
+        this.cargarCatalogoAtracciones();
+      }
     });
   }
 
@@ -947,45 +969,55 @@ export class TaquillaPosComponent implements OnInit {
           })
         : undefined;
 
-    if (registroCliente$) {
-      registroCliente$
-        .pipe(
-          takeUntilDestroyed(this.destroyRef),
-          catchError(() => of(null))
-        )
-        .subscribe(nuevoCliente => {
-          const idResuelto =
-            nuevoCliente?.idCliente ??
-            nuevoCliente?.id ??
-            clienteContexto.clienteId;
+    const baseSync$: Observable<VentaResponseDTO | null> = registroCliente$
+      ? registroCliente$.pipe(
+          catchError(() => of(null)),
+          switchMap(nuevoCliente => {
+            const idResuelto =
+              nuevoCliente?.idCliente ??
+              nuevoCliente?.id ??
+              clienteContexto.clienteId;
 
-          if (nuevoCliente?.menores && nuevoCliente.menores.length > 0) {
-            ordenFisica.boletas.forEach(b => {
-              if (!b.menorId) {
-                const menorEncontrado = nuevoCliente.menores?.find(m => m.nombreCompleto === b.menorNombre)
-                  ?? (nuevoCliente.menores?.length === 1 ? nuevoCliente.menores[0] : null);
-                if (menorEncontrado) {
-                  b.menorId = menorEncontrado.idMenor ?? menorEncontrado.id;
+            if (nuevoCliente?.menores && nuevoCliente.menores.length > 0) {
+              ordenFisica.boletas.forEach(b => {
+                if (!b.menorId) {
+                  const menorEncontrado =
+                    nuevoCliente.menores?.find(m => m.nombreCompleto === b.menorNombre) ??
+                    (nuevoCliente.menores?.length === 1 ? nuevoCliente.menores[0] : null);
+                  if (menorEncontrado) {
+                    b.menorId = menorEncontrado.idMenor ?? menorEncontrado.id;
+                  }
                 }
-              }
-            });
-          }
+              });
+            }
 
-          this.colaEmisionService.sincronizarVentaBackend(
-            ordenFisica,
-            idResuelto,
-            clienteContexto.clienteDocumento,
-            resumen.montoRecibido
-          );
-        });
-    } else {
-      this.colaEmisionService.sincronizarVentaBackend(
-        ordenFisica,
-        clienteContexto.clienteId,
-        clienteContexto.clienteDocumento,
-        resumen.montoRecibido
-      );
-    }
+            return this.colaEmisionService.sincronizarVentaBackend(
+              ordenFisica,
+              idResuelto,
+              clienteContexto.clienteDocumento,
+              resumen.montoRecibido
+            );
+          })
+        )
+      : this.colaEmisionService.sincronizarVentaBackend(
+          ordenFisica,
+          clienteContexto.clienteId,
+          clienteContexto.clienteDocumento,
+          resumen.montoRecibido
+        );
+
+    const sync$ = baseSync$.pipe(shareReplay(1));
+    this.sincronizacionesPendientes.set(ordenFisica.idOrden, sync$);
+    sync$
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        catchError(() => of(null)),
+        finalize(() => {
+          this.sincronizacionesPendientes.delete(ordenFisica.idOrden);
+          this.cargarCatalogoAtracciones();
+        })
+      )
+      .subscribe();
 
     // 4. Si el pago es en efectivo, acumular en turnoActual para balance de arqueo
     const turno = this.turnoActual();
@@ -1005,19 +1037,21 @@ export class TaquillaPosComponent implements OnInit {
     this.resumenPendientePago.set(null);
     this.mostrarColaEmision.set(true);
 
-    // 7. Refrescar aforo y cupos del catálogo de ventas tras la venta
-    this.cargarCatalogoAtracciones();
-
     this.notificationService?.success(
       `Orden liquidada exitosamente (${resumen.metodoPago}) por valor de $${resumen.granTotal.toLocaleString('es-CO')} COP. Pasada a cola de emisión física (#${ordenFisica.idOrden}).`
     );
 
     this.procesandoPago.set(false);
 
-    // 8. Preparar orden en la plantilla de impresión sin abrir window.print() automáticamente;
+    // 7. Preparar orden en la plantilla de impresión sin abrir window.print() automáticamente;
     //    la impresión física se dispara manualmente desde el botón "Imprimir" en la Cola de Emisión.
-    this.printService.ordenEnImpresion.set(ordenFisica);
-    this.printService.boletasEnImpresion.set(ordenFisica.boletas ?? []);
+    const ordenActualizada = this.resolverOrdenActualizada(ordenFisica);
+    this.printService.ordenEnImpresion.set(ordenActualizada);
+    this.printService.boletasEnImpresion.set(ordenActualizada.boletas ?? []);
+  }
+
+  private resolverOrdenActualizada(orden: OrdenEmisionFisica): OrdenEmisionFisica {
+    return this.colaEmisionService.ordenes().find(o => o.idOrden === orden.idOrden) ?? orden;
   }
 
   emitirOrdenFisica(idOrden: string): void {
@@ -1026,8 +1060,26 @@ export class TaquillaPosComponent implements OnInit {
   }
 
   reimprimirOrdenFisica(orden: OrdenEmisionFisica): void {
-    this.printService.imprimirOrden(orden);
-    this.notificationService?.info(`Enviando orden #${orden.idOrden} a impresión.`);
+    const syncPendiente = this.sincronizacionesPendientes.get(orden.idOrden);
+    if (syncPendiente) {
+      syncPendiente
+        .pipe(
+          take(1),
+          takeUntilDestroyed(this.destroyRef),
+          timeout(4000),
+          catchError(() => of(null))
+        )
+        .subscribe(() => {
+          const ordenActualizada = this.resolverOrdenActualizada(orden);
+          this.printService.imprimirOrden(ordenActualizada);
+          this.notificationService?.info(`Enviando orden #${ordenActualizada.idOrden} a impresión.`);
+        });
+      return;
+    }
+
+    const ordenActualizada = this.resolverOrdenActualizada(orden);
+    this.printService.imprimirOrden(ordenActualizada);
+    this.notificationService?.info(`Enviando orden #${ordenActualizada.idOrden} a impresión.`);
   }
 
   /**

@@ -9,11 +9,12 @@ import { ClienteService } from '../../../../core/services/cliente.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { AtraccionService } from '../../../../core/services/atraccion.service';
 import { signal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
+import { tap } from 'rxjs/operators';
 import { ResultadoArqueoDTO, TurnoResponseDTO } from '../../../../core/models/caja.model';
 import { Cliente } from '../../../../core/models/cliente.model';
 import { Atraccion, ResumenLiquidacionPOS, SeleccionCatalogoPOS } from '../../../../core/models/atraccion.model';
-import { Ticket } from '../../../../core/models/ticket.model';
+import { Ticket, VentaResponseDTO } from '../../../../core/models/ticket.model';
 import { By } from '@angular/platform-browser';
 
 describe('TaquillaPosComponent', () => {
@@ -1331,6 +1332,132 @@ describe('TaquillaPosComponent', () => {
 
       expect(component.mostrarModalReimpresion()).toBe(true);
       expect(component.ticketPendienteReimpresion()?.codigoBoleta).toBe('TDN-TEST-123');
+    });
+  });
+
+  describe('Hora aproximada de ingreso y factura térmica (Aforo lleno)', () => {
+    it('debe mostrar los badges de ingreso aproximado en Cola de Emisión y carrusel cuando la boleta es diferida', async () => {
+      await setupComponent(mockTurno);
+      component.colaEmisionService.limpiarTodo();
+
+      const atraccionLlena: Atraccion = {
+        ...mockAtraccion1,
+        ninosActivos: 15,
+        aforoDisponible: 0,
+        tieneCupo: false,
+        horaProximoIngreso: '2026-06-01T16:10:00',
+        ingresoTexto: '16:10 (aprox.)'
+      };
+
+      const resumenLleno: ResumenLiquidacionPOS = {
+        items: [
+          {
+            atraccion: atraccionLlena,
+            modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+            cantidad: 1
+          }
+        ],
+        totalBoletas: 1,
+        subtotal: 7563,
+        porcentajeIva: 19,
+        impuestos: 1437,
+        granTotal: 9000,
+        metodoPago: 'EFECTIVO',
+        montoRecibido: 10000,
+        cambio: 1000
+      };
+
+      component.colaEmisionService.encolarVenta(resumenLleno, 'Ana Torres');
+      component.mostrarColaEmision.set(true);
+      fixture.detectChanges();
+
+      const badgeCola = fixture.debugElement.query(By.css('[data-testid="cola-ingreso-aprox-0"]'));
+      expect(badgeCola).toBeTruthy();
+      expect(badgeCola.nativeElement.textContent).toContain('16:10 (aprox.)');
+
+      const badgeCarrusel = fixture.debugElement.query(By.css('[data-testid="carrusel-ingreso-aprox"]'));
+      expect(badgeCarrusel).toBeTruthy();
+      expect(badgeCarrusel.nativeElement.textContent).toContain('16:10 (aprox.)');
+    });
+
+    it('reimprimirOrdenFisica debe esperar la sincronización en curso con backend y luego usar la orden reconciliada', async () => {
+      await setupComponent(mockTurno);
+      component.colaEmisionService.limpiarTodo();
+
+      const syncSubject = new Subject<VentaResponseDTO | null>();
+      vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockImplementation((ord) =>
+        syncSubject.asObservable().pipe(
+          tap((res) => {
+            if (res) {
+              (component.colaEmisionService as any).sincronizarRespuestaDesdeBackend(ord.idOrden, res);
+            }
+          })
+        )
+      );
+
+      const printSpy = vi.spyOn(component.printService, 'imprimirOrden');
+      const resumen: ResumenLiquidacionPOS = {
+        items: [
+          {
+            atraccion: {
+              ...mockAtraccion1,
+              ninosActivos: 15,
+              aforoDisponible: 0,
+              tieneCupo: false,
+              ingresoTexto: 'PRÓXIMO TURNO'
+            },
+            modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+            cantidad: 1
+          }
+        ],
+        totalBoletas: 1,
+        subtotal: 7563,
+        porcentajeIva: 19,
+        impuestos: 1437,
+        granTotal: 9000,
+        metodoPago: 'EFECTIVO',
+        montoRecibido: 10000,
+        cambio: 1000
+      };
+
+      component.onPagoConfirmado(resumen);
+      const ordenLocal = component.colaEmisionService.ordenReciente()!;
+      expect(ordenLocal).toBeTruthy();
+
+      // Al pulsar imprimir antes de que termine POST /ventas, debe esperar la respuesta del backend
+      component.reimprimirOrdenFisica(ordenLocal);
+      expect(printSpy).not.toHaveBeenCalled();
+
+      syncSubject.next({
+        idVenta: 901,
+        idOrden: ordenLocal.idOrden,
+        subtotal: 7563,
+        impuestos: 1437,
+        montoTotal: 9000,
+        montoRecibido: 10000,
+        cambio: 1000,
+        boletas: [
+          {
+            uuid: ordenLocal.boletas[0].uuid,
+            codigoBoleta: 'SRV-901',
+            horaIngresoEstimada: '2026-06-01T16:25:00',
+            ingresoTexto: '16:25 (aprox.)'
+          }
+        ]
+      });
+      syncSubject.complete();
+
+      expect(printSpy).toHaveBeenCalledTimes(1);
+      const ordenImpresa = printSpy.mock.calls[0][0];
+      expect(ordenImpresa.ventaId).toBe(901);
+      expect(ordenImpresa.boletas[0].ingresoTexto).toBe('16:25 (aprox.)');
+
+      // Cuando ya no hay sincronización pendiente, debe imprimir síncronamente usando colaEmisionService.ordenes()
+      component.reimprimirOrdenFisica(ordenLocal);
+      expect(printSpy).toHaveBeenCalledTimes(2);
+      const ordenReimpresa = printSpy.mock.calls[1][0];
+      expect(ordenReimpresa.ventaId).toBe(901);
+      expect(ordenReimpresa.boletas[0].ingresoTexto).toBe('16:25 (aprox.)');
     });
   });
 });

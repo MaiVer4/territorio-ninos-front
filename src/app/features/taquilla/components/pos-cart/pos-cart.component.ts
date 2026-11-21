@@ -85,13 +85,20 @@ import { VentaCalculoService } from '../../../../core/services/venta-calculo.ser
               <!-- Línea 1: Nombre de Atracción y Modalidad -->
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     <p class="font-bold text-slate-800 truncate" [title]="item.atraccion.nombre">
                       {{ item.atraccion.nombre }}
                     </p>
                     <span class="inline-flex px-1.5 py-0.2 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
                       {{ item.modalidad.etiqueta }}
                     </span>
+                    @if (textoIngresoDiferido(item); as ingresoDiferido) {
+                      <span
+                        [attr.data-testid]="'cart-ingreso-aprox-' + $index"
+                        class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 shrink-0">
+                        ⏰ Ingreso aprox.: {{ ingresoDiferido }}
+                      </span>
+                    }
                   </div>
                   <span class="text-[10px] text-slate-400 font-mono">
                     Unitario: {{ formatearCOP(item.modalidad.precio) }}
@@ -567,6 +574,22 @@ export class PosCartComponent {
     });
 
     this.liquidarOrden.emit(resumen);
+  }
+
+  textoIngresoDiferido(item: SeleccionCatalogoPOS): string | null {
+    const atr = item?.atraccion;
+    if (!atr) return null;
+    const cap = atr.capacidadMaxima ?? atr.maxCapacity ?? 0;
+    const ocup = atr.ocupacionActual ?? atr.ocupacionActiva ?? atr.ninosActivos ?? 0;
+    const lleno =
+      atr.tieneCupo === false ||
+      (atr.aforoDisponible !== undefined && atr.aforoDisponible <= 0) ||
+      (cap > 0 && ocup >= cap);
+    if (!lleno) return null;
+    if (atr.ingresoTexto && atr.ingresoTexto !== 'AHORA') {
+      return atr.ingresoTexto;
+    }
+    return 'PRÓXIMO TURNO';
   }
 
   estaEnCapacidadMaxima(item: SeleccionCatalogoPOS): boolean {

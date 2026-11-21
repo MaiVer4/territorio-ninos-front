@@ -231,9 +231,14 @@ export class ColaEmisionService {
     const nuevaOrden: OrdenEmisionFisica = {
       idOrden,
       clienteNombre: contexto.clienteNombre?.trim() || 'Cliente de Mostrador',
+      clienteDocumento: contexto.clienteDocumento?.trim() || undefined,
       metodoPago: resumen.metodoPago,
+      subtotal: resumen.subtotal,
+      porcentajeIva: resumen.porcentajeIva,
+      impuestos: resumen.impuestos,
       granTotal: resumen.granTotal,
       montoRecibido: resumen.montoRecibido ?? resumen.granTotal,
+      cambio: resumen.cambio ?? 0,
       totalBoletas: boletas.length,
       fechaEmision: new Date(),
       boletas,
@@ -296,9 +301,8 @@ export class ColaEmisionService {
       })
       .pipe(
         tap(res => {
-          const listaBackend = res?.boletas || res?.tickets;
-          if (Array.isArray(listaBackend) && listaBackend.length > 0) {
-            this.sincronizarUuidsDesdeBackend(orden.idOrden, listaBackend);
+          if (res) {
+            this.sincronizarRespuestaDesdeBackend(orden.idOrden, res);
           }
         }),
         shareReplay(1)
@@ -314,41 +318,85 @@ export class ColaEmisionService {
     return req$;
   }
 
-  private sincronizarUuidsDesdeBackend(idOrden: string, boletasServidor: Partial<Ticket>[]): void {
-    const reconciliar = (lista: Ticket[]): Ticket[] =>
-      lista.map((b, idx) => {
-        if (b.idOrden !== idOrden) return b;
-        const srv = boletasServidor[idx];
-        const srvUuid = srv?.uuid || (srv as any)?.uuidCodigo || (typeof srv?.id === 'string' ? srv.id : undefined);
-        if (!srvUuid) return b;
-        return {
-          ...b,
-          id: srv.id ?? srv.idTicket ?? b.id,
-          idTicket: srv.idTicket ?? srv.id ?? b.idTicket,
-          uuid: srvUuid,
-          uuidCodigo: srvUuid,
-          codigoQr: srv.codigoQr || srvUuid,
-          codigoBoleta: srv.codigoBoleta || b.codigoBoleta,
-          horaIngresoEstimada: srv.horaIngresoEstimada ?? b.horaIngresoEstimada ?? null,
-          ingresoTexto: srv.ingresoTexto?.trim() || b.ingresoTexto || 'AHORA'
-        };
-      });
+  private sincronizarRespuestaDesdeBackend(idOrden: string, res: VentaResponseDTO): void {
+    const boletasServidor = res?.boletas || res?.tickets;
+    const tieneBoletas = Array.isArray(boletasServidor) && boletasServidor.length > 0;
+    const ventaIdSrv = res?.idVenta ?? res?.ventaId ?? res?.id;
 
-    this.boletasGeneradas.update(reconciliar);
-    this.historialTicketsTurno.update(reconciliar);
-    this.ordenes.update(lista =>
-      lista.map(o => (o.idOrden === idOrden ? { ...o, boletas: reconciliar(o.boletas) } : o))
-    );
+    const reconciliar = (lista: Ticket[]): Ticket[] =>
+      tieneBoletas
+        ? lista.map((b, idx) => {
+            if (b.idOrden !== idOrden) return b;
+            const srv = boletasServidor[idx];
+            if (!srv) return b;
+            const srvUuid =
+              srv.uuid || (srv as any).uuidCodigo || (typeof srv.id === 'string' ? srv.id : undefined);
+            const tieneHoraSrv = Object.prototype.hasOwnProperty.call(srv, 'horaIngresoEstimada');
+            const tieneTextoSrv = Object.prototype.hasOwnProperty.call(srv, 'ingresoTexto');
+            const horaIngresoEstimada = tieneHoraSrv
+              ? (srv.horaIngresoEstimada ?? null)
+              : (b.horaIngresoEstimada ?? null);
+            const ingresoTexto =
+              tieneTextoSrv && srv.ingresoTexto?.trim()
+                ? srv.ingresoTexto.trim()
+                : tieneHoraSrv && !srv.horaIngresoEstimada
+                  ? 'AHORA'
+                  : b.ingresoTexto || 'AHORA';
+
+            return {
+              ...b,
+              id: srv.id ?? srv.idTicket ?? b.id,
+              idTicket: srv.idTicket ?? srv.id ?? b.idTicket,
+              idVenta: ventaIdSrv ?? b.idVenta,
+              uuid: srvUuid || b.uuid,
+              uuidCodigo: srvUuid || b.uuidCodigo,
+              codigoQr: srv.codigoQr || srvUuid || b.codigoQr,
+              codigoBoleta: srv.codigoBoleta || b.codigoBoleta,
+              horaIngresoEstimada,
+              ingresoTexto
+            };
+          })
+        : lista;
+
+    const actualizarOrden = (o: OrdenEmisionFisica): OrdenEmisionFisica => {
+      if (o.idOrden !== idOrden) return o;
+      const fechaSrv = res.fechaVenta ?? res.fecha;
+      const fechaParseada = fechaSrv ? new Date(fechaSrv) : null;
+      const fechaEmision =
+        fechaParseada && !Number.isNaN(fechaParseada.getTime())
+          ? fechaParseada
+          : o.fechaEmision;
+      return {
+        ...o,
+        ventaId: ventaIdSrv ?? o.ventaId,
+        clienteDocumento: res.clienteDocumento || o.clienteDocumento,
+        subtotal: res.subtotal ?? o.subtotal,
+        descuento: res.descuento ?? o.descuento,
+        impuestos: res.impuestos ?? o.impuestos,
+        granTotal: res.montoTotal ?? res.totalVenta ?? o.granTotal,
+        montoRecibido: res.montoRecibido ?? o.montoRecibido,
+        cambio: res.cambio ?? o.cambio,
+        fechaEmision,
+        boletas: reconciliar(o.boletas)
+      };
+    };
+
+    if (tieneBoletas) {
+      this.boletasGeneradas.update(reconciliar);
+      this.historialTicketsTurno.update(reconciliar);
+    }
+
+    this.ordenes.update(lista => lista.map(actualizarOrden));
+
     const reciente = this.ordenReciente();
     if (reciente?.idOrden === idOrden) {
-      this.ordenReciente.set({ ...reciente, boletas: reconciliar(reciente.boletas) });
+      this.ordenReciente.set(actualizarOrden(reciente));
     }
-    if (this.printService) {
-      if (this.printService.ordenEnImpresion()?.idOrden === idOrden) {
-        const ordActual = this.printService.ordenEnImpresion()!;
-        this.printService.ordenEnImpresion.set({ ...ordActual, boletas: reconciliar(ordActual.boletas) });
-        this.printService.boletasEnImpresion.set(reconciliar(this.printService.boletasEnImpresion()));
-      }
+
+    if (this.printService?.ordenEnImpresion()?.idOrden === idOrden) {
+      const ordActualizada = actualizarOrden(this.printService.ordenEnImpresion()!);
+      this.printService.ordenEnImpresion.set(ordActualizada);
+      this.printService.boletasEnImpresion.set(ordActualizada.boletas);
     }
   }
 

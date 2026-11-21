@@ -35,6 +35,140 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
       [class.bg-white]="!modoPreview"
       [ngClass]="paperWidthMm === 58 ? 'print-roll-58mm' : 'print-roll-80mm'">
 
+      @if (mostrarFactura()) {
+        <article data-testid="print-invoice-sheet" class="ticket-thermal-sheet">
+          <!-- Encabezado Fiscal de Factura / Comprobante -->
+          <div class="ticket-print-header text-center pb-2 mb-2 border-b border-dashed border-black/80" data-testid="print-invoice-header">
+            <div class="inline-block px-1.5 py-0.5 bg-black text-white text-[10px] font-bold rounded mb-1">
+              TDN
+            </div>
+            <h1 class="font-extrabold uppercase tracking-wide leading-tight text-xs">
+              {{ datosParque().nombreComercial }}
+            </h1>
+            <p class="text-[9px] leading-tight">
+              {{ datosParque().razonSocial }}
+            </p>
+            <p class="text-[9px] leading-tight">NIT: {{ datosParque().nit }}</p>
+            <p class="text-[9px] leading-tight">{{ datosParque().direccion }}</p>
+            <p class="text-[9px] leading-tight">{{ datosParque().ciudad }} · Tel: {{ datosParque().telefono }}</p>
+            <div class="mt-1.5 py-0.5 border-y border-black font-extrabold uppercase tracking-wider text-[10px]">
+              FACTURA / COMPROBANTE DE VENTA
+            </div>
+          </div>
+
+          <!-- Metadatos de la Factura / Orden -->
+          <section class="space-y-0.5 pb-2 mb-2 border-b border-dashed border-black/80 text-[10px]">
+            <div class="flex justify-between font-bold">
+              <span>ORDEN:</span>
+              <span>#{{ orden?.idOrden }}</span>
+            </div>
+            @if (orden?.ventaId) {
+              <div class="flex justify-between text-black/85">
+                <span>VENTA:</span>
+                <span>#{{ orden?.ventaId }}</span>
+              </div>
+            }
+            <div class="flex justify-between text-black/80">
+              <span>FECHA:</span>
+              <span>{{ formatearFecha(orden?.fechaEmision) }}</span>
+            </div>
+            <div class="flex justify-between text-black/80">
+              <span>TITULAR:</span>
+              <span class="truncate max-w-[170px]">{{ orden?.clienteNombre || 'Cliente de Mostrador' }}</span>
+            </div>
+            @if (orden?.clienteDocumento) {
+              <div class="flex justify-between text-black/80">
+                <span>DOC:</span>
+                <span>{{ orden?.clienteDocumento }}</span>
+              </div>
+            }
+          </section>
+
+          <!-- Detalle de Boletas y Hora de Ingreso Aproximada -->
+          <section class="space-y-1.5 pb-2 mb-2 border-b border-dashed border-black/80 text-[10px]" data-testid="print-invoice-items">
+            <div class="font-extrabold uppercase text-[9px] tracking-wider border-b border-dotted border-black/50 pb-0.5">
+              Detalle de Boletas ({{ boletasEfectivas().length }})
+            </div>
+            @for (boleta of boletasEfectivas(); track boleta.codigoBoleta || boleta.uuid || $index) {
+              <div class="pb-1 border-b border-dotted border-black/30 last:border-b-0 last:pb-0">
+                <div class="flex justify-between font-bold">
+                  <span class="uppercase truncate max-w-[160px]">{{ boleta.atraccionNombre }}</span>
+                  <span>\${{ formatearPrecio(boleta.precioUnitario) }}</span>
+                </div>
+                <div class="flex justify-between text-[9.5px] text-black/80">
+                  <span>{{ boleta.modalidadEtiqueta }} · {{ boleta.menorNombre }}</span>
+                  <span class="font-mono">{{ boleta.codigoBoleta }}</span>
+                </div>
+                <div
+                  [attr.data-testid]="'print-invoice-item-ingreso-' + $index"
+                  class="flex justify-between text-[10px]"
+                  [class.mt-0.5]="esIngresoDiferido(boleta)"
+                  [class.px-1]="esIngresoDiferido(boleta)"
+                  [class.py-0.5]="esIngresoDiferido(boleta)"
+                  [class.border]="esIngresoDiferido(boleta)"
+                  [class.border-black]="esIngresoDiferido(boleta)"
+                  [class.font-extrabold]="esIngresoDiferido(boleta)">
+                  <span>{{ esIngresoDiferido(boleta) ? 'INGRESO APROX.:' : 'Ingreso:' }}</span>
+                  <span>{{ textoIngreso(boleta) }}</span>
+                </div>
+              </div>
+            }
+          </section>
+
+          @if (tieneIngresoDiferido()) {
+            <div
+              data-testid="print-invoice-aviso-aforo"
+              class="mb-2 p-1.5 border border-black text-[9px] font-bold leading-tight text-center">
+              * Aforo lleno: presentarse a la hora aproximada indicada en cada boleta.
+            </div>
+          }
+
+          <!-- Resumen Financiero -->
+          <section class="space-y-0.5 pb-2 mb-2 border-b border-dashed border-black/80 text-[10px]" data-testid="print-invoice-totales">
+            @if (orden?.subtotal !== undefined && orden?.subtotal !== null) {
+              <div class="flex justify-between text-black/80">
+                <span>Subtotal:</span>
+                <span>\${{ formatearPrecio(orden?.subtotal) }}</span>
+              </div>
+            }
+            @if ((orden?.descuento ?? 0) > 0) {
+              <div class="flex justify-between text-black/80">
+                <span>Descuento:</span>
+                <span>-\${{ formatearPrecio(orden?.descuento) }}</span>
+              </div>
+            }
+            @if (orden?.impuestos !== undefined && orden?.impuestos !== null) {
+              <div class="flex justify-between text-black/80">
+                <span>IVA ({{ orden?.porcentajeIva ?? 19 }}%):</span>
+                <span>\${{ formatearPrecio(orden?.impuestos) }}</span>
+              </div>
+            }
+            <div class="flex justify-between font-extrabold text-xs pt-1 border-t border-dotted border-black/60">
+              <span>TOTAL PAGADO</span>
+              <span>\${{ formatearPrecio(orden?.granTotal) }} COP</span>
+            </div>
+            <div class="flex justify-between text-black/85 pt-0.5">
+              <span>Medio de Pago:</span>
+              <span class="font-bold">{{ orden?.metodoPago }}</span>
+            </div>
+            @if (orden?.montoRecibido !== undefined && orden?.montoRecibido !== null) {
+              <div class="flex justify-between text-black/80">
+                <span>Recibido:</span>
+                <span>\${{ formatearPrecio(orden?.montoRecibido) }}</span>
+              </div>
+              <div class="flex justify-between font-bold">
+                <span>Cambio:</span>
+                <span>\${{ formatearPrecio(calcularCambioOrden(orden)) }}</span>
+              </div>
+            }
+          </section>
+
+          <div class="ticket-print-footer text-center text-[9px] font-bold">
+            {{ datosParque().mensajePie }}
+          </div>
+        </article>
+      }
+
       @for (boleta of boletasEfectivas(); track boleta.codigoBoleta || boleta.uuid || $index) {
         <article
           [attr.data-testid]="'print-ticket-sheet-' + $index"
@@ -117,9 +251,16 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
               <span>Modalidad / Duración:</span>
               <span class="font-bold">{{ boleta.modalidadEtiqueta }}</span>
             </div>
-            <div class="flex justify-between font-bold text-[11px]" data-testid="print-ticket-ingreso">
-              <span>Ingreso :</span>
-              <span>{{ boleta.ingresoTexto || 'AHORA' }}</span>
+            <div
+              class="flex justify-between font-bold text-[11px]"
+              [class.px-1.5]="esIngresoDiferido(boleta)"
+              [class.py-0.5]="esIngresoDiferido(boleta)"
+              [class.border]="esIngresoDiferido(boleta)"
+              [class.border-black]="esIngresoDiferido(boleta)"
+              [class.font-extrabold]="esIngresoDiferido(boleta)"
+              data-testid="print-ticket-ingreso">
+              <span>{{ esIngresoDiferido(boleta) ? 'INGRESO APROX. :' : 'Ingreso :' }}</span>
+              <span>{{ textoIngreso(boleta) }}</span>
             </div>
             <div class="flex justify-between text-[10px] text-black/80">
               <span>Medio de Pago:</span>
@@ -277,8 +418,14 @@ export class TicketPrintTemplateComponent {
   private readonly _paperWidthMm = signal<58 | 80>(80);
   private readonly _config = signal<Partial<ConfiguracionParque> | null>(null);
   private readonly _modoPreview = signal<boolean>(false);
+  private readonly _incluirFactura = signal<boolean>(true);
 
   readonly teeth = Array.from({ length: 35 });
+
+  @Input()
+  set incluirFactura(val: boolean) {
+    this._incluirFactura.set(val);
+  }
 
   @Input()
   set modoPreview(val: boolean) {
@@ -348,6 +495,40 @@ export class TicketPrintTemplateComponent {
       mensajePie: c?.mensajePie || CONFIG_PARQUE_DEFAULT.mensajePie
     };
   });
+
+  readonly mostrarFactura = computed<boolean>(() => {
+    if (!this._incluirFactura()) return false;
+    const ord = this._orden();
+    const boletas = this.boletasEfectivas();
+    if (!ord || boletas.length === 0) return false;
+    if (boletas.every(b => b.esReimpresion)) return false;
+    return true;
+  });
+
+  readonly tieneIngresoDiferido = computed<boolean>(() =>
+    this.boletasEfectivas().some(b => this.esIngresoDiferido(b))
+  );
+
+  esIngresoDiferido(boleta: Partial<Ticket> | Ticket | null | undefined): boolean {
+    if (!boleta) return false;
+    const txt = (boleta.ingresoTexto || '').trim();
+    return Boolean(boleta.horaIngresoEstimada) || (txt.length > 0 && txt.toUpperCase() !== 'AHORA');
+  }
+
+  textoIngreso(boleta: Partial<Ticket> | Ticket | null | undefined): string {
+    const txt = boleta?.ingresoTexto?.trim();
+    if (txt) return txt;
+    if (boleta?.horaIngresoEstimada) return String(boleta.horaIngresoEstimada);
+    return 'AHORA';
+  }
+
+  calcularCambioOrden(orden: OrdenEmisionFisica | null | undefined): number {
+    if (!orden) return 0;
+    if (orden.cambio !== undefined && orden.cambio !== null) {
+      return Math.max(0, orden.cambio);
+    }
+    return Math.max(0, (orden.montoRecibido ?? 0) - (orden.granTotal ?? 0));
+  }
 
   formatearPrecio(precio?: number | null): string {
     const val = typeof precio === 'number' && !isNaN(precio) ? precio : 0;

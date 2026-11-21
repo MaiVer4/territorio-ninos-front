@@ -90,6 +90,13 @@ import { MetodoPagoPOS } from '../../../../core/models/enums';
                       {{ item.modalidad.etiqueta }}
                     </span>
                     <span class="text-[11px] font-mono text-slate-500">x{{ cant }}</span>
+                    @if (textoIngresoDiferido(item); as ingresoDiferido) {
+                      <span
+                        [attr.data-testid]="'pago-modal-ingreso-aprox-' + $index"
+                        class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                        ⏰ Ingreso aprox.: {{ ingresoDiferido }}
+                      </span>
+                    }
                   </div>
                   <div class="text-[11px] text-slate-500 mt-0.5">
                     Menor: <span class="font-medium text-slate-700">{{ item.menorAsignado?.nombreCompleto || 'Sin menor asignado' }}</span>
@@ -327,6 +334,22 @@ export class ConfirmarPagoModalComponent {
     if (event.target === event.currentTarget && !this.estaProcesando()) {
       this.onCancelar();
     }
+  }
+
+  textoIngresoDiferido(item: ResumenLiquidacionPOS['items'][number]): string | null {
+    const atr = item?.atraccion;
+    if (!atr) return null;
+    const cap = atr.capacidadMaxima ?? atr.maxCapacity ?? 0;
+    const ocup = atr.ocupacionActual ?? atr.ocupacionActiva ?? atr.ninosActivos ?? 0;
+    const lleno =
+      atr.tieneCupo === false ||
+      (atr.aforoDisponible !== undefined && atr.aforoDisponible <= 0) ||
+      (cap > 0 && ocup >= cap);
+    if (!lleno) return null;
+    if (atr.ingresoTexto && atr.ingresoTexto !== 'AHORA') {
+      return atr.ingresoTexto;
+    }
+    return 'PRÓXIMO TURNO';
   }
 
   badgeClassMetodoPago(metodo?: MetodoPagoPOS): string {

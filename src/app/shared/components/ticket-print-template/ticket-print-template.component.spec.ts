@@ -138,4 +138,58 @@ describe('TicketPrintTemplateComponent (HU-21.05 / HU-21.07)', () => {
     expect(motivoEl).toBeTruthy();
     expect(motivoEl.nativeElement.textContent).toContain('Atasco de papel');
   });
+
+  it('debe renderizar la hoja de factura con totales y hora aproximada de ingreso cuando hay boletas con aforo lleno', () => {
+    const boletaDiferida: Ticket = {
+      ...mockTicket1,
+      horaIngresoEstimada: '2026-06-01T15:20:00',
+      ingresoTexto: '15:20 (aprox.)'
+    };
+
+    component.orden = {
+      idOrden: 'ORD-FAC-001',
+      ventaId: 88,
+      clienteNombre: 'María López',
+      clienteDocumento: '1020304050',
+      subtotal: 12605,
+      porcentajeIva: 19,
+      impuestos: 2395,
+      granTotal: 15000,
+      metodoPago: 'EFECTIVO',
+      montoRecibido: 20000,
+      cambio: 5000,
+      fechaEmision: '2026-06-01T15:00:00',
+      estado: 'PENDIENTE',
+      boletas: [boletaDiferida]
+    };
+    component.boletas = [boletaDiferida];
+    fixture.detectChanges();
+
+    const invoiceSheet = fixture.debugElement.query(By.css('[data-testid="print-invoice-sheet"]'));
+    expect(invoiceSheet).toBeTruthy();
+    expect(invoiceSheet.nativeElement.textContent).toContain('FACTURA / COMPROBANTE DE VENTA');
+    expect(invoiceSheet.nativeElement.textContent).toContain('#ORD-FAC-001');
+    expect(invoiceSheet.nativeElement.textContent).toContain('#88');
+
+    const ingresoItem = fixture.debugElement.query(By.css('[data-testid="print-invoice-item-ingreso-0"]'));
+    expect(ingresoItem.nativeElement.textContent).toContain('15:20 (aprox.)');
+
+    const aviso = fixture.debugElement.query(By.css('[data-testid="print-invoice-aviso-aforo"]'));
+    expect(aviso).toBeTruthy();
+
+    const totales = fixture.debugElement.query(By.css('[data-testid="print-invoice-totales"]'));
+    expect(totales.nativeElement.textContent).toContain('15.000');
+
+    const ticketIngreso = fixture.debugElement.query(By.css('[data-testid="print-ticket-ingreso"]'));
+    expect(ticketIngreso.nativeElement.textContent).toContain('INGRESO APROX.');
+    expect(ticketIngreso.nativeElement.textContent).toContain('15:20 (aprox.)');
+  });
+
+  it('no debe incluir la hoja de factura cuando solo se pasa una boleta suelta (reimpresión individual)', () => {
+    component.orden = null;
+    component.boletas = [mockTicket1];
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('[data-testid="print-invoice-sheet"]'))).toBeFalsy();
+  });
 });

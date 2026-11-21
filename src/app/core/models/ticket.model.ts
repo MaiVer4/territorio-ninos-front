@@ -97,7 +97,9 @@ export interface ValidacionOpticaQr {
 }
 
 export interface VentaResponseDTO {
+  id?: number | string;
   idVenta?: number | string;
+  ventaId?: number | string;
   idOrden?: string;
   numeroFactura?: string;
   clienteNombre?: string;
@@ -105,9 +107,14 @@ export interface VentaResponseDTO {
   clienteId?: number;
   metodoPago?: MetodoPagoPOS;
   totalVenta?: number;
+  montoTotal?: number;
   subtotal?: number;
+  descuento?: number;
   impuestos?: number;
+  montoRecibido?: number;
+  cambio?: number;
   fecha?: Date | string;
+  fechaVenta?: Date | string;
   boletas?: Partial<Ticket>[];
   tickets?: Partial<Ticket>[];
 }

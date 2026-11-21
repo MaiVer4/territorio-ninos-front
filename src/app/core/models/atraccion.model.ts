@@ -112,10 +112,17 @@ export type BoletaEmisionFisica = Ticket;
 
 export interface OrdenEmisionFisica {
   idOrden: string;
+  ventaId?: number | string;
   clienteNombre: string;
+  clienteDocumento?: string;
   metodoPago: MetodoPagoPOS;
+  subtotal?: number;
+  descuento?: number;
+  porcentajeIva?: number;
+  impuestos?: number;
   granTotal: number;
   montoRecibido?: number;
+  cambio?: number;
   totalBoletas: number;
   fechaEmision: Date;
   boletas: BoletaEmisionFisica[];
