@@ -87,4 +87,66 @@ describe('MisBoletosComponent', () => {
     expect(component.buscando()).toBe(false);
     expect(component.boletosConQr().length).toBe(1);
   });
+
+  it('debe mostrar la factura de compra y los badges de ingreso estimado cuando el aforo está lleno', async () => {
+    const boletoDiferido: TicketOnline = {
+      uuidCodigo: '660e8400-e29b-41d4-a716-446655440001',
+      codigoCorto: 'TDN-LLENO01',
+      nombreAtraccion: 'Trampolín Extremo',
+      tipoAtraccion: 'TEMPORIZADA',
+      tipoTarifa: 'TIEMPO',
+      duracionMinutos: 20,
+      intentosTotales: null,
+      intentosRestantes: null,
+      nombreMenor: 'Mateo Ruiz',
+      precioUnitario: 17850,
+      estadoTicket: 'PAGADO',
+      fechaEmision: '2026-06-01T15:00:00',
+      horaIngresoEstimada: '2026-06-01T15:30:00',
+      ingresoTexto: '15:30 (aprox.)'
+    };
+
+    tiendaService.boletosLocales.set([boletoDiferido]);
+    tiendaService.ordenReciente.set({
+      ventaId: 777,
+      codigoOrden: 'ONL-909',
+      fechaCompra: '2026-06-01T15:00:00',
+      subtotal: 15000,
+      impuestos: 2850,
+      total: 17850,
+      metodoPago: 'PSE',
+      clienteNombreCompleto: 'Laura Gómez',
+      clienteDocumento: '1098765432',
+      tickets: [boletoDiferido]
+    });
+
+    fixture = TestBed.createComponent(MisBoletosComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const factura = el.querySelector('[data-testid="factura-compra-online"]');
+    expect(factura).toBeTruthy();
+    expect(factura?.textContent).toContain('ONL-909');
+    expect(factura?.textContent).toContain('15,000');
+    expect(factura?.textContent).toContain('2,850');
+    expect(factura?.textContent).toContain('17,850');
+
+    const ingresoFactura = el.querySelector('[data-testid="factura-online-ingreso-0"]');
+    expect(ingresoFactura?.textContent).toContain('15:30 (aprox.)');
+
+    const aviso = el.querySelector('[data-testid="factura-online-aviso-aforo"]');
+    expect(aviso).toBeTruthy();
+
+    const badgeTicket = el.querySelector('[data-testid="ticket-online-ingreso"]');
+    expect(badgeTicket?.textContent).toContain('15:30 (aprox.)');
+
+    component.abrirQrGrande(component.boletosConQr()[0]);
+    fixture.detectChanges();
+    const modalIngreso = el.querySelector('[data-testid="modal-qr-ingreso"]');
+    expect(modalIngreso?.textContent).toContain('15:30 (aprox.)');
+  });
 });

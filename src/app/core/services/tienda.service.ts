@@ -76,11 +76,14 @@ export class TiendaService {
             estado: raw.estado || 'ACTIVO',
             disponibleParaCompra: raw.disponibleParaCompra !== false,
             cuposLibres: raw.cuposLibres ?? raw.capacidadMaxima ?? 10,
+            ocupacionActual: raw.ocupacionActual ?? 0,
             capacidadMaxima: raw.capacidadMaxima ?? 10,
             edadMinima: raw.edadMinima ?? 1,
             edadMaxima: raw.edadMaxima ?? 12,
             tarifaMinuto: raw.tarifaMinuto,
             duracionRecomendadaMinutos: raw.duracionMinutosBase || raw.duracionRecomendadaMinutos || 15,
+            horaProximoIngreso: raw.horaProximoIngreso ?? null,
+            ingresoTexto: raw.ingresoTexto ?? null,
             tarifasTiempo: tarifasT,
             tarifasEvento: tarifasE
           } as CatalogoAtraccionOnline;

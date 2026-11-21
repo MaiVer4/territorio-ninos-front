@@ -44,20 +44,104 @@ interface TicketConQr extends TicketOnline {
       <main class="max-w-4xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
 
         <!-- Banner de Confirmación si hay una orden recién generada -->
-        @if (tiendaService.ordenReciente()) {
-          <div class="p-5 rounded-3xl bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 space-y-2">
+        @if (tiendaService.ordenReciente(); as orden) {
+          <div class="p-5 rounded-3xl bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 space-y-2 no-print">
             <div class="flex items-center gap-2">
               <span class="w-6 h-6 rounded-full bg-white text-emerald-700 font-black text-xs flex items-center justify-center">
                 ✓
               </span>
               <h2 class="text-base sm:text-lg font-black tracking-tight">
-                ¡Compra Exitosa! Orden #{{ tiendaService.ordenReciente()?.codigoOrden }}
+                ¡Compra Exitosa! Orden #{{ orden.codigoOrden }}
               </h2>
             </div>
             <p class="text-xs text-emerald-100 leading-relaxed">
               Tus boletas ya están activadas en el sistema del parque. Puedes mostrarlas directamente desde esta pantalla al llegar a cada atracción.
             </p>
           </div>
+
+          <!-- Factura / Comprobante de Compra Online -->
+          <section
+            data-testid="factura-compra-online"
+            class="p-5 sm:p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-dashed border-slate-300">
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700 block">
+                  Factura / Comprobante de Compra
+                </span>
+                <h3 class="text-base font-black text-slate-900">
+                  Territorio de Niños · Orden #{{ orden.codigoOrden }}
+                </h3>
+                <p class="text-xs text-slate-500">
+                  Titular: <strong class="text-slate-800">{{ orden.clienteNombreCompleto || orden.clienteNombre || 'Cliente Online' }}</strong>
+                  @if (orden.clienteDocumento) {
+                    <span> · Doc: {{ orden.clienteDocumento }}</span>
+                  }
+                </p>
+              </div>
+              <div class="text-left sm:text-right text-xs text-slate-500 space-y-0.5">
+                <p>Medio: <strong class="text-slate-800">{{ orden.metodoPago }}</strong></p>
+                <p>Fecha: <strong class="text-slate-800">{{ formatearFechaFactura(orden.fechaCompra || orden.fechaVenta) }}</strong></p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-400">
+                    <th class="py-2 pr-3 font-bold">Atracción / Menor</th>
+                    <th class="py-2 px-2 font-bold">Modalidad</th>
+                    <th class="py-2 px-2 font-bold">Ingreso Aprox.</th>
+                    <th class="py-2 pl-2 text-right font-bold">Valor</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  @for (t of (orden.tickets || orden.boletas || boletosConQr()); track t.uuidCodigo) {
+                    <tr>
+                      <td class="py-2.5 pr-3">
+                        <span class="font-bold text-slate-900 block">{{ t.atraccionNombre || t.nombreAtraccion }}</span>
+                        <span class="text-[11px] text-slate-500">Menor: {{ t.menorNombre || t.nombreMenor }}</span>
+                      </td>
+                      <td class="py-2.5 px-2 text-slate-700 font-medium">
+                        {{ formatearModalidad(t) }}
+                      </td>
+                      <td class="py-2.5 px-2">
+                        <span
+                          [attr.data-testid]="'factura-online-ingreso-' + $index"
+                          [class]="esIngresoDiferido(t)
+                            ? 'bg-amber-100 text-amber-900 border-amber-300 font-extrabold'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold'"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] whitespace-nowrap">
+                          {{ esIngresoDiferido(t) ? '⏰ ' : '' }}{{ obtenerIngresoTexto(t) }}
+                        </span>
+                      </td>
+                      <td class="py-2.5 pl-2 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
+                        \${{ (t.precioUnitario ?? 0) | number }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (tieneBoletosDiferidos()) {
+              <div
+                data-testid="factura-online-aviso-aforo"
+                class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold">
+                ⏰ Aforo completo detectado al momento de la compra: por favor preséntate con tu código QR a la hora aproximada indicada en cada boleta.
+              </div>
+            }
+
+            <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div class="flex flex-wrap gap-4 text-slate-600">
+                <span>Subtotal: <strong class="font-mono text-slate-800">\${{ (orden.subtotal ?? 0) | number }} COP</strong></span>
+                <span>IVA: <strong class="font-mono text-slate-800">\${{ (orden.impuestos ?? 0) | number }} COP</strong></span>
+              </div>
+              <div class="text-sm font-black text-slate-900">
+                Total Pagado:
+                <span class="text-emerald-700 font-mono">\${{ (orden.total ?? orden.montoTotal ?? 0) | number }} COP</span>
+              </div>
+            </div>
+          </section>
         }
 
         <!-- Buscador de Boletas por Documento o Correo -->
@@ -154,9 +238,20 @@ interface TicketConQr extends TicketOnline {
                     <div class="text-right">
                       <span class="text-[10px] uppercase font-bold text-slate-400 block">Modalidad</span>
                       <span class="text-xs font-extrabold text-slate-800">
-                        {{ ticket.tipoTarifa === 'TIEMPO' ? ((ticket.duracionMinutos || ticket.modalidadTexto || '15') + ' min') : ((ticket.intentosTotales || ticket.modalidadTexto || '3') + ' caídas') }}
+                        {{ formatearModalidad(ticket) }}
                       </span>
                     </div>
+                  </div>
+                  <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span class="text-[10px] uppercase font-bold text-slate-400">Ingreso</span>
+                    <span
+                      data-testid="ticket-online-ingreso"
+                      [class]="esIngresoDiferido(ticket)
+                        ? 'bg-amber-100 text-amber-900 border-amber-300 font-extrabold'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold'"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px]">
+                      {{ esIngresoDiferido(ticket) ? '⏰ Aprox.: ' : '' }}{{ obtenerIngresoTexto(ticket) }}
+                    </span>
                   </div>
 
                   <!-- Código QR de Alto Contraste para Escáner -->
@@ -237,6 +332,18 @@ interface TicketConQr extends TicketOnline {
             <p class="text-xs font-semibold text-slate-700">
               Niño(a): <strong class="text-slate-900">{{ ticketAmpliado()?.menorNombre || ticketAmpliado()?.nombreMenor }}</strong>
             </p>
+            @if (ticketAmpliado(); as tAmp) {
+              <div class="flex justify-center">
+                <span
+                  data-testid="modal-qr-ingreso"
+                  [class]="esIngresoDiferido(tAmp)
+                    ? 'bg-amber-100 text-amber-900 border-amber-300 font-extrabold'
+                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 font-bold'"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs">
+                  {{ esIngresoDiferido(tAmp) ? '⏰ Ingreso aprox.: ' : 'Ingreso: ' }}{{ obtenerIngresoTexto(tAmp) }}
+                </span>
+              </div>
+            }
 
             <!-- Imagen QR Gigante en Alto Brillo -->
             <div class="p-4 bg-white rounded-2xl border-2 border-slate-900 flex justify-center">
@@ -272,6 +379,39 @@ export class MisBoletosComponent implements OnInit {
 
   readonly boletosConQr = signal<TicketConQr[]>([]);
   readonly ticketAmpliado = signal<TicketConQr | null>(null);
+
+  readonly tieneBoletosDiferidos = computed<boolean>(() => {
+    const orden = this.tiendaService.ordenReciente();
+    const lista = orden?.tickets || orden?.boletas || this.boletosConQr();
+    return (lista || []).some((t) => this.esIngresoDiferido(t));
+  });
+
+  esIngresoDiferido(ticket: Partial<TicketOnline> | null | undefined): boolean {
+    if (!ticket) return false;
+    const txt = (ticket.ingresoTexto || '').trim();
+    return Boolean(ticket.horaIngresoEstimada) || (txt.length > 0 && txt.toUpperCase() !== 'AHORA');
+  }
+
+  obtenerIngresoTexto(ticket: Partial<TicketOnline> | null | undefined): string {
+    const txt = ticket?.ingresoTexto?.trim();
+    if (txt) return txt;
+    if (ticket?.horaIngresoEstimada) return String(ticket.horaIngresoEstimada);
+    return 'AHORA';
+  }
+
+  formatearModalidad(ticket: Partial<TicketOnline> | null | undefined): string {
+    if (!ticket) return '-';
+    if (ticket.tipoTarifa === 'TIEMPO') {
+      return `${ticket.duracionMinutos || ticket.modalidadTexto || '15'} min`;
+    }
+    return `${ticket.intentosTotales || ticket.modalidadTexto || '3'} caídas`;
+  }
+
+  formatearFechaFactura(fecha?: Date | string | null): string {
+    if (!fecha) return new Date().toLocaleString('es-CO');
+    const d = typeof fecha === 'string' || typeof fecha === 'number' ? new Date(fecha) : fecha;
+    return isNaN(d.getTime()) ? String(fecha) : d.toLocaleString('es-CO');
+  }
 
   ngOnInit(): void {
     // Si hay boletos locales en el signal del servicio, generamos sus QRs

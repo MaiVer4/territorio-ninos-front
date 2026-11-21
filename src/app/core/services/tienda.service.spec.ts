@@ -20,8 +20,11 @@ describe('TiendaService', () => {
       nombre: 'Piscina de Pelotas',
       descripcion: 'Para los más pequeños',
       tipoAtraccion: 'TEMPORIZADA',
-      cuposLibres: 12,
+      cuposLibres: 0,
+      ocupacionActual: 15,
       capacidadMaxima: 15,
+      horaProximoIngreso: '2026-06-01T15:10:00',
+      ingresoTexto: '15:10 (aprox.)',
       edadMinima: 2,
       edadMaxima: 8,
       tarifaMinuto: 1000,
@@ -63,6 +66,9 @@ describe('TiendaService', () => {
     service.obtenerCatalogo().subscribe((items) => {
       expect(items.length).toBe(1);
       expect(items[0].nombre).toBe('Piscina de Pelotas');
+      expect(items[0].ocupacionActual).toBe(15);
+      expect(items[0].horaProximoIngreso).toBe('2026-06-01T15:10:00');
+      expect(items[0].ingresoTexto).toBe('15:10 (aprox.)');
     });
 
     const req = httpTesting.expectOne((r) => r.url.endsWith('/tienda/catalogo'));
@@ -70,6 +76,7 @@ describe('TiendaService', () => {
     req.flush(mockCatalogo);
 
     expect(service.catalogo().length).toBe(1);
+    expect(service.catalogo()[0].ingresoTexto).toBe('15:10 (aprox.)');
     expect(service.cargandoCatalogo()).toBe(false);
   });
 
