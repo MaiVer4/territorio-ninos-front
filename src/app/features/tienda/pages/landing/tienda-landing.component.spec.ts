@@ -25,7 +25,8 @@ describe('TiendaLandingComponent', () => {
       tarifaMinuto: 1000,
       duracionRecomendadaMinutos: 15,
       tarifasTiempo: [
-        { id: 101, duracionMinutos: 15, precio: 6000 }
+        { id: 101, duracionMinutos: 15, precio: 6000 },
+        { id: 102, duracionMinutos: 30, precio: 11000 }
       ],
       tarifasEvento: []
     }
@@ -110,5 +111,59 @@ describe('TiendaLandingComponent', () => {
     expect(component.faqs()[0].abierto).toBe(true);
     component.toggleFaq(0);
     expect(component.faqs()[0].abierto).toBe(false);
+  });
+
+  it('debe inicializar y permitir configurar boletas en el Hero', () => {
+    inicializarConCatalogo();
+
+    expect(component.atraccionHeroSeleccionada()?.id).toBe(1);
+    expect(component.tarifaHeroSeleccionada()?.id).toBe(101);
+    expect(component.totalHeroCalculado()).toBe(6000);
+
+    component.seleccionarTarifaHero(mockCatalogo[0].tarifasTiempo[1]);
+    expect(component.tarifaHeroSeleccionada()?.id).toBe(102);
+    expect(component.totalHeroCalculado()).toBe(11000);
+
+    component.aumentarCantidadHero();
+    expect(component.cantidadHero()).toBe(2);
+    expect(component.totalHeroCalculado()).toBe(22000);
+
+    component.disminuirCantidadHero();
+    expect(component.cantidadHero()).toBe(1);
+    expect(component.totalHeroCalculado()).toBe(11000);
+  });
+
+  it('debe agregar la boleta configurada en el Hero a la bolsa', () => {
+    inicializarConCatalogo();
+
+    expect(tiendaService.carrito().length).toBe(0);
+    component.agregarDesdeHero();
+    expect(tiendaService.carrito().length).toBe(1);
+    expect(tiendaService.carrito()[0].nombreAtraccion).toBe('Inflable Gigante');
+    expect(tiendaService.carritoAbierto()).toBe(true);
+  });
+
+  it('debe permitir seleccionar tarifas y agregar directo desde la tarjeta de la vitrina', () => {
+    inicializarConCatalogo();
+
+    const atr = mockCatalogo[0];
+    expect(component.obtenerSubtotalTarjeta(atr)).toBe(6000);
+
+    // Cambiar a 30 min
+    component.seleccionarTarifaEnTarjeta(atr.id, atr.tarifasTiempo[1]);
+    expect(component.obtenerTarifaSeleccionada(atr)?.id).toBe(102);
+    expect(component.obtenerSubtotalTarjeta(atr)).toBe(11000);
+
+    // Cambiar cantidad a 2
+    component.cambiarCantidadTarjeta(atr.id, 1);
+    expect(component.obtenerCantidadTarjeta(atr.id)).toBe(2);
+    expect(component.obtenerSubtotalTarjeta(atr)).toBe(22000);
+
+    // Agregar directo desde tarjeta
+    component.agregarDirectoDesdeTarjeta(atr);
+    const ultimoItem = tiendaService.carrito()[tiendaService.carrito().length - 1];
+    expect(ultimoItem.atraccionId).toBe(1);
+    expect(ultimoItem.cantidad).toBe(2);
+    expect(ultimoItem.subtotal).toBe(22000);
   });
 });
