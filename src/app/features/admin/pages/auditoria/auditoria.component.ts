@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { exportToCsv } from '../../../../core/utils/csv-exporter';
+import { getLocalDateIso } from '../../../../core/utils/date.util';
 import { AuditoriaService } from '../../../../core/services/auditoria.service';
 import { ReporteAtraccionService } from '../../../../core/services/reporte-atraccion.service';
 import {
@@ -625,7 +626,7 @@ export class AuditoriaComponent implements OnInit {
     const rows = this.filteredLogs().map(l => [
       l.id, l.severity, this.getTypeLabel(l.type), l.attraction, l.operator, l.description, l.timestamp
     ]);
-    exportToCsv(`auditoria_incidentes_${new Date().toISOString().slice(0, 10)}`, headers, rows);
+    exportToCsv(`auditoria_incidentes_${getLocalDateIso()}`, headers, rows);
   }
 
   exportarPdf() {

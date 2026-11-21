@@ -199,4 +199,136 @@ describe('ReporteService (HU-36.08, HU-37.06, HU-39.07, HU-40.06)', () => {
     expect(text.includes('%%EOF')).toBe(true);
     expect(text.includes('startxref')).toBe(true);
   });
+
+  it('should normalize fechaInicio/fechaFin to ISO and map ReporteTurnoDTO from backend', () => {
+    let turnos: any[] = [];
+    service.consultarTurnosConciliacion({
+      fecha: '2026-11-20',
+      fechaInicio: '2026-11-20',
+      fechaFin: '2026-11-20'
+    }).subscribe(res => {
+      turnos = res;
+    });
+
+    const req = httpMock.expectOne(r => r.url.includes('/reportes/turnos'));
+    expect(req.request.params.get('fechaInicio')).toBe('2026-11-20T00:00:00');
+    expect(req.request.params.get('fechaFin')).toBe('2026-11-20T23:59:59');
+    expect(req.request.params.has('fecha')).toBe(false);
+
+    req.flush([
+      {
+        turnoId: 7,
+        usuarioId: 3,
+        nombreCajero: 'Laura Cajera',
+        fechaApertura: '2026-11-20T08:00:00',
+        fechaCierre: '2026-11-20T17:00:00',
+        baseInicial: 50000,
+        ventasEfectivoSistema: 120000,
+        ventasElectronicoSistema: 30000,
+        totalEsperadoEfectivo: 170000,
+        montoFisicoDeclarado: 165000,
+        diferencia: -5000,
+        estadoConciliacion: 'FALTANTE',
+        estadoTurno: 'CERRADO',
+        totalFacturado: 150000,
+        totalTransacciones: 9
+      }
+    ]);
+
+    expect(turnos.length).toBe(1);
+    expect(turnos[0]).toEqual({
+      id: 7,
+      idUsuario: 3,
+      cajero: 'Laura Cajera',
+      rol: 'Taquillero',
+      apertura: '2026-11-20T08:00:00',
+      cierre: '2026-11-20T17:00:00',
+      base: 50000,
+      efectivo: 120000,
+      electronico: 30000,
+      ventas: 150000,
+      esperado: 170000,
+      fisico: 165000,
+      diferencia: -5000,
+      tieneDescuadre: true,
+      tiquetes: 9,
+      activo: false
+    });
+  });
+
+  it('should map DetalleTurnoAuditadoDTO with nested ventas, lineas and boletas into boletasVendidas', () => {
+    let detalle: any = null;
+    service.obtenerDetalleConciliacionTurno(7).subscribe(res => {
+      detalle = res;
+    });
+
+    const req = httpMock.expectOne(r => r.url.includes('/reportes/turnos/7/detalle'));
+    req.flush({
+      turno: {
+        turnoId: 7,
+        usuarioId: 3,
+        nombreCajero: 'Laura Cajera',
+        fechaApertura: '2026-11-20T08:00:00',
+        fechaCierre: '2026-11-20T17:00:00',
+        baseInicial: 50000,
+        ventasEfectivoSistema: 20000,
+        ventasElectronicoSistema: 0,
+        totalEsperadoEfectivo: 70000,
+        montoFisicoDeclarado: 70000,
+        diferencia: 0,
+        estadoConciliacion: 'CUADRADO',
+        totalFacturado: 20000,
+        observaciones: 'Sin novedad'
+      },
+      ventas: [
+        {
+          ventaId: 50,
+          fechaVenta: '2026-11-20T10:15:00',
+          clienteNombre: 'Ana Pérez',
+          metodoPago: 'EFECTIVO',
+          montoTotal: 20000,
+          lineas: [
+            {
+              lineaId: 100,
+              atraccionNombre: 'Trampolín',
+              menorNombre: 'Mateo Pérez',
+              precioUnitario: 20000,
+              subtotal: 20000,
+              boletas: [
+                {
+                  uuidCodigo: 'abcdef12-3456-4789-8000-111111111111',
+                  estadoTicket: 'PAGADO'
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    });
+
+    expect(detalle).toBeDefined();
+    expect(detalle.turnoId).toBe(7);
+    expect(detalle.cajeroNombre).toBe('Laura Cajera');
+    expect(detalle.tieneDescuadre).toBe(false);
+    expect(detalle.boletasVendidas.length).toBe(1);
+    expect(detalle.boletasVendidas[0].codigoBoleta).toBe('BOL-ABCDEF');
+    expect(detalle.boletasVendidas[0].atraccionNombre).toBe('Trampolín');
+    expect(detalle.boletasVendidas[0].menorNombre).toBe('Mateo Pérez');
+    expect(detalle.boletasVendidas[0].valor).toBe(20000);
+  });
+
+  it('should send ISO start and end of day when downloading financial report blob', () => {
+    const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
+    const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    service.descargarReporteFinancieroBlob('csv', '2026-11-20').subscribe();
+
+    const req = httpMock.expectOne(r => r.url.includes('/reportes/exportar/csv'));
+    expect(req.request.params.get('fechaInicio')).toBe('2026-11-20T00:00:00');
+    expect(req.request.params.get('fechaFin')).toBe('2026-11-20T23:59:59');
+    req.flush(new Blob(['ok'], { type: 'text/csv' }));
+
+    createObjectUrlSpy.mockRestore();
+    revokeObjectUrlSpy.mockRestore();
+  });
 });

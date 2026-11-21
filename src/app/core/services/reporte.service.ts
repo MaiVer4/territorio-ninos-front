@@ -11,6 +11,8 @@ import {
   ReporteTurno,
   RotacionAtraccion
 } from '../models/reporte.model';
+import { MetodoPagoPOS } from '../models/enums';
+import { getLocalDateIso, toStartOfDayIso, toEndOfDayIso } from '../utils/date.util';
 import { NotificationService } from './notification.service';
 import { CajaService } from './caja.service';
 
@@ -37,12 +39,13 @@ export class ReporteService {
     cajero?: string;
   }): Observable<ReporteTurno[]> {
     let params = new HttpParams();
-    if (filtros?.fecha && filtros.fecha.trim() !== '') params = params.set('fecha', filtros.fecha.trim());
-    if (filtros?.fechaInicio && filtros.fechaInicio.trim() !== '') params = params.set('fechaInicio', filtros.fechaInicio.trim());
-    if (filtros?.fechaFin && filtros.fechaFin.trim() !== '') params = params.set('fechaFin', filtros.fechaFin.trim());
-    if (filtros?.cajero && filtros.cajero.trim() !== '') params = params.set('cajero', filtros.cajero.trim());
+    const inicioIso = toStartOfDayIso(filtros?.fechaInicio);
+    const finIso = toEndOfDayIso(filtros?.fechaFin);
+    if (inicioIso) params = params.set('fechaInicio', inicioIso);
+    if (finIso) params = params.set('fechaFin', finIso);
 
-    return this.http.get<ReporteTurno[]>(`${this.apiUrl}/turnos`, { params }).pipe(
+    return this.http.get<any[]>(`${this.apiUrl}/turnos`, { params }).pipe(
+      map(items => (items || []).map(item => this.mapearReporteTurno(item))),
       catchError(() => {
         // Fallback robusto combinando con CajaService
         const fechaHistorial = (filtros?.fecha && filtros.fecha.trim() !== '')
@@ -93,7 +96,8 @@ export class ReporteService {
    * Obtiene la conciliación y listado de boletas vendidas durante el turno (HU-36.11 / CA-04).
    */
   obtenerDetalleConciliacionTurno(turnoId: number): Observable<DetalleConciliacionTurno> {
-    return this.http.get<DetalleConciliacionTurno>(`${this.apiUrl}/turnos/${turnoId}/detalle`).pipe(
+    return this.http.get<any>(`${this.apiUrl}/turnos/${turnoId}/detalle`).pipe(
+      map(raw => this.mapearDetalleTurno(raw, turnoId)),
       catchError(() => {
         // Fallback simulado para entorno de pruebas / offline
         const mockBoletas: BoletaVendidaTurno[] = [
@@ -157,8 +161,10 @@ export class ReporteService {
   obtenerRotacionAtracciones(filtro?: FiltroPeriodoReporte): Observable<RotacionAtraccion[]> {
     let params = new HttpParams();
     if (filtro?.periodo) params = params.set('periodo', filtro.periodo);
-    if (filtro?.fechaInicio && filtro.fechaInicio.trim() !== '') params = params.set('fechaInicio', filtro.fechaInicio.trim());
-    if (filtro?.fechaFin && filtro.fechaFin.trim() !== '') params = params.set('fechaFin', filtro.fechaFin.trim());
+    const inicioIso = toStartOfDayIso(filtro?.fechaInicio);
+    const finIso = toEndOfDayIso(filtro?.fechaFin);
+    if (inicioIso) params = params.set('fechaInicio', inicioIso);
+    if (finIso) params = params.set('fechaFin', finIso);
 
     return this.http.get<any[]>(`${this.apiUrl}/rotacion-atracciones`, { params }).pipe(
       map(data => {
@@ -274,7 +280,7 @@ export class ReporteService {
    * Descarga de respuesta binaria Blob (responseType: 'blob') con nombre fecheado (HU-39.06..08).
    */
   descargarReporteFinancieroBlob(formato: 'csv' | 'pdf', fechaReferencia?: string): Observable<Blob> {
-    const fecha = fechaReferencia || new Date().toISOString().slice(0, 10);
+    const fecha = fechaReferencia || getLocalDateIso();
     const nombreArchivo = `reporte_financiero_${fecha}.${formato}`;
 
     this.descargandoArchivo.set(true);
@@ -282,7 +288,10 @@ export class ReporteService {
 
     return this.http
       .get(`${this.apiUrl}/exportar/${formato}`, {
-        params: { fechaInicio: fecha, fechaFin: fecha },
+        params: {
+          fechaInicio: toStartOfDayIso(fecha) || fecha,
+          fechaFin: toEndOfDayIso(fecha) || fecha
+        },
         responseType: 'blob'
       })
       .pipe(
@@ -359,5 +368,109 @@ export class ReporteService {
     } catch {
       // Ignorar errores en DOM virtual
     }
+  }
+
+  private mapearReporteTurno(raw: any): ReporteTurno {
+    const diferencia = Number(raw?.diferencia ?? 0);
+    const tieneDescuadre = typeof raw?.tieneDescuadre === 'boolean'
+      ? raw.tieneDescuadre
+      : (raw?.estadoConciliacion ? raw.estadoConciliacion !== 'CUADRADO' : Math.abs(diferencia) > 0);
+    const activo = typeof raw?.activo === 'boolean'
+      ? raw.activo
+      : raw?.estadoTurno === 'ABIERTO';
+
+    return {
+      id: Number(raw?.turnoId ?? raw?.id ?? 0),
+      idUsuario: Number(raw?.usuarioId ?? raw?.idUsuario ?? 0),
+      cajero: raw?.nombreCajero || raw?.cajero || `Cajero #${raw?.usuarioId ?? raw?.idUsuario ?? ''}`,
+      rol: raw?.rol || 'Taquillero',
+      apertura: raw?.fechaApertura || raw?.apertura || '',
+      cierre: raw?.fechaCierre ?? raw?.cierre,
+      base: Number(raw?.baseInicial ?? raw?.base ?? 0),
+      efectivo: Number(raw?.ventasEfectivoSistema ?? raw?.efectivo ?? 0),
+      electronico: Number(raw?.ventasElectronicoSistema ?? raw?.electronico ?? 0),
+      ventas: Number(raw?.totalFacturado ?? raw?.ventas ?? 0),
+      esperado: Number(raw?.totalEsperadoEfectivo ?? raw?.esperado ?? 0),
+      fisico: Number(raw?.montoFisicoDeclarado ?? raw?.fisico ?? 0),
+      diferencia,
+      tieneDescuadre,
+      tiquetes: Number(raw?.totalTransacciones ?? raw?.tiquetes ?? 0),
+      activo
+    };
+  }
+
+  private mapearDetalleTurno(raw: any, fallbackTurnoId: number): DetalleConciliacionTurno {
+    if (Array.isArray(raw?.boletasVendidas)) {
+      return raw as DetalleConciliacionTurno;
+    }
+
+    const t = raw?.turno || {};
+    const diferencia = Number(t.diferencia ?? 0);
+    const tieneDescuadre = t.estadoConciliacion ? t.estadoConciliacion !== 'CUADRADO' : Math.abs(diferencia) > 0;
+    const boletasVendidas: BoletaVendidaTurno[] = [];
+
+    for (const venta of raw?.ventas || []) {
+      const horaVenta = this.formatearHoraVenta(venta?.fechaVenta);
+      const metodoPago = (venta?.metodoPago || 'EFECTIVO') as MetodoPagoPOS;
+      const lineas = Array.isArray(venta?.lineas) ? venta.lineas : [];
+
+      for (let lineaIdx = 0; lineaIdx < lineas.length; lineaIdx++) {
+        const linea = lineas[lineaIdx];
+        const boletas = Array.isArray(linea?.boletas) ? linea.boletas : [];
+        if (boletas.length > 0) {
+          for (let idx = 0; idx < boletas.length; idx++) {
+            const ticket = boletas[idx];
+            const uuid = ticket?.uuidCodigo ? String(ticket.uuidCodigo) : '';
+            boletasVendidas.push({
+              idBoleta: uuid || `L-${linea?.lineaId ?? `${venta?.ventaId}-${lineaIdx}`}-${idx}`,
+              codigoBoleta: uuid ? `BOL-${uuid.slice(0, 6).toUpperCase()}` : `VTA-${venta?.ventaId ?? ''}`,
+              uuid,
+              horaVenta,
+              atraccionNombre: linea?.atraccionNombre || 'N/A',
+              menorNombre: linea?.menorNombre || venta?.clienteNombre || 'Sin menor asociado',
+              metodoPago,
+              valor: Number(linea?.precioUnitario ?? linea?.subtotal ?? 0)
+            });
+          }
+        } else {
+          boletasVendidas.push({
+            idBoleta: `L-${linea?.lineaId ?? `${venta?.ventaId}-${lineaIdx}`}`,
+            codigoBoleta: `VTA-${venta?.ventaId ?? ''}`,
+            uuid: '',
+            horaVenta,
+            atraccionNombre: linea?.atraccionNombre || 'N/A',
+            menorNombre: linea?.menorNombre || venta?.clienteNombre || 'Sin menor asociado',
+            metodoPago,
+            valor: Number(linea?.subtotal ?? linea?.precioUnitario ?? 0)
+          });
+        }
+      }
+    }
+
+    return {
+      turnoId: Number(t.turnoId ?? fallbackTurnoId),
+      cajeroId: Number(t.usuarioId ?? 0),
+      cajeroNombre: t.nombreCajero || `Cajero #${t.usuarioId ?? ''}`,
+      cajaNombre: t.cajaNombre || 'Caja Principal',
+      fechaApertura: t.fechaApertura || '',
+      fechaCierre: t.fechaCierre,
+      montoBase: Number(t.baseInicial ?? 0),
+      recaudoEfectivo: Number(t.ventasEfectivoSistema ?? 0),
+      recaudoElectronico: Number(t.ventasElectronicoSistema ?? 0),
+      totalVentas: Number(t.totalFacturado ?? 0),
+      efectivoEsperado: Number(t.totalEsperadoEfectivo ?? 0),
+      efectivoFisicoDeclarado: Number(t.montoFisicoDeclarado ?? 0),
+      diferenciaArqueo: diferencia,
+      tieneDescuadre,
+      justificacionDescuadre: t.observaciones,
+      boletasVendidas
+    };
+  }
+
+  private formatearHoraVenta(fechaIso?: string | null): string {
+    if (!fechaIso) return '';
+    const d = new Date(fechaIso);
+    if (Number.isNaN(d.getTime())) return String(fechaIso);
+    return d.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
   }
 }

@@ -16,6 +16,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Chart, registerables } from 'chart.js';
 import { exportToCsv } from '../../../../core/utils/csv-exporter';
+import { getLocalDateIso } from '../../../../core/utils/date.util';
 import { ReporteService } from '../../../../core/services/reporte.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import {
@@ -438,7 +439,7 @@ export class ReportesComponent implements OnInit, AfterViewInit, OnDestroy {
   private resizeObserver: ResizeObserver | null = null;
 
   readonly periodoSeleccionado = signal<PeriodoReporte>('HOY');
-  readonly fechaMaxHoy = new Date().toISOString().slice(0, 10);
+  readonly fechaMaxHoy = getLocalDateIso();
   readonly errorRangoFechas = signal<string | null>(null);
   readonly cargandoReporte = signal(false);
 
@@ -808,7 +809,7 @@ export class ReportesComponent implements OnInit, AfterViewInit, OnDestroy {
       ['03:00 PM', 940000],
       ['04:00 PM', 560000]
     ];
-    exportToCsv(`reporte_ventas_${new Date().toISOString().slice(0, 10)}`, headers, rows);
+    exportToCsv(`reporte_ventas_${getLocalDateIso()}`, headers, rows);
   }
 
   exportarPdf(): void {

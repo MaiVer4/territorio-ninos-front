@@ -8,6 +8,7 @@ import { Chart } from 'chart.js';
 import { ReportesComponent } from './reportes.component';
 import { ReporteService } from '../../../../core/services/reporte.service';
 import { RotacionAtraccion, DatosGraficosReporte } from '../../../../core/models/reporte.model';
+import { getLocalDateIso } from '../../../../core/utils/date.util';
 
 describe('ReportesComponent (HU-37.06..08, HU-39.06..08, HU-40.05..08)', () => {
   let component: ReportesComponent;
@@ -195,7 +196,7 @@ describe('ReportesComponent (HU-37.06..08, HU-39.06..08, HU-40.05..08)', () => {
       return el;
     });
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateIso();
     component.exportarCsv();
 
     expect(createObjectUrlSpy).toHaveBeenCalled();

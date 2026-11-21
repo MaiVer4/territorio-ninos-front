@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CajaService } from '../../../../core/services/caja.service';
 import { ReporteService } from '../../../../core/services/reporte.service';
 import { extractInitials } from '../../../../core/utils/initials.util';
+import { getLocalDateIso } from '../../../../core/utils/date.util';
 
 export interface TurnoItem {
   id: number;
@@ -364,7 +365,7 @@ export class TurnosComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly Math = Math;
 
-  fechaSeleccionada = new Date().toISOString().slice(0, 10);
+  fechaSeleccionada = getLocalDateIso();
   fechaFin = '';
   private readonly _filtroCajero = signal<string>('');
   get filtroCajero(): string {
