@@ -36,11 +36,18 @@ body {
 
 /* Tipografías de Experiencia Comercial E-Commerce */
 .font-display {
-  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-family: 'Nunito Sans', 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
 }
 
-.font-body {
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+.font-body,
+.font-sans,
+body {
+  font-family: 'Manrope', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+}
+
+::selection {
+  background: #f7c94a;
+  color: #193c72;
 }
 
 // Reset tap highlight color on mobile touch screens
