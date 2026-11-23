@@ -442,5 +442,102 @@ describe('ColaEmisionService', () => {
       expect(reciente?.cambio).toBe(4000);
       expect(reciente?.boletas[0].ingresoTexto).toBe('14:35 (aprox.)');
     });
+
+    it('should reconcile orden1 tickets accurately in historialTicketsTurno even when orden2 is queued before orden1 sync finishes', () => {
+      const orden1 = service.encolarVenta(mockResumen, {
+        clienteNombre: 'Cliente Concurrente 1',
+        clienteId: 10
+      });
+
+      service.sincronizarVentaBackend(orden1, 10);
+
+      // Segunda venta encolada antes de que responda el POST /ventas de orden1 (desplaza índices en historialTicketsTurno)
+      const resumen2: ResumenLiquidacionPOS = {
+        items: [mockItem2],
+        subtotal: 8403,
+        porcentajeIva: 19,
+        impuestos: 1597,
+        granTotal: 10000,
+        metodoPago: 'EFECTIVO'
+      };
+      const orden2 = service.encolarVenta(resumen2, 'Cliente Concurrente 2');
+      const uuidOrden2Original = orden2.boletas[0].uuid;
+
+      const req = httpMock.expectOne(r => r.url.includes('/ventas'));
+      req.flush({
+        idVenta: 901,
+        idOrden: orden1.idOrden,
+        boletas: [
+          {
+            idTicket: 7001,
+            uuid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            codigoBoleta: 'SRV-C1',
+            horaIngresoEstimada: '2026-06-01T16:00:00',
+            ingresoTexto: '16:00 (aprox.)'
+          },
+          {
+            idTicket: 7002,
+            uuid: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+            codigoBoleta: 'SRV-C2',
+            horaIngresoEstimada: null,
+            ingresoTexto: 'AHORA'
+          },
+          {
+            idTicket: 7003,
+            uuid: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+            codigoBoleta: 'SRV-C3',
+            horaIngresoEstimada: '2026-06-01T16:10:00',
+            ingresoTexto: '16:10 (aprox.)'
+          }
+        ]
+      });
+
+      const boletasOrden1EnHistorial = service.historialTicketsTurno().filter(b => b.idOrden === orden1.idOrden);
+      expect(boletasOrden1EnHistorial.length).toBe(3);
+      expect(boletasOrden1EnHistorial[0].uuid).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+      expect(boletasOrden1EnHistorial[0].idTicket).toBe(7001);
+      expect(boletasOrden1EnHistorial[0].ingresoTexto).toBe('16:00 (aprox.)');
+      expect(boletasOrden1EnHistorial[2].uuid).toBe('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+      expect(boletasOrden1EnHistorial[2].idTicket).toBe(7003);
+      expect(boletasOrden1EnHistorial[2].ingresoTexto).toBe('16:10 (aprox.)');
+
+      const boletaOrden2EnHistorial = service.historialTicketsTurno().find(b => b.idOrden === orden2.idOrden);
+      expect(boletaOrden2EnHistorial?.uuid).toBe(uuidOrden2Original);
+      expect(boletaOrden2EnHistorial?.idTicket).toBeUndefined();
+    });
+
+    it('should reconcile porcentajeIva to 0 and enrich clienteDocumento and menorNombre when backend returns zero-tax sale', () => {
+      const orden = service.encolarVenta(mockResumen, {
+        clienteNombre: 'Andrea Silva',
+        clienteId: 21
+      });
+
+      service.sincronizarVentaBackend(orden, 21);
+      const req = httpMock.expectOne(r => r.url.includes('/ventas'));
+      req.flush({
+        idVenta: 777,
+        idOrden: orden.idOrden,
+        clienteDocumento: '1094777888',
+        subtotal: 26000,
+        impuestos: 0,
+        montoTotal: 26000,
+        montoRecibido: 30000,
+        cambio: 4000,
+        boletas: [
+          {
+            uuid: orden.boletas[0].uuid,
+            codigoBoleta: 'TDN-777-1',
+            menorNombre: 'Mateo Silva'
+          }
+        ]
+      });
+
+      const actualizada = service.ordenReciente();
+      expect(actualizada?.porcentajeIva).toBe(0);
+      expect(actualizada?.impuestos).toBe(0);
+      expect(actualizada?.clienteDocumento).toBe('1094777888');
+      expect(actualizada?.boletas[0].clienteDocumento).toBe('1094777888');
+      expect(actualizada?.boletas[0].menorNombre).toBe('Mateo Silva');
+    });
   });
 });

@@ -166,7 +166,6 @@ export class ColaEmisionService {
           contadorBoleta++;
 
           const ticket: Ticket = {
-            idTicket: tarifaId,
             tarifaTiempoId: !esEvento ? tarifaId : undefined,
             tarifaEventoId: esEvento ? tarifaId : undefined,
             uuid,
@@ -323,40 +322,56 @@ export class ColaEmisionService {
     const tieneBoletas = Array.isArray(boletasServidor) && boletasServidor.length > 0;
     const ventaIdSrv = res?.idVenta ?? res?.ventaId ?? res?.id;
 
-    const reconciliar = (lista: Ticket[]): Ticket[] =>
-      tieneBoletas
-        ? lista.map((b, idx) => {
-            if (b.idOrden !== idOrden) return b;
-            const srv = boletasServidor[idx];
-            if (!srv) return b;
-            const srvUuid =
-              srv.uuid || (srv as any).uuidCodigo || (typeof srv.id === 'string' ? srv.id : undefined);
-            const tieneHoraSrv = Object.prototype.hasOwnProperty.call(srv, 'horaIngresoEstimada');
-            const tieneTextoSrv = Object.prototype.hasOwnProperty.call(srv, 'ingresoTexto');
-            const horaIngresoEstimada = tieneHoraSrv
-              ? (srv.horaIngresoEstimada ?? null)
-              : (b.horaIngresoEstimada ?? null);
-            const ingresoTexto =
-              tieneTextoSrv && srv.ingresoTexto?.trim()
-                ? srv.ingresoTexto.trim()
-                : tieneHoraSrv && !srv.horaIngresoEstimada
-                  ? 'AHORA'
-                  : b.ingresoTexto || 'AHORA';
+    const porUuid = new Map<string, NonNullable<typeof boletasServidor>[number]>();
+    if (tieneBoletas) {
+      for (const srv of boletasServidor) {
+        const key = srv.uuid || (srv as { uuidCodigo?: string }).uuidCodigo;
+        if (key) {
+          porUuid.set(key, srv);
+        }
+      }
+    }
 
-            return {
-              ...b,
-              id: srv.id ?? srv.idTicket ?? b.id,
-              idTicket: srv.idTicket ?? srv.id ?? b.idTicket,
-              idVenta: ventaIdSrv ?? b.idVenta,
-              uuid: srvUuid || b.uuid,
-              uuidCodigo: srvUuid || b.uuidCodigo,
-              codigoQr: srv.codigoQr || srvUuid || b.codigoQr,
-              codigoBoleta: srv.codigoBoleta || b.codigoBoleta,
-              horaIngresoEstimada,
-              ingresoTexto
-            };
-          })
-        : lista;
+    const reconciliar = (lista: Ticket[]): Ticket[] => {
+      if (!tieneBoletas) return lista;
+      // Contador independiente por orden para evitar desfase cuando historialTicketsTurno recibe nuevas ventas al inicio
+      let indiceEnOrden = 0;
+
+      return lista.map(b => {
+        if (b.idOrden !== idOrden) return b;
+        const srv = (b.uuid ? porUuid.get(b.uuid) : undefined) ?? boletasServidor[indiceEnOrden];
+        indiceEnOrden++;
+        if (!srv) return b;
+        const srvUuid =
+          srv.uuid || (srv as { uuidCodigo?: string }).uuidCodigo || (typeof srv.id === 'string' ? srv.id : undefined);
+        const tieneHoraSrv = Object.prototype.hasOwnProperty.call(srv, 'horaIngresoEstimada');
+        const tieneTextoSrv = Object.prototype.hasOwnProperty.call(srv, 'ingresoTexto');
+        const horaIngresoEstimada = tieneHoraSrv
+          ? (srv.horaIngresoEstimada ?? null)
+          : (b.horaIngresoEstimada ?? null);
+        const ingresoTexto =
+          tieneTextoSrv && srv.ingresoTexto?.trim()
+            ? srv.ingresoTexto.trim()
+            : tieneHoraSrv && !srv.horaIngresoEstimada
+              ? 'AHORA'
+              : b.ingresoTexto || 'AHORA';
+
+        return {
+          ...b,
+          id: srv.id ?? srv.idTicket ?? b.id,
+          idTicket: srv.idTicket ?? srv.id ?? b.idTicket,
+          idVenta: ventaIdSrv ?? b.idVenta,
+          uuid: srvUuid || b.uuid,
+          uuidCodigo: srvUuid || b.uuidCodigo,
+          codigoQr: srv.codigoQr || srvUuid || b.codigoQr,
+          codigoBoleta: srv.codigoBoleta || b.codigoBoleta,
+          clienteDocumento: res.clienteDocumento || b.clienteDocumento,
+          menorNombre: srv.menorNombre?.trim() || b.menorNombre,
+          horaIngresoEstimada,
+          ingresoTexto
+        };
+      });
+    };
 
     const actualizarOrden = (o: OrdenEmisionFisica): OrdenEmisionFisica => {
       if (o.idOrden !== idOrden) return o;
@@ -366,12 +381,28 @@ export class ColaEmisionService {
         fechaParseada && !Number.isNaN(fechaParseada.getTime())
           ? fechaParseada
           : o.fechaEmision;
+
+      let porcentajeIva = o.porcentajeIva;
+      if (res.impuestos !== undefined && res.impuestos !== null) {
+        const impuestosNum = Number(res.impuestos);
+        if (impuestosNum <= 0) {
+          porcentajeIva = 0;
+        } else if (res.subtotal && Number(res.subtotal) > 0) {
+          const pctConfig = this.printService?.configParque()?.porcentajeImpuesto;
+          porcentajeIva =
+            pctConfig !== undefined && pctConfig !== null && Number(pctConfig) > 0
+              ? Number(pctConfig)
+              : Math.round((impuestosNum / Number(res.subtotal)) * 10000) / 100;
+        }
+      }
+
       return {
         ...o,
         ventaId: ventaIdSrv ?? o.ventaId,
         clienteDocumento: res.clienteDocumento || o.clienteDocumento,
         subtotal: res.subtotal ?? o.subtotal,
         descuento: res.descuento ?? o.descuento,
+        porcentajeIva,
         impuestos: res.impuestos ?? o.impuestos,
         granTotal: res.montoTotal ?? res.totalVenta ?? o.granTotal,
         montoRecibido: res.montoRecibido ?? o.montoRecibido,
