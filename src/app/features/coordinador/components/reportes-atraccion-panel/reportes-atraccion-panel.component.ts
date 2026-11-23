@@ -14,6 +14,7 @@ import { AtraccionService } from '../../../../core/services/atraccion.service';
 import { ReporteAtraccionService } from '../../../../core/services/reporte-atraccion.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { exportToCsv } from '../../../../core/utils/csv-exporter';
+import { getLocalDateIso } from '../../../../core/utils/date.util';
 
 @Component({
   selector: 'app-reportes-atraccion-panel',
@@ -422,7 +423,7 @@ export class ReportesAtraccionPanelComponent implements OnInit {
       r.observacionesResolucion || '—'
     ]);
 
-    const fechaHoy = new Date().toISOString().slice(0, 10);
+    const fechaHoy = getLocalDateIso();
     exportToCsv(`auditoria_novedades_${fechaHoy}`, headers, rows);
   }
 
