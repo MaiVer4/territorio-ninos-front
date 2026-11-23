@@ -133,8 +133,8 @@ interface TicketConQr extends TicketOnline {
 
             <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div class="flex flex-wrap gap-4 text-slate-600">
-                <span>Subtotal: <strong class="font-mono text-slate-800">\${{ (orden.subtotal ?? 0) | number }} COP</strong></span>
-                <span>IVA: <strong class="font-mono text-slate-800">\${{ (orden.impuestos ?? 0) | number }} COP</strong></span>
+                <span>Subtotal: <strong class="font-mono text-slate-800">\${{ orden.subtotal | number }} COP</strong></span>
+                <span>IVA: <strong class="font-mono text-slate-800">\${{ orden.impuestos | number }} COP</strong></span>
               </div>
               <div class="text-sm font-black text-slate-900">
                 Total Pagado:
