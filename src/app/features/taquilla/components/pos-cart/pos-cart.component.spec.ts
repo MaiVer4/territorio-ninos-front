@@ -100,6 +100,7 @@ describe('PosCartComponent', () => {
   it('should increment quantity when clicking + and emit itemsChange', () => {
     component.items = [mockItem1];
     component.menores = mockMenores;
+    component.porcentajeIva = 19;
     fixture.detectChanges();
 
     let emittedItems: SeleccionCatalogoPOS[] = [];
@@ -232,6 +233,7 @@ describe('PosCartComponent', () => {
 
   describe('Panel de Liquidación, Métodos de Pago y Cambio (CA-01, CA-02, CA-03)', () => {
     beforeEach(() => {
+      component.porcentajeIva = 19;
       component.items = [mockItem1, mockItem2]; // total: 9000 + 20000 = 29000
       component.menores = mockMenores;
       fixture.detectChanges();
@@ -383,9 +385,29 @@ describe('PosCartComponent', () => {
       component.items = [line1, line2];
       fixture.detectChanges();
 
-      expect(component.estaEnCapacidadMaxima(line1)).toBe(false);
+      expect(component.bloqueoIncrementoCantidad(line1)).toBe(false);
       const btnInc0 = fixture.debugElement.query(By.css('[data-testid="btn-incrementar-0"]'));
       expect(btnInc0.nativeElement.disabled).toBe(false);
+    });
+
+    it('should block incrementing at MAX_CANTIDAD_LINEA (20) and disable payment when procesando is true', () => {
+      const maxLine: SeleccionCatalogoPOS = {
+        ...mockItem1,
+        atraccion: { ...mockItem1.atraccion, capacidadMaxima: 50, ninosActivos: 0, aforoDisponible: 50 },
+        cantidad: 20
+      };
+      component.items = [maxLine];
+      fixture.detectChanges();
+
+      expect(component.bloqueoIncrementoCantidad(maxLine)).toBe(true);
+
+      component.metodoPago.set('TARJETA_CREDITO');
+      fixture.detectChanges();
+      expect(component.pagoValido()).toBe(true);
+
+      component.procesando = true;
+      fixture.detectChanges();
+      expect(component.pagoValido()).toBe(false);
     });
 
     it('should reset payment state (montoRecibido, format, and metodoPago) when items is set to empty array', () => {

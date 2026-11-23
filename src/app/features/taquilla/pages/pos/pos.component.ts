@@ -4,8 +4,10 @@ import {
   DestroyRef,
   ElementRef,
   HostListener,
+  Injector,
   OnInit,
   ViewChild,
+  afterNextRender,
   computed,
   inject,
   signal
@@ -13,7 +15,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, debounceTime, distinctUntilChanged, filter, finalize, shareReplay, switchMap, take, timeout } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, filter, finalize, switchMap } from 'rxjs/operators';
 import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/services/auth.service';
 import { CajaService } from '../../../../core/services/caja.service';
@@ -40,12 +42,13 @@ import { CatalogoAtraccionesComponent } from '../../components/catalogo-atraccio
 import { PosCartComponent } from '../../components/pos-cart/pos-cart.component';
 import { ReimpresionModalComponent } from '../../components/reimpresion-modal/reimpresion-modal.component';
 import { ConsultaTicketsComponent } from '../../components/consulta-tickets/consulta-tickets.component';
-import { QrViewerComponent } from '../../../../shared/components/qr-viewer/qr-viewer.component';
+import { ColaEmisionPanelComponent } from '../../components/cola-emision-panel/cola-emision-panel.component';
 import { TicketPrintTemplateComponent } from '../../../../shared/components/ticket-print-template/ticket-print-template.component';
 import { PrintService } from '../../../../core/services/print.service';
 import { TicketReimpresionService } from '../../../../core/services/ticket-reimpresion.service';
 import { ConfiguracionService } from '../../../../core/services/configuracion.service';
 import { WebSocketService } from '../../../../core/services/websocket.service';
+import { getClaveMenor } from '../../../../core/utils/pos.util';
 
 @Component({
   selector: 'app-taquilla-pos',
@@ -61,7 +64,7 @@ import { WebSocketService } from '../../../../core/services/websocket.service';
     MenoresChipsComponent,
     CatalogoAtraccionesComponent,
     PosCartComponent,
-    QrViewerComponent,
+    ColaEmisionPanelComponent,
     TicketPrintTemplateComponent
   ],
   template: `
@@ -404,235 +407,14 @@ import { WebSocketService } from '../../../../core/services/websocket.service';
         <aside class="w-full lg:w-[400px] xl:w-[430px] shrink-0 bg-white lg:border-l border-t lg:border-t-0 border-slate-200 flex flex-col min-h-0 lg:h-full">
           <!-- Panel Post-Venta / Cola de Emisión Física en la parte superior -->
           @if (mostrarColaEmision() || colaEmisionService.cantidadOrdenesPendientes() > 0) {
-            <div
-              data-testid="panel-cola-emision"
-              class="shrink-0 border-b border-amber-200 bg-amber-50/70 p-3 text-xs space-y-2.5 max-h-[45vh] overflow-y-auto overscroll-contain">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <svg class="w-4 h-4 op-icon text-amber-700 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                  </svg>
-                  <div class="min-w-0">
-                    <h3 class="font-extrabold text-slate-900 truncate">Cola de Emisión Física</h3>
-                    <p class="text-[10px] text-amber-800 tabular-nums">
-                      {{ colaEmisionService.totalBoletasPendientes() }} boleta(s) por despachar
-                    </p>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <div class="flex items-center bg-white border border-amber-200 p-0.5 rounded-lg text-[10px]" data-testid="selector-ancho-papel-pos">
-                    <button
-                      type="button"
-                      data-testid="btn-ancho-80mm"
-                      (click)="cambiarAnchoPapelPos(80)"
-                      [class]="printService.anchoPapelMm() === 80 ? 'bg-amber-100 font-bold text-slate-900' : 'text-slate-500 hover:text-slate-700'"
-                      class="px-1.5 py-0.5 rounded cursor-pointer transition-colors duration-150 ease-out">
-                      80mm
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="btn-ancho-58mm"
-                      (click)="cambiarAnchoPapelPos(58)"
-                      [class]="printService.anchoPapelMm() === 58 ? 'bg-amber-100 font-bold text-slate-900' : 'text-slate-500 hover:text-slate-700'"
-                      class="px-1.5 py-0.5 rounded cursor-pointer transition-colors duration-150 ease-out">
-                      58mm
-                    </button>
-                  </div>
-
-                  @if (colaEmisionService.ordenes().some(o => o.estado === 'EMITIDA')) {
-                    <button
-                      type="button"
-                      data-testid="btn-limpiar-emitidas"
-                      (click)="colaEmisionService.limpiarEmitidas()"
-                      class="text-[10px] text-slate-600 hover:text-slate-900 font-semibold cursor-pointer px-1.5 py-0.5 rounded">
-                      Limpiar
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    data-testid="btn-cerrar-cola-emision"
-                    (click)="mostrarColaEmision.set(false)"
-                    class="text-slate-500 hover:text-slate-800 cursor-pointer p-1 rounded-lg">
-                    ✕
-                  </button>
-                </div>
-              </div>
-
-              @if (colaEmisionService.ordenesPendientes().length === 0) {
-                <div class="text-center py-2 text-slate-500 text-[11px]" data-testid="cola-emision-vacia">
-                  <p class="font-medium text-slate-700">No hay boletas pendientes de emisión.</p>
-                </div>
-              } @else {
-                <div class="space-y-2">
-                  @for (orden of colaEmisionService.ordenesPendientes(); track orden.idOrden) {
-                    <div
-                      [attr.data-testid]="'orden-emision-' + orden.idOrden"
-                      class="p-2.5 bg-white border border-amber-200 rounded-xl space-y-2 shadow-2xs">
-                      <div class="flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                          <span class="font-bold text-slate-900 text-xs truncate block">{{ orden.clienteNombre }}</span>
-                          <span class="text-[10px] text-slate-400 font-mono">#{{ orden.idOrden }}</span>
-                        </div>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 uppercase shrink-0 tabular-nums">
-                          {{ orden.boletas.length }} boleta(s)
-                        </span>
-                      </div>
-
-                      <!-- Acción Directa 1-Clic: Imprimir y Entregar -->
-                      <div class="flex items-center justify-between gap-1.5 pt-0.5">
-                        <span class="font-mono tabular-nums font-extrabold text-slate-800 text-xs">
-                          \${{ orden.granTotal.toLocaleString('es-CO') }}
-                        </span>
-                        <div class="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            [attr.data-testid]="'btn-imprimir-entregar-' + orden.idOrden"
-                            (click)="imprimirYEntregarOrden(orden)"
-                            class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[11px] rounded-lg transition-[transform,background-color] duration-150 ease-out motion-safe:enabled:active:scale-[0.96] cursor-pointer">
-                            Imprimir y Entregar
-                          </button>
-                          <button
-                            type="button"
-                            [attr.data-testid]="'btn-imprimir-orden-' + orden.idOrden"
-                            (click)="reimprimirOrdenFisica(orden)"
-                            class="px-2 py-1 bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px] rounded-lg transition-[transform,background-color] duration-150 ease-out motion-safe:enabled:active:scale-[0.96] cursor-pointer"
-                            title="Solo imprimir tirilla">
-                            Imprimir
-                          </button>
-                          <button
-                            type="button"
-                            [attr.data-testid]="'btn-emitir-orden-' + orden.idOrden"
-                            (click)="emitirOrdenFisica(orden.idOrden)"
-                            class="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] rounded-lg transition-[transform,background-color] duration-150 ease-out motion-safe:enabled:active:scale-[0.96] cursor-pointer">
-                            Entregar
-                          </button>
-                        </div>
-                      </div>
-
-                      <!-- Listado resumido y Carrusel QR -->
-                      <div class="space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-100 text-[11px]">
-                        @for (boleta of orden.boletas; track boleta.codigoBoleta; let bIndex = $index) {
-                          <div
-                            [attr.data-testid]="'ticket-generado-' + bIndex"
-                            (click)="seleccionarBoletaCarrusel(orden.idOrden, bIndex)"
-                            class="flex items-center justify-between text-slate-700 py-0.5 cursor-pointer hover:bg-amber-100/60 rounded px-1 transition-colors duration-150 ease-out"
-                            title="Ver en carrusel de boletas">
-                            <div class="truncate max-w-[170px]">
-                              <span class="truncate font-medium block">
-                                {{ boleta.atraccionNombre }} ({{ boleta.modalidadEtiqueta }})
-                              </span>
-                              <span class="text-[9px] font-mono text-slate-400 block">
-                                {{ boleta.codigoBoleta }}
-                              </span>
-                              @if (boleta.ingresoTexto && boleta.ingresoTexto !== 'AHORA') {
-                                <span
-                                  [attr.data-testid]="'cola-ingreso-aprox-' + bIndex"
-                                  class="mt-1 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold">
-                                  ⏰ Ingreso aprox.: {{ boleta.ingresoTexto }}
-                                </span>
-                              }
-                            </div>
-                            <div class="text-right shrink-0">
-                              <span class="text-slate-600 text-[10px] block font-medium">
-                                {{ boleta.menorNombre }}
-                              </span>
-                              <span class="text-[9px] font-mono tabular-nums text-slate-400">
-                                \${{ boleta.precioUnitario.toLocaleString('es-CO') }}
-                              </span>
-                            </div>
-                          </div>
-                        }
-                      </div>
-
-                      @if (orden.boletas.length > 0) {
-                        <div
-                          [attr.data-testid]="'carrusel-qr-orden-' + orden.idOrden"
-                          class="bg-slate-50 rounded-xl border border-slate-200 p-2 space-y-1.5">
-                          <div class="flex items-center justify-between text-[11px] pb-1 border-b border-slate-200">
-                            <span class="font-bold text-slate-700" data-testid="carrusel-contador-boletas">
-                              Boleta {{ obtenerIndiceCarrusel(orden.idOrden, orden.boletas.length) + 1 }} de {{ orden.boletas.length }}
-                            </span>
-                            <div class="flex items-center gap-1">
-                              <button
-                                type="button"
-                                data-testid="btn-carrusel-prev"
-                                (click)="boletaAnteriorCarrusel(orden)"
-                                [disabled]="orden.boletas.length <= 1"
-                                title="Boleta anterior"
-                                class="w-6 h-6 rounded flex items-center justify-center bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
-                                ‹
-                              </button>
-                              <button
-                                type="button"
-                                data-testid="btn-carrusel-next"
-                                (click)="boletaSiguienteCarrusel(orden)"
-                                [disabled]="orden.boletas.length <= 1"
-                                title="Boleta siguiente"
-                                class="w-6 h-6 rounded flex items-center justify-center bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
-                                ›
-                              </button>
-                            </div>
-                          </div>
-
-                          @if (obtenerBoletaActivaCarrusel(orden); as boletaActiva) {
-                            <div data-testid="carrusel-boleta-activa" class="flex flex-col items-center gap-1">
-                              <app-qr-viewer
-                                [value]="boletaActiva.uuidCodigo || boletaActiva.codigoQr || boletaActiva.uuid || ''"
-                                [uuid]="boletaActiva.uuid || boletaActiva.uuidCodigo || ''"
-                                [codigoVisible]="boletaActiva.codigoBoleta"
-                                [size]="116"
-                                [margin]="4"
-                                errorCorrectionLevel="M"
-                                [mostrarInsigniaOptica]="true">
-                              </app-qr-viewer>
-
-                              <div class="text-center w-full px-1 space-y-0.5">
-                                <p class="font-bold text-slate-800 text-xs truncate">
-                                  {{ boletaActiva.atraccionNombre }} ({{ boletaActiva.modalidadEtiqueta }})
-                                </p>
-                                <p class="text-[10px] text-slate-600">
-                                  Menor: <span class="font-semibold text-slate-800">{{ boletaActiva.menorNombre }}</span>
-                                </p>
-                                @if (boletaActiva.ingresoTexto && boletaActiva.ingresoTexto !== 'AHORA') {
-                                  <p
-                                    data-testid="carrusel-ingreso-aprox"
-                                    class="mt-0.5 inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold">
-                                    ⏰ Ingreso aprox.: {{ boletaActiva.ingresoTexto }}
-                                  </p>
-                                }
-                                <button
-                                  type="button"
-                                  data-testid="btn-reimprimir-boleta-carrusel"
-                                  (click)="abrirModalReimpresionBoleta(boletaActiva)"
-                                  class="mt-1 px-2 py-0.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded-lg text-[10px] font-bold transition-colors duration-150 ease-out cursor-pointer inline-flex items-center justify-center gap-1">
-                                  <span>Reimprimir boleta</span>
-                                </button>
-                              </div>
-
-                              @if (orden.boletas.length > 1) {
-                                <div class="flex items-center justify-center gap-1 pt-0.5">
-                                  @for (b of orden.boletas; track b.codigoBoleta; let dIndex = $index) {
-                                    <button
-                                      type="button"
-                                      [attr.data-testid]="'btn-carrusel-dot-' + dIndex"
-                                      (click)="seleccionarBoletaCarrusel(orden.idOrden, dIndex)"
-                                      [class]="dIndex === obtenerIndiceCarrusel(orden.idOrden, orden.boletas.length) ? 'w-4 bg-amber-500' : 'w-1.5 bg-slate-300 hover:bg-slate-400'"
-                                      class="h-1.5 rounded-full transition-[width,background-color] duration-150 ease-out cursor-pointer"
-                                      [attr.aria-label]="'Ir a boleta ' + (dIndex + 1)">
-                                    </button>
-                                  }
-                                </div>
-                              }
-                            </div>
-                          }
-                        </div>
-                      }
-                    </div>
-                  }
-                </div>
-              }
-            </div>
+            <app-cola-emision-panel
+              (cerrar)="mostrarColaEmision.set(false)"
+              (cambiarAnchoPapel)="cambiarAnchoPapelPos($event)"
+              (imprimirYEntregar)="imprimirYEntregarOrden($event)"
+              (reimprimirOrden)="reimprimirOrdenFisica($event)"
+              (emitirOrden)="emitirOrdenFisica($event)"
+              (reimprimirBoleta)="abrirModalReimpresionBoleta($event)">
+            </app-cola-emision-panel>
           }
 
           <!-- Carrito y Checkout Fijo -->
@@ -641,6 +423,7 @@ import { WebSocketService } from '../../../../core/services/websocket.service';
             [items]="itemsSeleccionados()"
             [menores]="menoresOrden()"
             [porcentajeIva]="porcentajeIvaConfig()"
+            [procesando]="procesandoPago()"
             [autoImprimir]="autoImprimirAlCobrar()"
             (autoImprimirChange)="autoImprimirAlCobrar.set($event)"
             (itemsChange)="itemsSeleccionados.set($event)"
@@ -713,17 +496,17 @@ export class TaquillaPosComponent implements OnInit {
   readonly ticketReimpresionService = inject(TicketReimpresionService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly notificationService = inject(NotificationService, { optional: true });
   private readonly webSocketService = inject(WebSocketService, { optional: true });
-  private readonly sincronizacionesPendientes = new Map<string, Observable<VentaResponseDTO | null>>();
+  private readonly CONFIG_FOCUS_COOLDOWN_MS = 60_000;
+  private ultimaRecargaConfigMs = 0;
 
   readonly mostrarModalApertura = signal<boolean>(false);
   readonly mostrarModalArqueo = signal<boolean>(false);
-  readonly mostrarModalConfirmarPago = signal<boolean>(false);
   readonly mostrarModalReimpresion = signal<boolean>(false);
   readonly mostrarConsultaTickets = signal<boolean>(false);
   readonly mostrarColaEmision = signal<boolean>(false);
-  readonly resumenPendientePago = signal<ResumenLiquidacionPOS | null>(null);
   readonly ticketPendienteReimpresion = signal<Ticket | null>(null);
   readonly procesandoPago = signal<boolean>(false);
   readonly procesandoArqueo = signal<boolean>(false);
@@ -750,6 +533,7 @@ export class TaquillaPosComponent implements OnInit {
   @ViewChild('telefonoInput') telefonoInputRef?: ElementRef<HTMLInputElement>;
   @ViewChild(CatalogoAtraccionesComponent) catalogoRef?: CatalogoAtraccionesComponent;
   @ViewChild(PosCartComponent) posCartRef?: PosCartComponent;
+  @ViewChild(ColaEmisionPanelComponent) colaEmisionPanelRef?: ColaEmisionPanelComponent;
 
   readonly clienteForm = this.fb.group({
     numeroDocumento: ['', [Validators.required, Validators.minLength(5)]],
@@ -894,6 +678,11 @@ export class TaquillaPosComponent implements OnInit {
 
   @HostListener('window:focus')
   onWindowFocus(): void {
+    const ahora = Date.now();
+    if (ahora - this.ultimaRecargaConfigMs < this.CONFIG_FOCUS_COOLDOWN_MS) {
+      return;
+    }
+    this.ultimaRecargaConfigMs = ahora;
     this.cargarConfiguracionImpresion();
   }
 
@@ -935,9 +724,7 @@ export class TaquillaPosComponent implements OnInit {
 
     const menores = this.menoresOrden();
     const menorPreasignado = sel.menorAsignado ?? this.menorActivo() ?? (menores.length === 1 ? menores[0] : null);
-    const getMenorKey = (m: Menor | null | undefined) =>
-      !m ? '' : m.idMenor !== undefined ? String(m.idMenor) : m.nombreCompleto;
-    const keyNueva = getMenorKey(menorPreasignado);
+    const keyNueva = getClaveMenor(menorPreasignado);
     const cantAgregar = sel.cantidad ?? 1;
 
     this.itemsSeleccionados.update(prev => {
@@ -945,7 +732,7 @@ export class TaquillaPosComponent implements OnInit {
         item =>
           String(item.atraccion?.id ?? item.atraccion?.nombre) === String(a.id ?? a.nombre) &&
           item.modalidad?.etiqueta === sel.modalidad?.etiqueta &&
-          getMenorKey(item.menorAsignado) === keyNueva
+          getClaveMenor(item.menorAsignado) === keyNueva
       );
       if (idx !== -1) {
         return prev.map((item, i) => (i === idx ? { ...item, cantidad: (item.cantidad ?? 1) + cantAgregar } : item));
@@ -965,17 +752,11 @@ export class TaquillaPosComponent implements OnInit {
 
   onMenoresOrdenChange(nuevosMenores: Menor[]): void {
     this.menoresOrden.set(nuevosMenores);
-    const idsValidos = new Set(
-      nuevosMenores.map(m => (m.idMenor !== undefined ? String(m.idMenor) : m.nombreCompleto))
-    );
+    const idsValidos = new Set(nuevosMenores.map(m => getClaveMenor(m)));
     this.itemsSeleccionados.update(items =>
       items.map(item => {
         if (!item.menorAsignado) return item;
-        const key =
-          item.menorAsignado.idMenor !== undefined
-            ? String(item.menorAsignado.idMenor)
-            : item.menorAsignado.nombreCompleto;
-        if (!idsValidos.has(key)) {
+        if (!idsValidos.has(getClaveMenor(item.menorAsignado))) {
           return { ...item, menorAsignado: null };
         }
         return item;
@@ -984,8 +765,7 @@ export class TaquillaPosComponent implements OnInit {
 
     const activo = this.menorActivo();
     if (activo) {
-      const keyActivo = activo.idMenor !== undefined ? String(activo.idMenor) : activo.nombreCompleto;
-      if (!idsValidos.has(keyActivo)) {
+      if (!idsValidos.has(getClaveMenor(activo))) {
         this.menorActivo.set(nuevosMenores.length === 1 ? nuevosMenores[0] : null);
       }
     } else if (nuevosMenores.length === 1) {
@@ -1005,15 +785,9 @@ export class TaquillaPosComponent implements OnInit {
     this.onPagoConfirmado(resumen);
   }
 
-  onCancelarConfirmacionPago(): void {
-    this.mostrarModalConfirmarPago.set(false);
-    this.resumenPendientePago.set(null);
-  }
-
   onPagoConfirmado(resumen: ResumenLiquidacionPOS): void {
+    if (this.procesandoPago()) return;
     this.procesandoPago.set(true);
-
-    this.posAudioService.reproducirConfirmacionPago();
 
     const docCliente = this.clienteForm.get('numeroDocumento')?.value?.trim();
     const nomCliente = this.clienteForm.get('nombreCompleto')?.value?.trim();
@@ -1024,7 +798,7 @@ export class TaquillaPosComponent implements OnInit {
       clienteDocumento: docCliente || undefined,
       clienteId
     };
-    const ordenFisica = this.colaEmisionService.encolarVenta(resumen, clienteContexto);
+    const ordenPrevia = this.colaEmisionService.construirOrdenFisica(resumen, clienteContexto);
 
     const registroCliente$ =
       this.esClienteNuevo() && docCliente && nomCliente
@@ -1040,12 +814,17 @@ export class TaquillaPosComponent implements OnInit {
 
     const baseSync$: Observable<VentaResponseDTO | null> = registroCliente$
       ? registroCliente$.pipe(
-          catchError(() => of(null)),
+          catchError(() => {
+            this.notificationService?.warn(
+              'No se pudo registrar el cliente en el servidor; la venta continuará como cliente de mostrador.'
+            );
+            return of(null);
+          }),
           switchMap(nuevoCliente => {
             const idResuelto = nuevoCliente?.idCliente ?? nuevoCliente?.id ?? clienteContexto.clienteId;
 
             if (nuevoCliente?.menores && nuevoCliente.menores.length > 0) {
-              ordenFisica.boletas.forEach(b => {
+              ordenPrevia.boletas.forEach(b => {
                 if (!b.menorId) {
                   const menorEncontrado =
                     nuevoCliente.menores?.find(m => m.nombreCompleto === b.menorNombre) ??
@@ -1059,7 +838,7 @@ export class TaquillaPosComponent implements OnInit {
 
             return (
               this.colaEmisionService.sincronizarVentaBackend(
-                ordenFisica,
+                ordenPrevia,
                 idResuelto,
                 clienteContexto.clienteDocumento,
                 resumen.montoRecibido
@@ -1068,98 +847,80 @@ export class TaquillaPosComponent implements OnInit {
           })
         )
       : (this.colaEmisionService.sincronizarVentaBackend(
-          ordenFisica,
+          ordenPrevia,
           clienteContexto.clienteId,
           clienteContexto.clienteDocumento,
           resumen.montoRecibido
         ) ?? of(null));
 
-    const sync$ = baseSync$.pipe(shareReplay(1));
-    this.sincronizacionesPendientes.set(ordenFisica.idOrden, sync$);
-    sync$
+    baseSync$
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        catchError(() => of(null)),
-        finalize(() => {
-          this.sincronizacionesPendientes.delete(ordenFisica.idOrden);
-          this.cargarCatalogoAtracciones();
-        })
+        finalize(() => this.procesandoPago.set(false))
       )
-      .subscribe();
+      .subscribe({
+        next: res => {
+          this.colaEmisionService.registrarOrdenEnCola(ordenPrevia);
+          if (res) {
+            this.colaEmisionService.reconciliarOrdenConBackend(ordenPrevia.idOrden, res);
+          }
 
-    const turno = this.turnoActual();
-    if (turno && resumen.metodoPago === 'EFECTIVO') {
-      this.turnoActual.set({
-        ...turno,
-        totalRecaudado: (turno.totalRecaudado ?? 0) + resumen.granTotal
-      });
-    }
+          this.posAudioService.reproducirConfirmacionPago();
 
-    this.itemsSeleccionados.set([]);
-    this.limpiarCliente();
+          const turno = this.turnoActual();
+          if (turno && resumen.metodoPago === 'EFECTIVO') {
+            this.turnoActual.set({
+              ...turno,
+              totalRecaudado: (turno.totalRecaudado ?? 0) + resumen.granTotal
+            });
+          }
 
-    this.mostrarModalConfirmarPago.set(false);
-    this.resumenPendientePago.set(null);
+          this.itemsSeleccionados.set([]);
+          this.limpiarCliente();
+          this.cargarCatalogoAtracciones();
 
-    this.notificationService?.success(
-      `Orden liquidada exitosamente (${resumen.metodoPago}) por valor de $${resumen.granTotal.toLocaleString('es-CO')} COP. Pasada a cola de emisión física (#${ordenFisica.idOrden}).`
-    );
+          const ordenConfirmada = this.resolverOrdenActualizada(ordenPrevia);
+          this.printService.ordenEnImpresion.set(ordenConfirmada);
+          this.printService.boletasEnImpresion.set(ordenConfirmada.boletas ?? []);
 
-    this.procesandoPago.set(false);
+          this.notificationService?.success(
+            `Orden liquidada exitosamente (${resumen.metodoPago}) por valor de $${resumen.granTotal.toLocaleString('es-CO')} COP. Pasada a cola de emisión física (#${ordenConfirmada.idOrden}).`
+          );
 
-    const ordenActualizada = this.resolverOrdenActualizada(ordenFisica);
-    this.printService.ordenEnImpresion.set(ordenActualizada);
-    this.printService.boletasEnImpresion.set(ordenActualizada.boletas ?? []);
-
-    if (this.autoImprimirAlCobrar()) {
-      this.ejecutarTrasSincronizacion(ordenFisica, ord => {
-        this.printService.imprimirOrden(ord);
-        this.colaEmisionService.marcarOrdenEmitida(ord.idOrden);
-        if (this.colaEmisionService.cantidadOrdenesPendientes() === 0) {
-          this.mostrarColaEmision.set(false);
+          if (this.autoImprimirAlCobrar()) {
+            this.printService.imprimirOrden(ordenConfirmada);
+            this.colaEmisionService.marcarOrdenEmitida(ordenConfirmada.idOrden);
+            if (this.colaEmisionService.cantidadOrdenesPendientes() === 0) {
+              this.mostrarColaEmision.set(false);
+            }
+            this.enfocarBuscarCliente(true);
+          } else {
+            this.mostrarColaEmision.set(true);
+          }
+        },
+        error: err => {
+          const msg =
+            err?.error?.detalles ||
+            err?.error?.mensaje ||
+            'No fue posible registrar la venta en el servidor. El carrito se mantuvo intacto.';
+          this.notificationService?.error(`Error al confirmar venta: ${msg}`);
         }
-        this.enfocarBuscarCliente(true);
       });
-    } else {
-      this.mostrarColaEmision.set(true);
-    }
   }
 
   private resolverOrdenActualizada(orden: OrdenEmisionFisica): OrdenEmisionFisica {
     return this.colaEmisionService.ordenes().find(o => o.idOrden === orden.idOrden) ?? orden;
   }
 
-  private ejecutarTrasSincronizacion(
-    orden: OrdenEmisionFisica,
-    accion: (ordenActualizada: OrdenEmisionFisica) => void
-  ): void {
-    const syncPendiente = this.sincronizacionesPendientes.get(orden.idOrden);
-    if (syncPendiente) {
-      syncPendiente
-        .pipe(
-          take(1),
-          takeUntilDestroyed(this.destroyRef),
-          timeout(4000),
-          catchError(() => of(null))
-        )
-        .subscribe(() => {
-          accion(this.resolverOrdenActualizada(orden));
-        });
-      return;
-    }
-    accion(this.resolverOrdenActualizada(orden));
-  }
-
   imprimirYEntregarOrden(orden: OrdenEmisionFisica): void {
-    this.ejecutarTrasSincronizacion(orden, ordenActualizada => {
-      this.printService.imprimirOrden(ordenActualizada);
-      this.colaEmisionService.marcarOrdenEmitida(ordenActualizada.idOrden);
-      if (this.colaEmisionService.cantidadOrdenesPendientes() === 0) {
-        this.mostrarColaEmision.set(false);
-      }
-      this.notificationService?.success(`Orden #${ordenActualizada.idOrden} enviada a impresión y entregada.`);
-      this.enfocarBuscarCliente(true);
-    });
+    const ordenActualizada = this.resolverOrdenActualizada(orden);
+    this.printService.imprimirOrden(ordenActualizada);
+    this.colaEmisionService.marcarOrdenEmitida(ordenActualizada.idOrden);
+    if (this.colaEmisionService.cantidadOrdenesPendientes() === 0) {
+      this.mostrarColaEmision.set(false);
+    }
+    this.notificationService?.success(`Orden #${ordenActualizada.idOrden} enviada a impresión y entregada.`);
+    this.enfocarBuscarCliente(true);
   }
 
   emitirOrdenFisica(idOrden: string): void {
@@ -1172,10 +933,9 @@ export class TaquillaPosComponent implements OnInit {
   }
 
   reimprimirOrdenFisica(orden: OrdenEmisionFisica): void {
-    this.ejecutarTrasSincronizacion(orden, ordenActualizada => {
-      this.printService.imprimirOrden(ordenActualizada);
-      this.notificationService?.info(`Enviando orden #${ordenActualizada.idOrden} a impresión.`);
-    });
+    const ordenActualizada = this.resolverOrdenActualizada(orden);
+    this.printService.imprimirOrden(ordenActualizada);
+    this.notificationService?.info(`Enviando orden #${ordenActualizada.idOrden} a impresión.`);
   }
 
   abrirModalReimpresionUltimaBoleta(): void {
@@ -1263,41 +1023,18 @@ export class TaquillaPosComponent implements OnInit {
     this.mostrarColaEmision.update(v => !v);
   }
 
-  readonly indiceCarruselPorOrden = signal<Record<string, number>>({});
-
   obtenerIndiceCarrusel(idOrden: string, totalBoletas: number): number {
-    const raw = this.indiceCarruselPorOrden()[idOrden] ?? 0;
-    if (totalBoletas <= 0) return 0;
-    return Math.max(0, Math.min(raw, totalBoletas - 1));
-  }
-
-  obtenerBoletaActivaCarrusel(orden: OrdenEmisionFisica): Ticket | null {
-    if (!orden || !orden.boletas || orden.boletas.length === 0) return null;
-    const idx = this.obtenerIndiceCarrusel(orden.idOrden, orden.boletas.length);
-    return orden.boletas[idx] ?? null;
-  }
-
-  boletaAnteriorCarrusel(orden: OrdenEmisionFisica): void {
-    if (!orden || !orden.boletas || orden.boletas.length <= 1) return;
-    const actual = this.obtenerIndiceCarrusel(orden.idOrden, orden.boletas.length);
-    const nuevo = actual > 0 ? actual - 1 : orden.boletas.length - 1;
-    this.seleccionarBoletaCarrusel(orden.idOrden, nuevo);
-  }
-
-  boletaSiguienteCarrusel(orden: OrdenEmisionFisica): void {
-    if (!orden || !orden.boletas || orden.boletas.length <= 1) return;
-    const actual = this.obtenerIndiceCarrusel(orden.idOrden, orden.boletas.length);
-    const nuevo = actual < orden.boletas.length - 1 ? actual + 1 : 0;
-    this.seleccionarBoletaCarrusel(orden.idOrden, nuevo);
-  }
-
-  seleccionarBoletaCarrusel(idOrden: string, index: number): void {
-    this.indiceCarruselPorOrden.update(m => ({ ...m, [idOrden]: index }));
+    return this.colaEmisionPanelRef?.obtenerIndiceCarrusel(idOrden, totalBoletas) ?? 0;
   }
 
   onEnterDocumento(): void {
     if (this.mostrarFormularioClienteExtendido()) {
-      setTimeout(() => this.nombreInputRef?.nativeElement?.focus(), 0);
+      afterNextRender(
+        () => {
+          this.nombreInputRef?.nativeElement?.focus();
+        },
+        { injector: this.injector }
+      );
     } else {
       this.catalogoRef?.enfocarBuscador();
     }
@@ -1379,7 +1116,7 @@ export class TaquillaPosComponent implements OnInit {
 
   @HostListener('window:keydown', ['$event'])
   handleKeyboardShortcuts(event: KeyboardEvent): void {
-    if (this.mostrarModalApertura() || this.mostrarModalArqueo() || this.mostrarModalConfirmarPago()) {
+    if (this.mostrarModalApertura() || this.mostrarModalArqueo()) {
       return;
     }
 
@@ -1430,9 +1167,7 @@ export class TaquillaPosComponent implements OnInit {
   }
 
   enfocarBuscarCliente(silencioso = false): void {
-    const docInput =
-      this.documentoInputRef?.nativeElement ??
-      (document.getElementById('numeroDocumento') as HTMLInputElement | null);
+    const docInput = this.documentoInputRef?.nativeElement;
     if (docInput) {
       docInput.focus();
       docInput.select();
@@ -1528,7 +1263,7 @@ export class TaquillaPosComponent implements OnInit {
           this.limpiarCliente();
           this.colaEmisionService.limpiarTodo();
           this.mostrarColaEmision.set(false);
-          this.indiceCarruselPorOrden.set({});
+          this.colaEmisionPanelRef?.indiceCarruselPorOrden.set({});
           this.notificationService?.success('Arqueo de caja registrado y turno cerrado exitosamente.');
           this.mostrarModalApertura.set(true);
         },

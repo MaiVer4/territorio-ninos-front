@@ -385,7 +385,7 @@ describe('ColaEmisionService', () => {
         clienteDocumento: '1094000111'
       });
 
-      service.sincronizarVentaBackend(orden, 12, '1094000111', 30000);
+      service.sincronizarVentaBackend(orden, 12, '1094000111', 30000).subscribe();
 
       const req = httpMock.expectOne(r => r.url.includes('/ventas'));
       expect(req.request.method).toBe('POST');
@@ -449,7 +449,7 @@ describe('ColaEmisionService', () => {
         clienteId: 10
       });
 
-      service.sincronizarVentaBackend(orden1, 10);
+      service.sincronizarVentaBackend(orden1, 10).subscribe();
 
       // Segunda venta encolada antes de que responda el POST /ventas de orden1 (desplaza índices en historialTicketsTurno)
       const resumen2: ResumenLiquidacionPOS = {
@@ -512,7 +512,7 @@ describe('ColaEmisionService', () => {
         clienteId: 21
       });
 
-      service.sincronizarVentaBackend(orden, 21);
+      service.sincronizarVentaBackend(orden, 21).subscribe();
       const req = httpMock.expectOne(r => r.url.includes('/ventas'));
       req.flush({
         idVenta: 777,

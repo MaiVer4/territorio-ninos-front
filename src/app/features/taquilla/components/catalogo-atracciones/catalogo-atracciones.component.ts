@@ -11,6 +11,22 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Atraccion, ModalidadSeleccionada, SeleccionCatalogoPOS } from '../../../../core/models/atraccion.model';
+import { formatearCOP as formatCopUtil } from '../../../../core/utils/pos.util';
+
+interface AtraccionCatalogoViewModel {
+  key: string;
+  atraccion: Atraccion;
+  cupos: number;
+  capacidad: number;
+  ocupados: number;
+  bloqueada: boolean;
+  llena: boolean;
+  textoIngreso: string;
+  porcentajeOcupacion: number;
+  cantidadEnCarrito: number;
+  modalidades: ModalidadSeleccionada[];
+  modalidadActual: ModalidadSeleccionada | null;
+}
 
 @Component({
   selector: 'app-catalogo-atracciones',
@@ -97,14 +113,16 @@ import { Atraccion, ModalidadSeleccionada, SeleccionCatalogoPOS } from '../../..
       } @else {
         <!-- Tarjetas Compactas de 1 Clic (Sin banner decorativo ni segundo botón) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
-          @for (a of atraccionesFiltradas(); track a.id ?? a.nombre) {
-            @let cupos = calcularCuposDisponibles(a);
-            @let capacidad = a.capacidadMaxima || a.maxCapacity || 10;
-            @let ocupados = a.ocupacionActual ?? a.ocupacionActiva ?? a.ninosActivos ?? 0;
-            @let bloqueada = estaBloqueada(a);
-            @let cantidadEnCarrito = _conteoEnCarrito()[claveAtraccion(a)] || 0;
-            @let modalidades = getModalidades(a);
-            @let modalidadActual = getModalidadActual(a);
+          @for (vm of atraccionesViewModel(); track vm.key) {
+            @let a = vm.atraccion;
+            @let cupos = vm.cupos;
+            @let capacidad = vm.capacidad;
+            @let ocupados = vm.ocupados;
+            @let bloqueada = vm.bloqueada;
+            @let llena = vm.llena;
+            @let cantidadEnCarrito = vm.cantidadEnCarrito;
+            @let modalidades = vm.modalidades;
+            @let modalidadActual = vm.modalidadActual;
 
             <div
               [attr.data-testid]="'card-atraccion-' + a.id"
@@ -144,7 +162,7 @@ import { Atraccion, ModalidadSeleccionada, SeleccionCatalogoPOS } from '../../..
                       <span class="w-1.5 h-1.5 rounded-full" [ngClass]="a.estado === 'FUERA_DE_SERVICIO' ? 'bg-rose-200' : 'bg-slate-400'"></span>
                       <span>{{ a.estado === 'FUERA_DE_SERVICIO' ? 'Fuera de servicio' : (a.estado === 'MANTENIMIENTO' ? 'Mantenimiento' : 'Inactiva') }}</span>
                     </span>
-                  } @else if (estaLlena(a)) {
+                  } @else if (llena) {
                     <span
                       data-testid="badge-aforo-completo"
                       class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white shrink-0">
@@ -167,9 +185,9 @@ import { Atraccion, ModalidadSeleccionada, SeleccionCatalogoPOS } from '../../..
                     <span
                       [attr.data-testid]="'ingreso-texto-' + a.id"
                       class="font-bold truncate"
-                      [class.text-rose-700]="estaLlena(a)"
-                      [class.text-emerald-700]="!estaLlena(a)">
-                      {{ textoIngreso(a) }}
+                      [class.text-rose-700]="llena"
+                      [class.text-emerald-700]="!llena">
+                      {{ vm.textoIngreso }}
                     </span>
                     <span class="font-mono tabular-nums text-[10px] font-bold text-slate-600 shrink-0">
                       {{ ocupados }}/{{ capacidad }}
@@ -179,7 +197,7 @@ import { Atraccion, ModalidadSeleccionada, SeleccionCatalogoPOS } from '../../..
                     <div
                       class="h-full rounded-full transition-[width,background-color] duration-200 ease-out"
                       [ngClass]="cupos <= 0 ? 'bg-rose-500' : cupos <= 3 ? 'bg-amber-500' : 'bg-emerald-500'"
-                      [style.width.%]="calcularPorcentajeOcupacion(ocupados, capacidad)">
+                      [style.width.%]="vm.porcentajeOcupacion">
                     </div>
                   </div>
                 </div>
@@ -283,6 +301,33 @@ export class CatalogoAtraccionesComponent {
     });
   });
 
+  readonly atraccionesViewModel = computed<AtraccionCatalogoViewModel[]>(() => {
+    const conteo = this._conteoEnCarrito();
+    return this.atraccionesFiltradas().map(a => {
+      const cupos = this.calcularCuposDisponibles(a);
+      const capacidad = a.capacidadMaxima || a.maxCapacity || 10;
+      const ocupados = a.ocupacionActual ?? a.ocupacionActiva ?? a.ninosActivos ?? 0;
+      const modalidades = this.getModalidades(a);
+      const estadoInactivo = !!a.estado && a.estado !== 'ACTIVO';
+      const llena = a.tieneCupo === false || cupos <= 0 || !!a.horaProximoIngreso;
+
+      return {
+        key: this.claveAtraccion(a),
+        atraccion: a,
+        cupos,
+        capacidad,
+        ocupados,
+        bloqueada: estadoInactivo || modalidades.length === 0,
+        llena,
+        textoIngreso: this.textoIngreso(a),
+        porcentajeOcupacion: this.calcularPorcentajeOcupacion(ocupados, capacidad),
+        cantidadEnCarrito: conteo[this.claveAtraccion(a)] || 0,
+        modalidades,
+        modalidadActual: this.resolverModalidadActual(a, modalidades)
+      };
+    });
+  });
+
   enfocarBuscador(): void {
     const el = this.buscadorRef?.nativeElement;
     if (el) {
@@ -345,14 +390,6 @@ export class CatalogoAtraccionesComponent {
     return Math.min(100, Math.round((ocupados / capacidad) * 100));
   }
 
-  calcularPrecioBase(a: Atraccion): number | null {
-    const mods = this.getModalidades(a);
-    if (mods.length > 0) {
-      return Math.min(...mods.map(m => m.precio));
-    }
-    return null;
-  }
-
   getModalidades(a: Atraccion): ModalidadSeleccionada[] {
     if (a.tipo === 'EVENTOS_CAIDAS') {
       if (Array.isArray(a.tarifasEvento) && a.tarifasEvento.length > 0) {
@@ -403,12 +440,15 @@ export class CatalogoAtraccionesComponent {
   }
 
   getModalidadActual(a: Atraccion): ModalidadSeleccionada | null {
-    const key = a.id ?? a.nombre;
-    const mapa = this.modalidadesSeleccionadas();
-    const opciones = this.getModalidades(a);
+    return this.resolverModalidadActual(a, this.getModalidades(a));
+  }
+
+  private resolverModalidadActual(a: Atraccion, opciones: ModalidadSeleccionada[]): ModalidadSeleccionada | null {
     if (opciones.length === 0) {
       return null;
     }
+    const key = a.id ?? a.nombre;
+    const mapa = this.modalidadesSeleccionadas();
     if (mapa[key] && opciones.some(o => o.etiqueta === mapa[key].etiqueta)) {
       return mapa[key];
     }
@@ -428,26 +468,7 @@ export class CatalogoAtraccionesComponent {
     });
   }
 
-  seleccionarModalidad(a: Atraccion, mod: ModalidadSeleccionada): void {
-    if (this.estaBloqueada(a)) return;
-    const key = a.id ?? a.nombre;
-    this.modalidadesSeleccionadas.update(mapa => ({
-      ...mapa,
-      [key]: mod
-    }));
-  }
-
-  agregarAtraccion(a: Atraccion): void {
-    if (this.estaBloqueada(a)) return;
-    const modalidad = this.getModalidadActual(a);
-    if (!modalidad) return;
-    this.atraccionSeleccionada.emit({
-      atraccion: a,
-      modalidad
-    });
-  }
-
   formatearCOP(valor: number): string {
-    return '$' + (valor || 0).toLocaleString('es-CO');
+    return formatCopUtil(valor);
   }
 }

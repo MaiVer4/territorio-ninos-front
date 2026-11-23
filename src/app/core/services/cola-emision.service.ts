@@ -1,10 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of, shareReplay, tap } from 'rxjs';
+import { Observable, of, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { OrdenEmisionFisica, ResumenLiquidacionPOS } from '../models/atraccion.model';
+import { Menor } from '../models/cliente.model';
 import { ContextoVentaTicket, EstadoTicket, Ticket, VentaResponseDTO } from '../models/ticket.model';
-import { NotificationService } from './notification.service';
 import { PrintService } from './print.service';
 
 @Injectable({
@@ -13,8 +13,8 @@ import { PrintService } from './print.service';
 export class ColaEmisionService {
   private readonly http = inject(HttpClient, { optional: true });
   private readonly printService = inject(PrintService, { optional: true });
-  private readonly notificationService = inject(NotificationService, { optional: true });
   private readonly apiUrl = `${environment.apiUrl}/ventas`;
+  private secuenciaOrden = 0;
 
   readonly ordenes = signal<OrdenEmisionFisica[]>([]);
   readonly ordenReciente = signal<OrdenEmisionFisica | null>(null);
@@ -90,7 +90,8 @@ export class ColaEmisionService {
    */
   mapearBoletasDesdeRespuestaVenta(
     origen: ResumenLiquidacionPOS | VentaResponseDTO,
-    contexto?: ContextoVentaTicket
+    contexto?: ContextoVentaTicket,
+    actualizarEstado = true
   ): Ticket[] {
     const timestamp = Date.now();
     const boletasMapeadas: Ticket[] = [];
@@ -179,7 +180,7 @@ export class ColaEmisionService {
             modalidadEtiqueta: item.modalidad.etiqueta,
             duracionMinutos: item.atraccion.tipo === 'TEMPORIZADA' ? item.modalidad.valor : undefined,
             caidasPermitidas: item.atraccion.tipo === 'EVENTOS_CAIDAS' ? item.modalidad.valor : undefined,
-            menorId: item.menorAsignado?.idMenor ?? (item.menorAsignado as any)?.id,
+            menorId: item.menorAsignado?.idMenor ?? (item.menorAsignado as (Menor & { id?: number }) | null | undefined)?.id,
             menorNombre,
             menorEdad: item.menorAsignado?.edad,
             clienteId: contexto?.clienteId,
@@ -198,18 +199,18 @@ export class ColaEmisionService {
       }
     }
 
-    // Actualizar estado reactivo de la aplicación
-    this.boletasGeneradas.set(boletasMapeadas);
-    this.historialTicketsTurno.update(prev => [...boletasMapeadas, ...prev]);
+    if (actualizarEstado) {
+      this.boletasGeneradas.set(boletasMapeadas);
+      this.historialTicketsTurno.update(prev => [...boletasMapeadas, ...prev]);
+    }
 
     return boletasMapeadas;
   }
 
   /**
-   * Desglosa los ítems del resumen de liquidación en boletas físicas individuales,
-   * actualizando el estado de boletas generadas y encolando la orden para emisión física.
+   * Construye una orden física con sus boletas sin mutar aún la cola visible ni el historial.
    */
-  encolarVenta(
+  construirOrdenFisica(
     resumen: ResumenLiquidacionPOS,
     clienteInfo?: string | ContextoVentaTicket
   ): OrdenEmisionFisica {
@@ -219,15 +220,15 @@ export class ColaEmisionService {
         ? { clienteNombre: clienteInfo }
         : { ...(clienteInfo || {}) };
 
-    const idOrden = contexto.idOrden || `ORD-${timestamp}-${Math.floor(Math.random() * 900 + 100)}`;
+    const idOrden = contexto.idOrden || `ORD-${timestamp}-${++this.secuenciaOrden}`;
     contexto.idOrden = idOrden;
     if (!contexto.metodoPago) {
       contexto.metodoPago = resumen.metodoPago;
     }
 
-    const boletas = this.mapearBoletasDesdeRespuestaVenta(resumen, contexto);
+    const boletas = this.mapearBoletasDesdeRespuestaVenta(resumen, contexto, false);
 
-    const nuevaOrden: OrdenEmisionFisica = {
+    return {
       idOrden,
       clienteNombre: contexto.clienteNombre?.trim() || 'Cliente de Mostrador',
       clienteDocumento: contexto.clienteDocumento?.trim() || undefined,
@@ -243,16 +244,33 @@ export class ColaEmisionService {
       boletas,
       estado: 'PENDIENTE'
     };
+  }
 
-    this.ordenes.update(lista => [nuevaOrden, ...lista]);
-    this.ordenReciente.set(nuevaOrden);
+  /**
+   * Registra en el estado reactivo (cola pendiente, boletas generadas e historial) una orden confirmada.
+   */
+  registrarOrdenEnCola(orden: OrdenEmisionFisica): void {
+    this.boletasGeneradas.set(orden.boletas);
+    this.historialTicketsTurno.update(prev => [...orden.boletas, ...prev]);
+    this.ordenes.update(lista => [orden, ...lista]);
+    this.ordenReciente.set(orden);
+  }
 
+  /**
+   * Desglosa los ítems del resumen de liquidación en boletas físicas individuales,
+   * actualizando el estado de boletas generadas y encolando la orden para emisión física.
+   */
+  encolarVenta(
+    resumen: ResumenLiquidacionPOS,
+    clienteInfo?: string | ContextoVentaTicket
+  ): OrdenEmisionFisica {
+    const nuevaOrden = this.construirOrdenFisica(resumen, clienteInfo);
+    this.registrarOrdenEnCola(nuevaOrden);
     return nuevaOrden;
   }
 
   /**
-   * Sincroniza la orden de venta y sus boletas emitidas con el backend (`VentaProcesarRequestDTO`)
-   * para persistencia financiera y validación QR en atracciones.
+   * Sincroniza la orden de venta con el backend (`VentaProcesarRequestDTO`) sin suscripción lateral.
    */
   sincronizarVentaBackend(
     orden: OrdenEmisionFisica,
@@ -285,7 +303,7 @@ export class ColaEmisionService {
 
     const clienteIdFinal = clienteId ?? orden.boletas[0]?.clienteId ?? 0;
 
-    const req$ = this.http
+    return this.http
       .post<VentaResponseDTO>(this.apiUrl, {
         idOrden: orden.idOrden,
         clienteId: clienteIdFinal,
@@ -295,26 +313,19 @@ export class ColaEmisionService {
         montoRecibido: montoRecibido ?? orden.montoRecibido ?? orden.granTotal,
         descuento: 0,
         granTotal: orden.granTotal,
-        items,
-        boletas: orden.boletas
+        items
       })
       .pipe(
         tap(res => {
           if (res) {
-            this.sincronizarRespuestaDesdeBackend(orden.idOrden, res);
+            this.reconciliarOrdenConBackend(orden.idOrden, res);
           }
-        }),
-        shareReplay(1)
+        })
       );
+  }
 
-    req$.subscribe({
-      error: err => {
-        console.error('Error al sincronizar venta con el backend:', err);
-        const msg = err?.error?.detalles || err?.error?.mensaje || 'Error al persistir la venta en base de datos.';
-        this.notificationService?.error(`Error de persistencia en servidor: ${msg}`);
-      }
-    });
-    return req$;
+  reconciliarOrdenConBackend(idOrden: string, res: VentaResponseDTO): void {
+    this.sincronizarRespuestaDesdeBackend(idOrden, res);
   }
 
   private sincronizarRespuestaDesdeBackend(idOrden: string, res: VentaResponseDTO): void {

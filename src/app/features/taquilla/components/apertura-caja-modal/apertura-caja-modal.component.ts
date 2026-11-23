@@ -6,6 +6,7 @@ import { CajaService } from '../../../../core/services/caja.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { TurnoResponseDTO } from '../../../../core/models/caja.model';
+import { formatearCOP as formatCopUtil } from '../../../../core/utils/pos.util';
 
 @Component({
   selector: 'app-apertura-caja-modal',
@@ -145,7 +146,7 @@ export class AperturaCajaModalComponent {
   readonly cargando = signal<boolean>(false);
 
   formatearCOP(valor: number): string {
-    return '$ ' + Number(valor || 0).toLocaleString('es-CO');
+    return formatCopUtil(valor);
   }
 
   seleccionarAtajo(valor: number): void {

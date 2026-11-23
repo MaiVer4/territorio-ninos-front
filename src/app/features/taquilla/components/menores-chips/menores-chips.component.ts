@@ -2,9 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   Input,
   ViewChild,
+  afterNextRender,
   computed,
+  inject,
   output,
   signal
 } from '@angular/core';
@@ -12,6 +15,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Menor } from '../../../../core/models/cliente.model';
 import { extractInitials } from '../../../../core/utils/initials.util';
+import { getClaveMenor } from '../../../../core/utils/pos.util';
 
 @Component({
   selector: 'app-menores-chips',
@@ -276,7 +280,7 @@ import { extractInitials } from '../../../../core/utils/initials.util';
 
                   <div class="flex items-center gap-1.5 text-xs font-bold leading-tight">
                     <span [ngClass]="esMenorActivo(menor) ? 'text-white' : 'text-slate-800'">{{ menor.nombreCompleto }}</span>
-                    <span class="text-[10px] px-1.5 py-0.2 rounded-full font-extrabold bg-white/90 text-slate-700 border border-black/5 tabular-nums">
+                    <span class="text-[10px] px-1.5 py-0.5 rounded-full font-extrabold bg-white/90 text-slate-700 border border-black/5 tabular-nums">
                       {{ menor.edad !== undefined && menor.edad !== null ? menor.edad + (menor.edad === 1 ? ' año' : ' años') : 'N/A' }}
                     </span>
                     @if (menor.documento) {
@@ -337,6 +341,8 @@ export class MenoresChipsComponent {
 
   @ViewChild('inputNombreMenor') inputNombreMenorRef?: ElementRef<HTMLInputElement>;
 
+  private readonly injector = inject(Injector);
+
   readonly mostrarFormulario = signal<boolean>(false);
   nuevoNombre = '';
   nuevaEdad: number | null = null;
@@ -345,14 +351,13 @@ export class MenoresChipsComponent {
   readonly alcanzoLimite = computed(() => this._menores().length >= this.maxMenores);
 
   getClaveMenor(m: Menor | null | undefined): string {
-    if (!m) return '';
-    return m.idMenor !== undefined ? String(m.idMenor) : m.nombreCompleto;
+    return getClaveMenor(m);
   }
 
   esMenorActivo(m: Menor): boolean {
     const activo = this._menorActivo();
     if (!activo) return false;
-    return this.getClaveMenor(activo) === this.getClaveMenor(m);
+    return getClaveMenor(activo) === getClaveMenor(m);
   }
 
   seleccionarMenorActivo(m: Menor): void {
@@ -368,9 +373,12 @@ export class MenoresChipsComponent {
     this.nuevaEdad = null;
     this.nuevoDoc = '';
     this.mostrarFormulario.set(true);
-    setTimeout(() => {
-      this.inputNombreMenorRef?.nativeElement?.focus();
-    }, 0);
+    afterNextRender(
+      () => {
+        this.inputNombreMenorRef?.nativeElement?.focus();
+      },
+      { injector: this.injector }
+    );
   }
 
   cancelarFormulario(): void {

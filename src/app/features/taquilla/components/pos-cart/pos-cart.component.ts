@@ -16,6 +16,7 @@ import { ResumenLiquidacionPOS, SeleccionCatalogoPOS } from '../../../../core/mo
 import { Menor } from '../../../../core/models/cliente.model';
 import { MetodoPagoPOS } from '../../../../core/models/enums';
 import { VentaCalculoService } from '../../../../core/services/venta-calculo.service';
+import { getClaveMenor, formatearCOP as formatCopUtil } from '../../../../core/utils/pos.util';
 
 @Component({
   selector: 'app-pos-cart',
@@ -75,12 +76,12 @@ import { VentaCalculoService } from '../../../../core/services/venta-calculo.ser
             <p class="text-[11px] text-slate-400 mt-0.5">Haz 1 clic sobre cualquier tarifa del catálogo.</p>
           </div>
         } @else {
-          @for (item of _items(); track $index) {
+          @for (item of _items(); track claveLinea(item, $index)) {
             @let itemIdx = $index;
             @let cantidad = item.cantidad ?? 1;
             @let precioLinea = cantidad * item.modalidad.precio;
             @let menorAsignado = item.menorAsignado;
-            @let limiteAlcanzado = estaEnCapacidadMaxima(item);
+            @let limiteAlcanzado = bloqueoIncrementoCantidad(item);
 
             <div
               [attr.data-testid]="'item-orden-' + itemIdx"
@@ -93,13 +94,13 @@ import { VentaCalculoService } from '../../../../core/services/venta-calculo.ser
                     {{ item.atraccion.nombre }}
                   </p>
                   <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                    <span class="inline-flex px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                    <span class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
                       {{ item.modalidad.etiqueta }}
                     </span>
                     @if (textoIngresoDiferido(item); as ingresoDiferido) {
                       <span
                         [attr.data-testid]="'cart-ingreso-aprox-' + itemIdx"
-                        class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 shrink-0">
+                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 shrink-0">
                         ⏰ Ingreso aprox.: {{ ingresoDiferido }}
                       </span>
                     }
@@ -345,7 +346,7 @@ import { VentaCalculoService } from '../../../../core/services/venta-calculo.ser
               <input
                 type="checkbox"
                 data-testid="toggle-auto-imprimir"
-                [checked]="autoImprimir"
+                [checked]="_autoImprimir()"
                 (change)="onToggleAutoImprimir($event)"
                 class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
             </label>
@@ -359,7 +360,7 @@ import { VentaCalculoService } from '../../../../core/services/venta-calculo.ser
               <svg class="w-4 h-4 op-icon shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
               </svg>
-              <span>{{ autoImprimir ? 'Cobrar e Imprimir' : 'Cobrar y Liquidar Orden' }}</span>
+              <span>{{ _autoImprimir() ? 'Cobrar e Imprimir' : 'Cobrar y Liquidar Orden' }}</span>
               <kbd class="px-1.5 py-0.5 bg-emerald-700/80 border border-emerald-400/40 rounded text-[10px] font-mono">F9</kbd>
             </button>
           </div>
@@ -370,6 +371,7 @@ import { VentaCalculoService } from '../../../../core/services/venta-calculo.ser
 })
 export class PosCartComponent {
   readonly ventaCalculoService = inject(VentaCalculoService);
+  readonly MAX_CANTIDAD_LINEA = 20;
 
   @Input() set items(val: SeleccionCatalogoPOS[] | null | undefined) {
     const list = val ? [...val] : [];
@@ -392,18 +394,32 @@ export class PosCartComponent {
   readonly _menores = signal<Menor[]>([]);
 
   @Input() set porcentajeIva(val: number | null | undefined) {
-    this._porcentajeIva.set(val ?? 19);
+    this._porcentajeIva.set(val ?? 0);
   }
   get porcentajeIva(): number {
     return this._porcentajeIva();
   }
-  readonly _porcentajeIva = signal<number>(19);
+  readonly _porcentajeIva = signal<number>(0);
 
-  @Input() autoImprimir = false;
+  @Input() set procesando(val: boolean | null | undefined) {
+    this._procesando.set(!!val);
+  }
+  get procesando(): boolean {
+    return this._procesando();
+  }
+  readonly _procesando = signal<boolean>(false);
+
+  @Input() set autoImprimir(val: boolean | null | undefined) {
+    this._autoImprimir.set(!!val);
+  }
+  get autoImprimir(): boolean {
+    return this._autoImprimir();
+  }
+  readonly _autoImprimir = signal<boolean>(false);
+  @Output() readonly autoImprimirChange = new EventEmitter<boolean>();
 
   @Output() readonly itemsChange = new EventEmitter<SeleccionCatalogoPOS[]>();
   @Output() readonly liquidarOrden = new EventEmitter<ResumenLiquidacionPOS>();
-  @Output() readonly autoImprimirChange = new EventEmitter<boolean>();
 
   @ViewChild('montoRecibidoInput') montoRecibidoInputRef?: ElementRef<HTMLInputElement>;
 
@@ -458,6 +474,7 @@ export class PosCartComponent {
   });
 
   readonly pagoValido = computed(() => {
+    if (this._procesando()) return false;
     return this.ventaCalculoService.esPagoValido(
       this._items(),
       this.granTotal(),
@@ -485,7 +502,7 @@ export class PosCartComponent {
 
   onToggleAutoImprimir(event: Event): void {
     const checked = (event.target as HTMLInputElement).checked;
-    this.autoImprimir = checked;
+    this._autoImprimir.set(checked);
     this.autoImprimirChange.emit(checked);
   }
 
@@ -494,7 +511,7 @@ export class PosCartComponent {
     const item = list[index];
     if (!item) return;
 
-    if (this.estaEnCapacidadMaxima(item)) {
+    if (this.bloqueoIncrementoCantidad(item)) {
       return;
     }
 
@@ -640,16 +657,21 @@ export class PosCartComponent {
     return 'PRÓXIMO TURNO';
   }
 
-  estaEnCapacidadMaxima(item: SeleccionCatalogoPOS): boolean {
-    return !!item.atraccion.estado && item.atraccion.estado !== 'ACTIVO';
+  bloqueoIncrementoCantidad(item: SeleccionCatalogoPOS): boolean {
+    const inactiva = !!item.atraccion.estado && item.atraccion.estado !== 'ACTIVO';
+    const superaTope = (item.cantidad ?? 1) >= this.MAX_CANTIDAD_LINEA;
+    return inactiva || superaTope;
+  }
+
+  claveLinea(item: SeleccionCatalogoPOS, index: number): string {
+    return `${item.atraccion.id ?? item.atraccion.nombre}::${item.modalidad.etiqueta}::${index}`;
   }
 
   getIdentificadorMenor(menor: Menor | null | undefined): string {
-    if (!menor) return '';
-    return menor.idMenor !== undefined ? String(menor.idMenor) : menor.nombreCompleto;
+    return getClaveMenor(menor);
   }
 
   formatearCOP(valor: number): string {
-    return this.ventaCalculoService.formatearCOP(valor);
+    return formatCopUtil(valor);
   }
 }

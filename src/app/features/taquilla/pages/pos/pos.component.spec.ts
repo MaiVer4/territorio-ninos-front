@@ -154,6 +154,7 @@ describe('TaquillaPosComponent', () => {
 
     fixture = TestBed.createComponent(TaquillaPosComponent);
     component = fixture.componentInstance;
+    vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockReturnValue(of(null));
     fixture.detectChanges();
     await fixture.whenStable();
   };
@@ -517,9 +518,9 @@ describe('TaquillaPosComponent', () => {
 
       expect(enfocarSpy).not.toHaveBeenCalled();
 
-      // Also verify when confirmar pago modal is active
+      // Also verify when apertura modal is active
       component.mostrarModalArqueo.set(false);
-      component.mostrarModalConfirmarPago.set(true);
+      component.mostrarModalApertura.set(true);
       fixture.detectChanges();
 
       window.dispatchEvent(event);
@@ -713,14 +714,10 @@ describe('TaquillaPosComponent', () => {
       component.onLiquidarOrden(resumen);
       fixture.detectChanges();
 
-      expect(component.mostrarModalConfirmarPago()).toBe(false);
       expect(component.itemsSeleccionados().length).toBe(0);
       expect(printSpy).not.toHaveBeenCalled();
       expect(component.printService.ordenEnImpresion()?.granTotal).toBe(9000);
       expect(component.mostrarColaEmision()).toBe(true);
-
-      const modalEl = fixture.debugElement.query(By.css('app-confirmar-pago-modal'));
-      expect(modalEl).toBeNull();
     });
 
     it('should complete sale, notify success, and clear itemsSeleccionados when onPagoConfirmado is called', async () => {
@@ -733,7 +730,6 @@ describe('TaquillaPosComponent', () => {
           cantidad: 1
         }
       ]);
-      component.mostrarModalConfirmarPago.set(true);
       fixture.detectChanges();
 
       const resumen: ResumenLiquidacionPOS = {
@@ -752,8 +748,6 @@ describe('TaquillaPosComponent', () => {
       fixture.detectChanges();
 
       expect(component.itemsSeleccionados().length).toBe(0);
-      expect(component.mostrarModalConfirmarPago()).toBe(false);
-      expect(component.resumenPendientePago()).toBeNull();
       expect(component.boletasGeneradas().length).toBe(1);
       expect(component.boletasGeneradas()[0].codigoBoleta).toContain('TDN-');
       expect(component.boletasGeneradas()[0].atraccionNombre).toBe('Inflable Gigante');
@@ -882,25 +876,97 @@ describe('TaquillaPosComponent', () => {
       expect(contador.nativeElement.textContent).toContain('Boleta 2 de 2');
     });
 
-    it('should close modal and retain items in order when onCancelarConfirmacionPago is called', async () => {
+    it('should ignore duplicate onPagoConfirmado calls while procesandoPago is true and reset on completion', async () => {
       await setupComponent(mockTurno);
+      component.colaEmisionService.limpiarTodo();
 
-      component.itemsSeleccionados.set([
-        {
-          atraccion: mockAtraccion1,
-          modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
-          cantidad: 1
-        }
-      ]);
-      component.mostrarModalConfirmarPago.set(true);
-      fixture.detectChanges();
+      const pendingSync$ = new Subject<VentaResponseDTO | null>();
+      const syncSpy = vi
+        .spyOn(component.colaEmisionService, 'sincronizarVentaBackend')
+        .mockReturnValue(pendingSync$.asObservable());
+      const registrarSpy = vi.spyOn(component.colaEmisionService, 'registrarOrdenEnCola');
 
-      component.onCancelarConfirmacionPago();
-      fixture.detectChanges();
+      const item: SeleccionCatalogoPOS = {
+        atraccion: mockAtraccion1,
+        modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+        cantidad: 1
+      };
+      component.itemsSeleccionados.set([item]);
+      const resumen: ResumenLiquidacionPOS = {
+        items: [item],
+        totalBoletas: 1,
+        subtotal: 7563,
+        porcentajeIva: 19,
+        impuestos: 1437,
+        granTotal: 9000,
+        metodoPago: 'EFECTIVO',
+        montoRecibido: 10000,
+        cambio: 1000
+      };
 
-      expect(component.mostrarModalConfirmarPago()).toBe(false);
-      expect(component.resumenPendientePago()).toBeNull();
-      expect(component.itemsSeleccionados().length).toBe(1);
+      component.onPagoConfirmado(resumen);
+      expect(component.procesandoPago()).toBe(true);
+      expect(syncSpy).toHaveBeenCalledTimes(1);
+      expect(registrarSpy).not.toHaveBeenCalled();
+
+      // Re-entry while payment is in-flight must be ignored
+      component.onPagoConfirmado(resumen);
+      expect(syncSpy).toHaveBeenCalledTimes(1);
+
+      pendingSync$.next({
+        idVenta: 905,
+        subtotal: 7563,
+        impuestos: 1437,
+        montoTotal: 9000,
+        montoRecibido: 10000,
+        cambio: 1000,
+        boletas: []
+      });
+      pendingSync$.complete();
+      expect(component.procesandoPago()).toBe(false);
+      expect(registrarSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should warn cashier and continue sale as walk-in when registrarCliente fails', async () => {
+      await setupComponent(mockTurno);
+      component.colaEmisionService.limpiarTodo();
+
+      clienteServiceSpy.registrarCliente.mockReturnValue(throwError(() => new Error('HTTP 500')));
+      vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockReturnValue(of(null));
+
+      component.clienteSeleccionado.set(null);
+      component.esClienteNuevo.set(true);
+      component.clienteForm.patchValue({
+        numeroDocumento: '1094555666',
+        nombreCompleto: 'Luis Pérez',
+        telefono: '3112223344',
+        correo: 'luis@ejemplo.com'
+      });
+
+      const resumen: ResumenLiquidacionPOS = {
+        items: [
+          {
+            atraccion: mockAtraccion1,
+            modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+            cantidad: 1
+          }
+        ],
+        totalBoletas: 1,
+        subtotal: 7563,
+        porcentajeIva: 19,
+        impuestos: 1437,
+        granTotal: 9000,
+        metodoPago: 'EFECTIVO',
+        montoRecibido: 10000,
+        cambio: 1000
+      };
+
+      component.onPagoConfirmado(resumen);
+
+      expect(notificationServiceSpy.warn).toHaveBeenCalledWith(
+        'No se pudo registrar el cliente en el servidor; la venta continuará como cliente de mostrador.'
+      );
+      expect(component.boletasGeneradas().length).toBe(1);
     });
 
     it('should allow adding attraction even when aggregate quantity in cart exceeds capacity', async () => {
@@ -1528,19 +1594,14 @@ describe('TaquillaPosComponent', () => {
       expect(badgeCarrusel.nativeElement.textContent).toContain('16:10 (aprox.)');
     });
 
-    it('reimprimirOrdenFisica debe esperar la sincronización en curso con backend y luego usar la orden reconciliada', async () => {
+    it('onPagoConfirmado debe esperar la confirmación del backend antes de encolar, limpiar carrito y habilitar impresión', async () => {
       await setupComponent(mockTurno);
       component.colaEmisionService.limpiarTodo();
+      component.autoImprimirAlCobrar.set(true);
 
       const syncSubject = new Subject<VentaResponseDTO | null>();
-      vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockImplementation((ord) =>
-        syncSubject.asObservable().pipe(
-          tap((res) => {
-            if (res) {
-              (component.colaEmisionService as any).sincronizarRespuestaDesdeBackend(ord.idOrden, res);
-            }
-          })
-        )
+      vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockReturnValue(
+        syncSubject.asObservable()
       );
 
       const printSpy = vi.spyOn(component.printService, 'imprimirOrden');
@@ -1567,18 +1628,16 @@ describe('TaquillaPosComponent', () => {
         montoRecibido: 10000,
         cambio: 1000
       };
+      component.itemsSeleccionados.set(resumen.items);
 
       component.onPagoConfirmado(resumen);
-      const ordenLocal = component.colaEmisionService.ordenReciente()!;
-      expect(ordenLocal).toBeTruthy();
-
-      // Al pulsar imprimir antes de que termine POST /ventas, debe esperar la respuesta del backend
-      component.reimprimirOrdenFisica(ordenLocal);
+      expect(component.procesandoPago()).toBe(true);
+      expect(component.colaEmisionService.ordenes().length).toBe(0);
+      expect(component.itemsSeleccionados().length).toBe(1);
       expect(printSpy).not.toHaveBeenCalled();
 
       syncSubject.next({
         idVenta: 901,
-        idOrden: ordenLocal.idOrden,
         subtotal: 7563,
         impuestos: 1437,
         montoTotal: 9000,
@@ -1586,7 +1645,6 @@ describe('TaquillaPosComponent', () => {
         cambio: 1000,
         boletas: [
           {
-            uuid: ordenLocal.boletas[0].uuid,
             codigoBoleta: 'SRV-901',
             horaIngresoEstimada: '2026-06-01T16:25:00',
             ingresoTexto: '16:25 (aprox.)'
@@ -1595,70 +1653,82 @@ describe('TaquillaPosComponent', () => {
       });
       syncSubject.complete();
 
+      expect(component.procesandoPago()).toBe(false);
+      expect(component.itemsSeleccionados().length).toBe(0);
       expect(printSpy).toHaveBeenCalledTimes(1);
       const ordenImpresa = printSpy.mock.calls[0][0];
       expect(ordenImpresa.ventaId).toBe(901);
       expect(ordenImpresa.boletas[0].ingresoTexto).toBe('16:25 (aprox.)');
-
-      // Cuando ya no hay sincronización pendiente, debe imprimir síncronamente usando colaEmisionService.ordenes()
-      component.reimprimirOrdenFisica(ordenLocal);
-      expect(printSpy).toHaveBeenCalledTimes(2);
-      const ordenReimpresa = printSpy.mock.calls[1][0];
-      expect(ordenReimpresa.ventaId).toBe(901);
-      expect(ordenReimpresa.boletas[0].ingresoTexto).toBe('16:25 (aprox.)');
     });
 
-    it('imprimirYEntregarOrden debe esperar la sincronización pendiente antes de imprimir la orden reconciliada y marcarla como emitida', async () => {
+    it('onPagoConfirmado debe conservar el carrito intacto y no encolar boletas si el servidor rechaza la venta', async () => {
       await setupComponent(mockTurno);
       component.colaEmisionService.limpiarTodo();
+      const recaudadoInicial = component.turnoActual()?.totalRecaudado ?? 0;
 
-      const syncSubject = new Subject<VentaResponseDTO | null>();
-      vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockImplementation((ord) =>
-        syncSubject.asObservable().pipe(
-          tap((res) => {
-            if (res) {
-              (component.colaEmisionService as any).sincronizarRespuestaDesdeBackend(ord.idOrden, res);
-            }
-          })
-        )
+      vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockReturnValue(
+        throwError(() => ({ error: { mensaje: 'Aforo agotado' } }))
       );
-
       const printSpy = vi.spyOn(component.printService, 'imprimirOrden');
+
       const resumen: ResumenLiquidacionPOS = {
         items: [
           {
-            atraccion: {
-              ...mockAtraccion1,
-              ninosActivos: 15,
-              aforoDisponible: 0,
-              tieneCupo: false,
-              ingresoTexto: 'PRÓXIMO TURNO'
-            },
+            atraccion: mockAtraccion1,
             modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
             cantidad: 1
           }
         ],
         totalBoletas: 1,
-        subtotal: 7563,
-        porcentajeIva: 19,
-        impuestos: 1437,
+        subtotal: 9000,
+        porcentajeIva: 0,
+        impuestos: 0,
         granTotal: 9000,
         metodoPago: 'EFECTIVO',
         montoRecibido: 10000,
         cambio: 1000
       };
+      component.itemsSeleccionados.set(resumen.items);
 
       component.onPagoConfirmado(resumen);
-      const ordenLocal = component.colaEmisionService.ordenReciente()!;
-      expect(ordenLocal).toBeTruthy();
 
-      component.imprimirYEntregarOrden(ordenLocal);
+      expect(component.procesandoPago()).toBe(false);
+      expect(component.colaEmisionService.ordenes().length).toBe(0);
+      expect(component.itemsSeleccionados().length).toBe(1);
+      expect(component.turnoActual()?.totalRecaudado ?? 0).toBe(recaudadoInicial);
       expect(printSpy).not.toHaveBeenCalled();
-      expect(component.colaEmisionService.cantidadOrdenesPendientes()).toBe(1);
+      expect(notificationServiceSpy.error).toHaveBeenCalledWith(
+        expect.stringContaining('Aforo agotado')
+      );
+    });
 
-      syncSubject.next({
+    it('reimprimirOrdenFisica debe imprimir usando los datos reconciliados de la orden en cola', async () => {
+      await setupComponent(mockTurno);
+      component.colaEmisionService.limpiarTodo();
+
+      const ordenReconciliada = component.colaEmisionService.encolarVenta(
+        {
+          items: [
+            {
+              atraccion: mockAtraccion1,
+              modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+              cantidad: 1
+            }
+          ],
+          totalBoletas: 1,
+          subtotal: 7563,
+          porcentajeIva: 19,
+          impuestos: 1437,
+          granTotal: 9000,
+          metodoPago: 'EFECTIVO',
+          montoRecibido: 10000,
+          cambio: 1000
+        },
+        'Cliente Demo'
+      );
+      component.colaEmisionService.reconciliarOrdenConBackend(ordenReconciliada.idOrden, {
         idVenta: 902,
-        idOrden: ordenLocal.idOrden,
+        idOrden: ordenReconciliada.idOrden,
         subtotal: 7563,
         impuestos: 1437,
         montoTotal: 9000,
@@ -1666,21 +1736,22 @@ describe('TaquillaPosComponent', () => {
         cambio: 1000,
         boletas: [
           {
-            uuid: ordenLocal.boletas[0].uuid,
+            uuid: ordenReconciliada.boletas[0].uuid,
             codigoBoleta: 'SRV-902',
             horaIngresoEstimada: '2026-06-01T16:40:00',
             ingresoTexto: '16:40 (aprox.)'
           }
         ]
       });
-      syncSubject.complete();
+
+      const printSpy = vi.spyOn(component.printService, 'imprimirOrden');
+      component.imprimirYEntregarOrden(ordenReconciliada);
 
       expect(printSpy).toHaveBeenCalledTimes(1);
       const ordenImpresa = printSpy.mock.calls[0][0];
       expect(ordenImpresa.ventaId).toBe(902);
       expect(ordenImpresa.boletas[0].ingresoTexto).toBe('16:40 (aprox.)');
       expect(component.colaEmisionService.cantidadOrdenesPendientes()).toBe(0);
-      expect(component.mostrarColaEmision()).toBe(false);
     });
   });
 

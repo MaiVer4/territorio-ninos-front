@@ -6,6 +6,7 @@ import {
   EstadoBalanceArqueo,
   ResultadoArqueoDTO
 } from '../../../../core/models/caja.model';
+import { formatearCOP as formatCopUtil } from '../../../../core/utils/pos.util';
 
 interface DenominacionDef {
   valor: number;
@@ -492,7 +493,7 @@ export class ArqueoCajaModalComponent {
   }
 
   formatearCOP(valor: number): string {
-    return '$ ' + Number(valor || 0).toLocaleString('es-CO');
+    return formatCopUtil(valor);
   }
 
   @HostListener('window:keydown.escape')
