@@ -651,7 +651,7 @@ describe('TaquillaPosComponent', () => {
       expect(component.totalOrden()).toBe(18000);
     });
 
-    it('should update assigned minor through cart dropdown', async () => {
+    it('should update assigned minor through 1-click minor chip in cart', async () => {
       await setupComponent(mockTurno);
       component.menoresOrden.set([
         { idMenor: 1, nombreCompleto: 'Lucas Gómez', edad: 5 },
@@ -667,9 +667,9 @@ describe('TaquillaPosComponent', () => {
       ]);
       fixture.detectChanges();
 
-      const selectMenor = fixture.debugElement.query(By.css('[data-testid="select-menor-0"]'));
-      selectMenor.nativeElement.value = '2';
-      selectMenor.nativeElement.dispatchEvent(new Event('change'));
+      const chipSofia = fixture.debugElement.query(By.css('[data-testid="chip-menor-item-0-2"]'));
+      expect(chipSofia).toBeTruthy();
+      chipSofia.nativeElement.click();
       fixture.detectChanges();
 
       expect(component.itemsSeleccionados()[0].menorAsignado?.nombreCompleto).toBe('Sofía Gómez');
@@ -1335,6 +1335,152 @@ describe('TaquillaPosComponent', () => {
     });
   });
 
+  describe('Cabina POS Rápida: Niño Activo, Smart Stacking, Atajos y Post-Venta', () => {
+    it('should preassign active minor when multiple minors exist and stack repeated items', async () => {
+      await setupComponent(mockTurno);
+      const lucas = { idMenor: 1, nombreCompleto: 'Lucas Gómez', edad: 5 };
+      const sofia = { idMenor: 2, nombreCompleto: 'Sofía Gómez', edad: 8 };
+      component.menoresOrden.set([lucas, sofia]);
+      component.menorActivo.set(sofia);
+      fixture.detectChanges();
+
+      const seleccion: SeleccionCatalogoPOS = {
+        atraccion: mockAtraccion1,
+        modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 }
+      };
+
+      component.onAtraccionSeleccionada(seleccion);
+      component.onAtraccionSeleccionada(seleccion);
+      fixture.detectChanges();
+
+      expect(component.itemsSeleccionados().length).toBe(1);
+      expect(component.itemsSeleccionados()[0].cantidad).toBe(2);
+      expect(component.itemsSeleccionados()[0].menorAsignado?.nombreCompleto).toBe('Sofía Gómez');
+    });
+
+    it('should toggle extended client fields with btn-editar-cliente for registered clients', async () => {
+      vi.useFakeTimers();
+      await setupComponent(mockTurno);
+      clienteServiceSpy.buscarPorDocumento.mockReturnValue(of(mockCliente));
+
+      component.clienteForm.get('numeroDocumento')!.setValue('1098765432');
+      vi.advanceTimersByTime(350);
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('[data-testid="input-nombre"]'))).toBeNull();
+
+      const btnEditar = fixture.debugElement.query(By.css('[data-testid="btn-editar-cliente"]'));
+      expect(btnEditar).toBeTruthy();
+      btnEditar.nativeElement.click();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('[data-testid="input-nombre"]'))).toBeTruthy();
+      vi.useRealTimers();
+    });
+
+    it('should support F3, Alt+2, F9 and F10 keyboard shortcuts', async () => {
+      await setupComponent(mockTurno);
+      component.itemsSeleccionados.set([
+        {
+          atraccion: mockAtraccion1,
+          modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+          cantidad: 1
+        }
+      ]);
+      fixture.detectChanges();
+
+      // F3 focuses catalog search
+      const catalogSearch = fixture.debugElement.query(By.css('[data-testid="input-buscar-catalogo"]')).nativeElement as HTMLInputElement;
+      const focusSearchSpy = vi.spyOn(catalogSearch, 'focus');
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F3', cancelable: true }));
+      expect(focusSearchSpy).toHaveBeenCalled();
+
+      // Alt+2 selects TARJETA_DEBITO
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', altKey: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(component.posCartRef?.metodoPago()).toBe('TARJETA_DEBITO');
+
+      // F9 submits payment immediately since TARJETA_DEBITO is valid
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', cancelable: true }));
+      fixture.detectChanges();
+      expect(component.itemsSeleccionados().length).toBe(0);
+      expect(component.mostrarColaEmision()).toBe(true);
+
+      // F10 opens ConsultaTickets modal
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', cancelable: true }));
+      fixture.detectChanges();
+      expect(component.mostrarConsultaTickets()).toBe(true);
+    });
+
+    it('should print and deliver order in 1 click via btn-imprimir-entregar-*', async () => {
+      await setupComponent(mockTurno);
+      const printSpy = vi.spyOn(component.printService, 'imprimirOrden');
+      const resumen: ResumenLiquidacionPOS = {
+        items: [
+          {
+            atraccion: mockAtraccion1,
+            modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+            cantidad: 1
+          }
+        ],
+        totalBoletas: 1,
+        subtotal: 7563,
+        porcentajeIva: 19,
+        impuestos: 1437,
+        granTotal: 9000,
+        metodoPago: 'EFECTIVO',
+        montoRecibido: 10000,
+        cambio: 1000
+      };
+
+      const orden = component.colaEmisionService.encolarVenta(resumen, 'Ana');
+      component.mostrarColaEmision.set(true);
+      fixture.detectChanges();
+
+      const btnImprimirEntregar = fixture.debugElement.query(
+        By.css(`[data-testid="btn-imprimir-entregar-${orden.idOrden}"]`)
+      );
+      expect(btnImprimirEntregar).toBeTruthy();
+      btnImprimirEntregar.nativeElement.click();
+      fixture.detectChanges();
+
+      expect(printSpy).toHaveBeenCalledWith(orden);
+      expect(component.colaEmisionService.cantidadOrdenesPendientes()).toBe(0);
+      expect(component.mostrarColaEmision()).toBe(false);
+    });
+
+    it('should automatically print when autoImprimirAlCobrar toggle is enabled', async () => {
+      await setupComponent(mockTurno);
+      vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockReturnValue(of(null));
+      const printSpy = vi.spyOn(component.printService, 'imprimirOrden');
+      component.autoImprimirAlCobrar.set(true);
+
+      const resumen: ResumenLiquidacionPOS = {
+        items: [
+          {
+            atraccion: mockAtraccion1,
+            modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+            cantidad: 1
+          }
+        ],
+        totalBoletas: 1,
+        subtotal: 7563,
+        porcentajeIva: 19,
+        impuestos: 1437,
+        granTotal: 9000,
+        metodoPago: 'TARJETA_DEBITO',
+        montoRecibido: 9000,
+        cambio: 0
+      };
+
+      component.onPagoConfirmado(resumen);
+      fixture.detectChanges();
+
+      expect(printSpy).toHaveBeenCalledTimes(1);
+      expect(component.colaEmisionService.cantidadOrdenesPendientes()).toBe(0);
+    });
+  });
+
   describe('Hora aproximada de ingreso y factura térmica (Aforo lleno)', () => {
     it('debe mostrar los badges de ingreso aproximado en Cola de Emisión y carrusel cuando la boleta es diferida', async () => {
       await setupComponent(mockTurno);
@@ -1458,6 +1604,81 @@ describe('TaquillaPosComponent', () => {
       const ordenReimpresa = printSpy.mock.calls[1][0];
       expect(ordenReimpresa.ventaId).toBe(901);
       expect(ordenReimpresa.boletas[0].ingresoTexto).toBe('16:25 (aprox.)');
+    });
+
+    it('imprimirYEntregarOrden debe esperar la sincronización pendiente antes de imprimir la orden reconciliada y marcarla como emitida', async () => {
+      await setupComponent(mockTurno);
+      component.colaEmisionService.limpiarTodo();
+
+      const syncSubject = new Subject<VentaResponseDTO | null>();
+      vi.spyOn(component.colaEmisionService, 'sincronizarVentaBackend').mockImplementation((ord) =>
+        syncSubject.asObservable().pipe(
+          tap((res) => {
+            if (res) {
+              (component.colaEmisionService as any).sincronizarRespuestaDesdeBackend(ord.idOrden, res);
+            }
+          })
+        )
+      );
+
+      const printSpy = vi.spyOn(component.printService, 'imprimirOrden');
+      const resumen: ResumenLiquidacionPOS = {
+        items: [
+          {
+            atraccion: {
+              ...mockAtraccion1,
+              ninosActivos: 15,
+              aforoDisponible: 0,
+              tieneCupo: false,
+              ingresoTexto: 'PRÓXIMO TURNO'
+            },
+            modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+            cantidad: 1
+          }
+        ],
+        totalBoletas: 1,
+        subtotal: 7563,
+        porcentajeIva: 19,
+        impuestos: 1437,
+        granTotal: 9000,
+        metodoPago: 'EFECTIVO',
+        montoRecibido: 10000,
+        cambio: 1000
+      };
+
+      component.onPagoConfirmado(resumen);
+      const ordenLocal = component.colaEmisionService.ordenReciente()!;
+      expect(ordenLocal).toBeTruthy();
+
+      component.imprimirYEntregarOrden(ordenLocal);
+      expect(printSpy).not.toHaveBeenCalled();
+      expect(component.colaEmisionService.cantidadOrdenesPendientes()).toBe(1);
+
+      syncSubject.next({
+        idVenta: 902,
+        idOrden: ordenLocal.idOrden,
+        subtotal: 7563,
+        impuestos: 1437,
+        montoTotal: 9000,
+        montoRecibido: 10000,
+        cambio: 1000,
+        boletas: [
+          {
+            uuid: ordenLocal.boletas[0].uuid,
+            codigoBoleta: 'SRV-902',
+            horaIngresoEstimada: '2026-06-01T16:40:00',
+            ingresoTexto: '16:40 (aprox.)'
+          }
+        ]
+      });
+      syncSubject.complete();
+
+      expect(printSpy).toHaveBeenCalledTimes(1);
+      const ordenImpresa = printSpy.mock.calls[0][0];
+      expect(ordenImpresa.ventaId).toBe(902);
+      expect(ordenImpresa.boletas[0].ingresoTexto).toBe('16:40 (aprox.)');
+      expect(component.colaEmisionService.cantidadOrdenesPendientes()).toBe(0);
+      expect(component.mostrarColaEmision()).toBe(false);
     });
   });
 });
