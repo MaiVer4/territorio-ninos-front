@@ -7,8 +7,34 @@ import {
   CompraOnlineRequest,
   CompraOnlineResponse,
   ItemCarritoOnline,
+  TarifaEventoItem,
+  TarifaTiempoItem,
   TicketOnline
 } from '../models/tienda.model';
+import { VentaCalculoService } from './venta-calculo.service';
+
+interface RawCatalogoAtraccionOnline {
+  id: number;
+  nombre: string;
+  descripcion: string;
+  tipoAtraccion?: string;
+  tipo?: string;
+  estado?: string;
+  disponibleParaCompra?: boolean;
+  cuposLibres?: number;
+  ocupacionActual?: number;
+  capacidadMaxima?: number;
+  edadMinima?: number;
+  edadMaxima?: number;
+  tarifaMinuto?: number | null;
+  duracionMinutosBase?: number | null;
+  duracionRecomendadaMinutos?: number | null;
+  horaProximoIngreso?: string | null;
+  ingresoTexto?: string | null;
+  porcentajeImpuesto?: number | null;
+  tarifasTiempo?: TarifaTiempoItem[];
+  tarifasEvento?: TarifaEventoItem[];
+}
 
 const STORAGE_KEY_BOLETOS = 'tdn_boletos_recientes';
 const STORAGE_KEY_ORDEN = 'tdn_ultima_orden';
@@ -18,6 +44,7 @@ const STORAGE_KEY_ORDEN = 'tdn_ultima_orden';
 })
 export class TiendaService {
   private http = inject(HttpClient);
+  private readonly ventaCalculoService = inject(VentaCalculoService);
   private readonly baseUrl = `${environment.apiUrl}/tienda`;
 
   // Signals reactivos para el catálogo
@@ -38,19 +65,27 @@ export class TiendaService {
     this.carrito().reduce((acc, item) => acc + item.cantidad, 0)
   );
 
-  readonly subtotal = computed(() =>
+  // Porcentaje de IVA sincronizado con ConfiguracionParque del backend (default 0% hasta recibir catálogo)
+  readonly porcentajeImpuesto = signal<number>(0);
+
+  readonly totalPagar = computed(() =>
     this.carrito().reduce((acc, item) => acc + item.subtotal, 0)
   );
 
-  // Porcentaje de IVA sincronizado con ConfiguracionParque del backend (default 19% hasta recibir catálogo)
-  readonly porcentajeImpuesto = signal<number>(19);
-
-  readonly impuestosEstimados = computed(() =>
-    Math.round(this.subtotal() * (this.porcentajeImpuesto() / 100))
+  readonly subtotal = computed(() =>
+    this.ventaCalculoService.calcularSubtotalBase(
+      this.totalPagar(),
+      this.porcentajeImpuesto(),
+      'INCLUIDO'
+    )
   );
 
-  readonly totalPagar = computed(() =>
-    this.subtotal() + this.impuestosEstimados()
+  readonly impuestosEstimados = computed(() =>
+    this.ventaCalculoService.calcularImpuestos(
+      this.totalPagar(),
+      this.porcentajeImpuesto(),
+      'INCLUIDO'
+    )
   );
 
   constructor() {
@@ -63,12 +98,12 @@ export class TiendaService {
   obtenerCatalogo(): Observable<CatalogoAtraccionOnline[]> {
     this.cargandoCatalogo.set(true);
     this.errorCatalogo.set(null);
-    return this.http.get<any[]>(`${this.baseUrl}/catalogo`).pipe(
+    return this.http.get<RawCatalogoAtraccionOnline[]>(`${this.baseUrl}/catalogo`).pipe(
       map((items) =>
         (items || []).map((raw) => {
           const tipo = raw.tipo || raw.tipoAtraccion || 'TEMPORIZADA';
-          const tarifasT = (raw.tarifasTiempo || []).slice().sort((a: any, b: any) => a.duracionMinutos - b.duracionMinutos);
-          const tarifasE = (raw.tarifasEvento || []).slice().sort((a: any, b: any) => a.intentos - b.intentos);
+          const tarifasT = (raw.tarifasTiempo || []).slice().sort((a, b) => a.duracionMinutos - b.duracionMinutos);
+          const tarifasE = (raw.tarifasEvento || []).slice().sort((a, b) => a.intentos - b.intentos);
           return {
             id: raw.id,
             nombre: raw.nombre,

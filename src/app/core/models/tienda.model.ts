@@ -56,23 +56,23 @@ export interface ItemCarritoOnline {
 
 export interface ItemCompraOnlineDTO {
   atraccionId: number;
-  tipoTarifa: string;
+  tipoTarifa?: string;
   tarifaTiempoId?: number | null;
   tarifaEventoId?: number | null;
   duracionMinutos?: number | null;
   cantidad: number;
-  nombreMenor: string;
-  edadMenor: number;
-  menorNombre?: string;
-  menorEdad?: number;
+  nombreMenor?: string;
+  edadMenor?: number;
+  menorNombre: string;
+  menorEdad: number;
   documentoMenor?: string | null;
 }
 
 export interface CompraOnlineRequest {
   documento?: string;
-  documentoAdulto: string;
+  documentoAdulto?: string;
   nombres?: string;
-  nombreAdulto: string;
+  nombreAdulto?: string;
   apellidos?: string;
   telefono?: string;
   telefonoAdulto?: string | null;

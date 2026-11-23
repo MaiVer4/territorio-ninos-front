@@ -62,15 +62,27 @@ describe('PasarelaModalComponent', () => {
 
   it('no debe iniciar simularPago si los datos del método elegido son inválidos', () => {
     component.metodoSeleccionado.set('NEQUI');
-    component.telefonoNequi = '123';
+    component.telefonoNequi.set('123');
     expect(component.datosPagoValidos()).toBe(false);
     component.simularPago();
     expect(component.procesando()).toBe(false);
 
     component.metodoSeleccionado.set('TARJETA');
-    component.numeroTarjeta = '1234';
+    component.numeroTarjeta.set('1234');
     expect(component.datosPagoValidos()).toBe(false);
     component.simularPago();
     expect(component.procesando()).toBe(false);
+  });
+
+  it('debe rechazar tarjeta expirada o totalPagar menor o igual a cero', () => {
+    component.metodoSeleccionado.set('TARJETA');
+    component.expTarjeta.set('01/20');
+    expect(component.datosPagoValidos()).toBe(false);
+
+    component.expTarjeta.set('12/29');
+    expect(component.datosPagoValidos()).toBe(true);
+
+    component.totalPagar = 0;
+    expect(component.datosPagoValidos()).toBe(false);
   });
 });

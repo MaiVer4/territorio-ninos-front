@@ -5,6 +5,7 @@ import {
   Input,
   OnDestroy,
   Output,
+  computed,
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -63,7 +64,7 @@ export interface ResultadoPagoSimulado {
         <div class="my-4 p-4 rounded-2xl bg-slate-900 text-white text-center">
           <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold block mb-0.5">Total a pagar</span>
           <span class="text-2xl sm:text-3xl font-black font-mono tracking-tight text-emerald-400">
-            \${{ totalPagar | number }} COP
+            \${{ _totalPagar() | number }} COP
           </span>
         </div>
 
@@ -111,7 +112,8 @@ export interface ResultadoPagoSimulado {
               <input
                 id="nequi-cel-input"
                 type="tel"
-                [(ngModel)]="telefonoNequi"
+                [ngModel]="telefonoNequi()"
+                (ngModelChange)="telefonoNequi.set($event)"
                 placeholder="3001234567"
                 maxlength="10"
                 class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
@@ -124,7 +126,8 @@ export interface ResultadoPagoSimulado {
               <label for="pse-banco-select" class="block text-xs font-semibold text-blue-950">Entidad bancaria</label>
               <select
                 id="pse-banco-select"
-                [(ngModel)]="bancoPse"
+                [ngModel]="bancoPse()"
+                (ngModelChange)="bancoPse.set($event)"
                 class="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
                 <option value="BANCOLOMBIA">Bancolombia</option>
                 <option value="DAVIVIENDA">Davivienda</option>
@@ -143,7 +146,8 @@ export interface ResultadoPagoSimulado {
                 <input
                   id="tarjeta-num-input"
                   type="text"
-                  [(ngModel)]="numeroTarjeta"
+                  [ngModel]="numeroTarjeta()"
+                  (ngModelChange)="numeroTarjeta.set($event)"
                   placeholder="•••• •••• •••• 4242"
                   maxlength="19"
                   class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-slate-900 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-400" />
@@ -154,7 +158,8 @@ export interface ResultadoPagoSimulado {
                   <input
                     id="tarjeta-exp-input"
                     type="text"
-                    [(ngModel)]="expTarjeta"
+                    [ngModel]="expTarjeta()"
+                    (ngModelChange)="expTarjeta.set($event)"
                     placeholder="MM/AA"
                     maxlength="5"
                     class="w-full px-3 py-1.5 rounded-xl border border-emerald-200 bg-white text-slate-900 text-xs font-mono" />
@@ -164,7 +169,8 @@ export interface ResultadoPagoSimulado {
                   <input
                     id="tarjeta-cvv-input"
                     type="password"
-                    [(ngModel)]="cvvTarjeta"
+                    [ngModel]="cvvTarjeta()"
+                    (ngModelChange)="cvvTarjeta.set($event)"
                     placeholder="•••"
                     maxlength="4"
                     class="w-full px-3 py-1.5 rounded-xl border border-emerald-200 bg-white text-slate-900 text-xs font-mono" />
@@ -191,7 +197,7 @@ export interface ResultadoPagoSimulado {
               <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
               </svg>
-              <span>Pagar \${{ totalPagar | number }} COP</span>
+              <span>Pagar \${{ _totalPagar() | number }} COP</span>
             }
           </button>
           <p class="text-[10px] text-center text-slate-400 mt-2">
@@ -204,39 +210,55 @@ export interface ResultadoPagoSimulado {
   `
 })
 export class PasarelaModalComponent implements OnDestroy {
-  @Input() totalPagar: number = 0;
+  readonly _totalPagar = signal<number>(0);
+
+  @Input()
+  set totalPagar(val: number) {
+    this._totalPagar.set(Number(val) || 0);
+  }
+  get totalPagar(): number {
+    return this._totalPagar();
+  }
+
   @Output() pagoCompletado = new EventEmitter<ResultadoPagoSimulado>();
   @Output() cancelar = new EventEmitter<void>();
 
   readonly metodoSeleccionado = signal<'NEQUI' | 'PSE' | 'TARJETA'>('NEQUI');
   readonly procesando = signal<boolean>(false);
 
-  telefonoNequi = '3001234567';
-  bancoPse = 'BANCOLOMBIA';
-  numeroTarjeta = '4532 8901 2345 4242';
-  expTarjeta = '12/28';
-  cvvTarjeta = '888';
+  readonly telefonoNequi = signal<string>('3001234567');
+  readonly bancoPse = signal<string>('BANCOLOMBIA');
+  readonly numeroTarjeta = signal<string>('4532 8901 2345 4242');
+  readonly expTarjeta = signal<string>('12/28');
+  readonly cvvTarjeta = signal<string>('888');
+
+  readonly datosPagoValidos = computed<boolean>(() => {
+    if (this._totalPagar() <= 0) return false;
+    switch (this.metodoSeleccionado()) {
+      case 'NEQUI':
+        return /^3\d{9}$/.test(this.telefonoNequi().replace(/\D/g, ''));
+      case 'PSE':
+        return this.bancoPse().trim().length > 0;
+      case 'TARJETA': {
+        const numValido = /^\d{13,19}$/.test(this.numeroTarjeta().replace(/\s+/g, ''));
+        const cvvValido = /^\d{3,4}$/.test(this.cvvTarjeta().trim());
+        const expMatch = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(this.expTarjeta().trim());
+        if (!numValido || !cvvValido || !expMatch) return false;
+        const mes = Number(expMatch[1]);
+        const anio = 2000 + Number(expMatch[2]);
+        const ahora = new Date();
+        const anioActual = ahora.getFullYear();
+        const mesActual = ahora.getMonth() + 1;
+        return anio > anioActual || (anio === anioActual && mes >= mesActual);
+      }
+    }
+  });
 
   private pagoTimer: ReturnType<typeof setTimeout> | null = null;
 
   intentarCancelar(): void {
     if (!this.procesando()) {
       this.cancelar.emit();
-    }
-  }
-
-  datosPagoValidos(): boolean {
-    switch (this.metodoSeleccionado()) {
-      case 'NEQUI':
-        return /^3\d{9}$/.test(this.telefonoNequi.replace(/\D/g, ''));
-      case 'PSE':
-        return this.bancoPse.trim().length > 0;
-      case 'TARJETA':
-        return (
-          /^\d{13,19}$/.test(this.numeroTarjeta.replace(/\s+/g, '')) &&
-          /^(0[1-9]|1[0-2])\/\d{2}$/.test(this.expTarjeta.trim()) &&
-          /^\d{3,4}$/.test(this.cvvTarjeta.trim())
-        );
     }
   }
 

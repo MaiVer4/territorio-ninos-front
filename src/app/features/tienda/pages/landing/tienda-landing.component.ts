@@ -12,7 +12,17 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TiendaService } from '../../../../core/services/tienda.service';
+import { VentaCalculoService } from '../../../../core/services/venta-calculo.service';
 import { getLocalDateIso } from '../../../../core/utils/date.util';
+import {
+  FaqItemTienda,
+  FiltroCategoriaTienda,
+  calcularPrecioDesde as calcularPrecioDesdeUtil,
+  cardColorClass as cardColorClassUtil,
+  esAtraccionPorCaidas,
+  esAtraccionPorTiempo,
+  obtenerTarifaSeleccionadaAtraccion
+} from '../../../../core/utils/tienda.util';
 import {
   CatalogoAtraccionOnline,
   ItemCarritoOnline,
@@ -22,14 +32,10 @@ import {
 import { ModalidadModalComponent } from '../../components/modalidad-modal/modalidad-modal.component';
 import { NormasModalComponent } from '../../components/normas-modal/normas-modal.component';
 import { CarritoDrawerComponent } from '../../components/carrito-drawer/carrito-drawer.component';
+import { TiendaCatalogoGridComponent } from '../../components/tienda-catalogo-grid/tienda-catalogo-grid.component';
+import { TiendaFaqFooterComponent } from '../../components/tienda-faq-footer/tienda-faq-footer.component';
 
-export type FiltroCategoria = 'TODAS' | 'PEQUENOS' | 'GRANDES' | 'TIEMPO' | 'CAIDAS';
-
-interface FaqItem {
-  pregunta: string;
-  respuesta: string;
-  abierto: boolean;
-}
+export type FiltroCategoria = FiltroCategoriaTienda;
 
 @Component({
   selector: 'app-tienda-landing',
@@ -41,7 +47,9 @@ interface FaqItem {
     FormsModule,
     ModalidadModalComponent,
     NormasModalComponent,
-    CarritoDrawerComponent
+    CarritoDrawerComponent,
+    TiendaCatalogoGridComponent,
+    TiendaFaqFooterComponent
   ],
   template: `
     <div class="min-h-screen overflow-x-hidden bg-[#fffaf1] text-[#152f55] font-sans selection:bg-[#f7c94a] selection:text-[#193c72]">
@@ -170,8 +178,10 @@ interface FaqItem {
         <section class="relative min-h-[680px] overflow-hidden bg-[#193c72] lg:min-h-[720px]">
           <!-- Imagen de Carrusel con contorno Better-UI -->
           <img
-            src="/parque-hero.png"
+            src="/parque-hero.webp"
             alt="Familias disfrutando del parque de atracciones infantil"
+            fetchpriority="high"
+            decoding="async"
             class="absolute inset-0 h-full w-full object-cover object-[62%_center] outline outline-1 -outline-offset-1 outline-black/10" />
 
           <!-- Degradados de Profundidad Idénticos al Mockup -->
@@ -248,8 +258,8 @@ interface FaqItem {
                 <path d="M12 3 4.5 6v5c0 4.6 3.2 8 7.5 10 4.3-2 7.5-5.4 7.5-10V6L12 3Z" /><path d="m8.5 12 2.2 2.2 4.8-5" />
               </svg>
               <span>
-                <b class="block text-[10px] uppercase tracking-widest text-white/55">Compra protegida</b>
-                <span class="text-xs font-semibold sm:text-sm">Cambios hasta 24 h antes</span>
+                <b class="block text-[10px] uppercase tracking-widest text-white/55">Ingreso ágil</b>
+                <span class="text-xs font-semibold sm:text-sm">Presenta tu QR en entrada</span>
               </span>
             </div>
 
@@ -503,423 +513,25 @@ interface FaqItem {
           </div>
         </section>
 
-        <!-- 5. Vitrina Dinámica de Atracciones [Figma Make + Filtros Interactivos + Datos Reales] -->
-        <section id="atracciones" class="bg-[#193c72] px-5 py-20 text-white lg:px-8 lg:py-28">
-          <div class="mx-auto max-w-[1240px]">
-            
-            <div class="flex flex-col justify-between gap-5 md:flex-row md:items-end">
-              <div>
-                <p class="mb-3 text-xs font-black uppercase tracking-[.2em] text-[#f7c94a]">Hay un mundo por descubrir</p>
-                <h2 class="font-display text-4xl font-black tracking-tight sm:text-5xl">Diversión a su medida</h2>
-              </div>
-              <p class="max-w-sm text-sm leading-relaxed text-white/70">
-                Atracciones acolchadas y seguras, supervisadas por personal capacitado para que los niños disfruten con tranquilidad.
-              </p>
-            </div>
-
-            <!-- Barra de Filtros Interactiva por Categoría y Edad -->
-            <div class="mt-10 flex flex-wrap items-center gap-2" role="tablist" aria-label="Filtrar atracciones">
-              <button
-                type="button"
-                (click)="filtroActivo.set('TODAS')"
-                [class]="filtroActivo() === 'TODAS'
-                  ? 'bg-white text-[#193c72] shadow-sm'
-                  : 'bg-white/10 text-white/80 hover:bg-white/20 border border-white/10'"
-                class="px-4 py-2 rounded-full text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96]">
-                Todas ({{ totalAtracciones() }})
-              </button>
-              <button
-                type="button"
-                (click)="filtroActivo.set('TIEMPO')"
-                [class]="filtroActivo() === 'TIEMPO'
-                  ? 'bg-white text-[#193c72] shadow-sm'
-                  : 'bg-white/10 text-white/80 hover:bg-white/20 border border-white/10'"
-                class="px-4 py-2 rounded-full text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96]">
-                ⏱️ Por Tiempo
-              </button>
-              <button
-                type="button"
-                (click)="filtroActivo.set('CAIDAS')"
-                [class]="filtroActivo() === 'CAIDAS'
-                  ? 'bg-white text-[#193c72] shadow-sm'
-                  : 'bg-white/10 text-white/80 hover:bg-white/20 border border-white/10'"
-                class="px-4 py-2 rounded-full text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96]">
-                🎯 Por Intentos / Retos
-              </button>
-              <button
-                type="button"
-                (click)="filtroActivo.set('PEQUENOS')"
-                [class]="filtroActivo() === 'PEQUENOS'
-                  ? 'bg-white text-[#193c72] shadow-sm'
-                  : 'bg-white/10 text-white/80 hover:bg-white/20 border border-white/10'"
-                class="px-4 py-2 rounded-full text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96]">
-                👶 Pequeños (1 a 3 años)
-              </button>
-              <button
-                type="button"
-                (click)="filtroActivo.set('GRANDES')"
-                [class]="filtroActivo() === 'GRANDES'
-                  ? 'bg-white text-[#193c72] shadow-sm'
-                  : 'bg-white/10 text-white/80 hover:bg-white/20 border border-white/10'"
-                class="px-4 py-2 rounded-full text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96]">
-                🧒 Niños (4+ años)
-              </button>
-            </div>
-
-            <!-- Grilla Dinámica de Atracciones con Paleta Vibrante de Figma Make -->
-            <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              @for (atr of atraccionesFiltradas(); track atr.id; let idx = $index) {
-                <article
-                  [class]="cardColorClass(idx)"
-                  class="group flex min-h-[420px] flex-col justify-between overflow-hidden rounded-[28px] p-6 shadow-xl border border-transparent motion-safe:transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-1.5">
-                  
-                  <div>
-                    <!-- Header de Tarjeta: Índice y Aforo en Vivo -->
-                    <div class="flex items-start justify-between">
-                      <span class="text-xs font-black tracking-widest opacity-75">0{{ idx + 1 }}</span>
-                      <span class="inline-flex items-center gap-1 rounded-full bg-black/15 px-2.5 py-1 text-[10px] font-bold">
-                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-300"></span>
-                        {{ atr.cuposLibres }} cupos libres
-                      </span>
-                    </div>
-
-                    <!-- Elemento Gráfico Geométrico Exclusivo de Figma -->
-                    <div class="my-5 flex h-20 items-center justify-center">
-                      @if (idx % 3 === 0) {
-                        <!-- Anillo Concéntrico (Castillo) -->
-                        <div class="h-16 w-16 rounded-full border-[8px] border-white/40 shadow-[0_0_0_8px_rgba(255,255,255,.12)]"></div>
-                      } @else if (idx % 3 === 1) {
-                        <!-- Círculo Cruzado (Piscina Pelotas) -->
-                        <div class="relative h-18 w-18 rounded-full border-4 border-white/40">
-                          <span class="absolute left-1/2 top-1/2 h-20 w-1 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-white/25"></span>
-                          <span class="absolute left-1/2 top-1/2 h-20 w-1 -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-white/25"></span>
-                        </div>
-                      } @else {
-                        <!-- Destello de Aventuras (Piscina de Arena) -->
-                        <svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="opacity-80">
-                          <path d="m12 3 1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1-4.1-1.4 4.1-1.4L12 3Z" />
-                          <path d="m18.5 14 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
-                        </svg>
-                      }
-                    </div>
-
-                    <!-- Título y Metadatos -->
-                    <h3 class="font-display text-2xl font-black">
-                      {{ atr.nombre }}
-                    </h3>
-                    <p class="mt-1 text-xs font-semibold opacity-85">
-                      {{ atr.descripcion || 'Diversión infantil continua y segura' }}
-                    </p>
-                    <p class="mt-2 text-[11px] font-bold opacity-75">
-                      👶 {{ atr.edadMinima }} a {{ atr.edadMaxima }} años • Capacidad: {{ atr.capacidadMaxima }} niños
-                    </p>
-
-                    <!-- Selector de Tarifas en la Tarjeta -->
-                    @if (atr.tarifasTiempo.length) {
-                      <div class="mt-4 flex flex-wrap gap-1.5">
-                        @for (tarifa of atr.tarifasTiempo; track tarifa.id) {
-                          <button
-                            type="button"
-                            (click)="seleccionarTarifaEnTarjeta(atr.id, tarifa)"
-                            [class]="obtenerTarifaSeleccionada(atr)?.id === tarifa.id
-                              ? 'bg-white text-slate-900 shadow-sm font-black'
-                              : 'bg-black/15 text-white/90 hover:bg-black/25 font-semibold'"
-                            class="px-2.5 py-1 rounded-lg text-[11px] motion-safe:transition-[background-color,color] duration-150 enabled:active:scale-[0.96]">
-                            {{ tarifa.duracionMinutos }}m · \${{ tarifa.precio | number }}
-                          </button>
-                        }
-                      </div>
-                    } @else if (atr.tarifasEvento.length) {
-                      <div class="mt-4 flex flex-wrap gap-1.5">
-                        @for (tarifa of atr.tarifasEvento; track tarifa.id) {
-                          <button
-                            type="button"
-                            (click)="seleccionarTarifaEnTarjeta(atr.id, tarifa)"
-                            [class]="obtenerTarifaSeleccionada(atr)?.id === tarifa.id
-                              ? 'bg-white text-slate-900 shadow-sm font-black'
-                              : 'bg-black/15 text-white/90 hover:bg-black/25 font-semibold'"
-                            class="px-2.5 py-1 rounded-lg text-[11px] motion-safe:transition-[background-color,color] duration-150 enabled:active:scale-[0.96]">
-                            {{ tarifa.intentos }} caídas · \${{ tarifa.precio | number }}
-                          </button>
-                        }
-                      </div>
-                    }
-                  </div>
-
-                  <!-- Acciones de Compra y Configuración de Menor -->
-                  <div class="mt-6 border-t border-black/10 pt-4">
-                    
-                    <div class="mb-3 flex items-center justify-between text-xs">
-                      <!-- Stepper de Cantidad -->
-                      <div class="flex items-center gap-2 rounded-full bg-black/15 px-2 py-1">
-                        <button
-                          type="button"
-                          (click)="cambiarCantidadTarjeta(atr.id, -1)"
-                          class="h-6 w-6 grid place-items-center rounded-full hover:bg-black/20 font-bold enabled:active:scale-[0.96]"
-                          aria-label="Restar una boleta">
-                          -
-                        </button>
-                        <span class="font-black px-1">{{ obtenerCantidadTarjeta(atr.id) }}</span>
-                        <button
-                          type="button"
-                          (click)="cambiarCantidadTarjeta(atr.id, 1)"
-                          class="h-6 w-6 grid place-items-center rounded-full hover:bg-black/20 font-bold enabled:active:scale-[0.96]"
-                          aria-label="Sumar una boleta">
-                          +
-                        </button>
-                      </div>
-
-                      <!-- Subtotal -->
-                      <div class="text-right">
-                        <span class="text-[10px] block opacity-75 uppercase">Subtotal</span>
-                        <span class="font-display text-lg font-black">
-                          \${{ obtenerSubtotalTarjeta(atr) | number }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <!-- Botón Principal: Agregar Boleta a Cesta -->
-                    <button
-                      type="button"
-                      (click)="agregarDirectoDesdeTarjeta(atr)"
-                      class="flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-xs font-black text-[#193c72] shadow-sm motion-safe:transition-[transform,background-color] duration-150 ease-out hover:bg-slate-100 enabled:active:scale-[0.96]">
-                      <span>Comprar Boleta</span>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                    </button>
-
-                    <!-- Enlaces Secundarios: Personalizar Menor & Normas -->
-                    <div class="mt-2.5 flex items-center justify-between text-[11px] font-bold opacity-85">
-                      <button
-                        type="button"
-                        (click)="abrirModalAtraccion(atr)"
-                        class="hover:underline flex items-center gap-1 enabled:active:scale-[0.96]">
-                        <span>✏️ Asignar menor</span>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="abrirModalNormas(atr)"
-                        class="hover:underline flex items-center gap-1 enabled:active:scale-[0.96]">
-                        <span>🛡️ Normas de seguridad</span>
-                      </button>
-                    </div>
-
-                  </div>
-
-                </article>
-              }
-            </div>
-
-          </div>
-        </section>
-
-        <!-- 6. Cómo Funciona en 3 Pasos [Figma Make 1:1] -->
-        <section id="como-funciona" class="px-5 py-20 lg:px-8 lg:py-28">
-          <div class="mx-auto max-w-[1100px] text-center">
-            <p class="mb-3 text-xs font-black uppercase tracking-[.2em] text-[#ff6044]">Cero complicaciones</p>
-            <h2 class="font-display text-4xl font-black tracking-tight sm:text-5xl">De tu celular a la diversión</h2>
-            
-            <div class="relative mt-14 grid gap-10 md:grid-cols-3">
-              <div class="absolute left-[16%] right-[16%] top-9 hidden border-t-2 border-dashed border-[#193c72]/15 md:block" aria-hidden="true"></div>
-
-              <!-- Paso 1 -->
-              <div class="relative">
-                <span class="relative mx-auto grid h-[72px] w-[72px] place-items-center rounded-full bg-white text-[#193c72] shadow-[0_10px_35px_rgba(25,60,114,.13)] border border-transparent">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" />
-                  </svg>
-                  <b class="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-[#ff6044] text-[10px] text-white">1</b>
-                </span>
-                <h3 class="mt-6 font-display text-xl font-black">Elige tu fecha</h3>
-                <p class="mx-auto mt-2 max-w-[250px] text-sm leading-relaxed text-[#718096]">
-                  Selecciona el día que mejor le quede a tu familia y tus atracciones favoritas.
-                </p>
-              </div>
-
-              <!-- Paso 2 -->
-              <div class="relative">
-                <span class="relative mx-auto grid h-[72px] w-[72px] place-items-center rounded-full bg-white text-[#193c72] shadow-[0_10px_35px_rgba(25,60,114,.13)] border border-transparent">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M3 10h18M7 15h3" />
-                  </svg>
-                  <b class="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-[#ff6044] text-[10px] text-white">2</b>
-                </span>
-                <h3 class="mt-6 font-display text-xl font-black">Paga en línea</h3>
-                <p class="mx-auto mt-2 max-w-[250px] text-sm leading-relaxed text-[#718096]">
-                  Usa Nequi, PSE o tu tarjeta bancaria de forma 100% segura y cifrada.
-                </p>
-              </div>
-
-              <!-- Paso 3 -->
-              <div class="relative">
-                <span class="relative mx-auto grid h-[72px] w-[72px] place-items-center rounded-full bg-white text-[#193c72] shadow-[0_10px_35px_rgba(25,60,114,.13)] border border-transparent">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V6Z" /><path d="M13 8v2M13 14v2" />
-                  </svg>
-                  <b class="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-[#ff6044] text-[10px] text-white">3</b>
-                </span>
-                <h3 class="mt-6 font-display text-xl font-black">Entra directo</h3>
-                <p class="mx-auto mt-2 max-w-[250px] text-sm leading-relaxed text-[#718096]">
-                  Muestra tu código QR en tu celular en la entrada para recibir tu pulsera NFC.
-                </p>
-              </div>
-
-            </div>
-
-          </div>
-        </section>
-
-        <!-- 7. Banner de Cumpleaños Split [Figma Make 1:1] -->
-        <section id="cumpleanos" class="mx-5 overflow-hidden rounded-[32px] bg-[#f7c94a] lg:mx-8 border border-transparent">
-          <div class="mx-auto grid max-w-[1240px] lg:grid-cols-2">
-            
-            <div class="flex flex-col justify-center px-7 py-16 sm:px-12 lg:py-24">
-              <p class="mb-3 text-xs font-black uppercase tracking-[.2em] text-[#ff6044]">Celebra con nosotros</p>
-              <h2 class="font-display text-4xl font-black leading-tight tracking-tight sm:text-5xl text-[#193c72]">
-                Su día especial<br />merece ser gigante.
-              </h2>
-              <p class="mt-5 max-w-md text-sm leading-relaxed text-[#334c6f]">
-                Armamos una celebración llena de juegos, atracciones acolchadas, comida deliciosa y aventuras. Tú disfruta; nuestro equipo se encarga de todo.
-              </p>
-              <a
-                href="#ubicacion"
-                class="mt-8 inline-flex w-fit items-center gap-3 rounded-full bg-[#193c72] pl-6 pr-5 py-4 text-sm font-black text-white hover:bg-[#102d5b] motion-safe:transition-[background-color,transform] duration-150 ease-out enabled:active:scale-[0.96]">
-                <span>Cotizar fiesta infantil</span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </a>
-            </div>
-
-            <div class="relative min-h-[370px] overflow-hidden bg-[#ff6044] p-10">
-              <div class="absolute -right-14 -top-14 h-64 w-64 rounded-full border-[55px] border-[#f7c94a]/70 pointer-events-none" aria-hidden="true"></div>
-              <div class="absolute bottom-12 left-12 grid h-48 w-48 place-items-center rounded-full bg-white/15 text-white">
-                <svg width="105" height="105" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="m12 3 1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1-4.1-1.4 4.1-1.4L12 3Z" />
-                  <path d="m18.5 14 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
-                </svg>
-              </div>
-              <p class="absolute bottom-12 right-10 max-w-[150px] font-display text-2xl font-black leading-tight text-white">
-                Fiestas que nunca se olvidan.
-              </p>
-            </div>
-
-          </div>
-        </section>
-
-        <!-- 8. Sección de Preguntas Frecuentes [Figma Make 1:1 + Better-UI] -->
-        <section id="preguntas" class="px-5 py-20 lg:px-8 lg:py-28">
-          <div class="mx-auto grid max-w-[1100px] gap-12 lg:grid-cols-[.7fr_1.3fr]">
-            
-            <div>
-              <p class="mb-3 text-xs font-black uppercase tracking-[.2em] text-[#ff6044]">Antes de venir</p>
-              <h2 class="font-display text-4xl font-black tracking-tight text-[#152f55]">Preguntas<br />frecuentes</h2>
-              <p class="mt-5 max-w-xs text-sm leading-relaxed text-[#718096]">
-                ¿Tienes dudas sobre las edades, el ingreso o la compra online? Nuestro equipo está listo para ayudarte.
-              </p>
-              <a href="#ubicacion" class="mt-5 inline-flex items-center gap-2 text-sm font-black text-[#ff6044] hover:underline">
-                <span>Contactar atención al cliente</span>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </a>
-            </div>
-
-            <div class="divide-y divide-[#193c72]/12 border-y border-[#193c72]/12">
-              @for (faq of faqs(); track faq.pregunta; let idx = $index) {
-                <div>
-                  <button
-                    type="button"
-                    (click)="toggleFaq(idx)"
-                    class="flex w-full items-center justify-between gap-5 py-6 text-left font-bold text-base hover:text-[#ff6044] motion-safe:transition-[color] duration-150 ease-out enabled:active:scale-[0.99]">
-                    <span>{{ faq.pregunta }}</span>
-                    <span
-                      [class.rotate-180]="faq.abierto"
-                      [class.bg-[#193c72]]="faq.abierto"
-                      [class.text-white]="faq.abierto"
-                      class="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#193c72]/15 motion-safe:transition-[transform,background-color,color] duration-150">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m8 10 4 4 4-4" /></svg>
-                    </span>
-                  </button>
-                  @if (faq.abierto) {
-                    <p class="max-w-2xl pb-6 pr-12 text-sm leading-relaxed text-[#718096]">
-                      {{ faq.respuesta }}
-                    </p>
-                  }
-                </div>
-              }
-            </div>
-
-          </div>
-        </section>
-
-        <!-- 9. Ubicación (Pastilla Menta) [Figma Make 1:1] -->
-        <section id="ubicacion" class="bg-[#dff3ef] px-5 py-16 lg:px-8">
-          <div class="mx-auto flex max-w-[1100px] flex-col items-start justify-between gap-8 md:flex-row md:items-center">
-            
-            <div class="flex items-center gap-5">
-              <span class="grid h-16 w-16 place-items-center rounded-full bg-[#193c72] text-white shrink-0 shadow-sm">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" />
-                </svg>
-              </span>
-              <span>
-                <p class="text-xs font-black uppercase tracking-widest text-[#248378]">Ven a visitarnos</p>
-                <h2 class="font-display mt-1 text-2xl font-black text-[#152f55]">Cali, Valle del Cauca</h2>
-                <p class="mt-1 text-sm text-[#5f7087]">Abierto todos los días · 10:00 AM a 9:00 PM</p>
-              </span>
-            </div>
-
-            <a
-              href="https://maps.google.com/?q=Territorio+de+Ninos"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-3 rounded-full border-2 border-[#193c72] pl-6 pr-5 py-3.5 text-sm font-black text-[#193c72] motion-safe:transition-[background-color,color,transform] duration-150 ease-out hover:bg-[#193c72] hover:text-white enabled:active:scale-[0.96]">
-              <span>Ver cómo llegar</span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-            </a>
-
-          </div>
-        </section>
+        <app-tienda-catalogo-grid
+          [atraccionesFiltradas]="atraccionesFiltradas()"
+          [totalAtracciones]="totalAtracciones()"
+          [filtroActivo]="filtroActivo()"
+          [tarifasSeleccionadas]="tarifasSeleccionadasPorAtraccion()"
+          [cantidades]="cantidadesPorAtraccion()"
+          (filtroChange)="filtroActivo.set($event)"
+          (seleccionarTarifa)="seleccionarTarifaEnTarjeta($event.atraccionId, $event.tarifa)"
+          (cambiarCantidad)="cambiarCantidadTarjeta($event.atraccionId, $event.delta)"
+          (agregarDirecto)="agregarDirectoDesdeTarjeta($event)"
+          (abrirModal)="abrirModalAtraccion($event)"
+          (abrirNormas)="abrirModalNormas($event)" />
 
       </main>
 
-      <!-- 10. Footer [Figma Make 1:1] -->
-      <footer class="bg-[#102d5b] px-5 pb-8 pt-16 text-white lg:px-8 border-t border-white/10">
-        <div class="mx-auto max-w-[1240px]">
-          
-          <div class="grid gap-10 border-b border-white/12 pb-12 md:grid-cols-4">
-            <div class="md:col-span-2">
-              <p class="font-display text-3xl font-black text-[#f7c94a]">
-                TERRITORIO<br />DE NIÑOS
-              </p>
-              <p class="mt-4 max-w-xs text-sm leading-relaxed text-white/60">
-                Donde cada visita se convierte en una historia feliz para contar. Parque infantil bajo techo en Cali.
-              </p>
-            </div>
-
-            <div>
-              <p class="mb-4 text-xs font-black uppercase tracking-widest text-white/45">Explora</p>
-              <div class="grid gap-2.5 text-sm font-semibold">
-                <a href="#boletos" class="hover:text-[#f7c94a] motion-safe:transition-[color] duration-150">Boletas</a>
-                <a href="#atracciones" class="hover:text-[#f7c94a] motion-safe:transition-[color] duration-150">Atracciones</a>
-                <a href="#como-funciona" class="hover:text-[#f7c94a] motion-safe:transition-[color] duration-150">Cómo funciona</a>
-                <a href="#cumpleanos" class="hover:text-[#f7c94a] motion-safe:transition-[color] duration-150">Cumpleaños</a>
-              </div>
-            </div>
-
-            <div>
-              <p class="mb-4 text-xs font-black uppercase tracking-widest text-white/45">Soporte y Boletos</p>
-              <div class="grid gap-2.5 text-sm font-semibold">
-                <a href="#preguntas" class="hover:text-[#f7c94a] motion-safe:transition-[color] duration-150">Preguntas frecuentes</a>
-                <a routerLink="/mis-boletos" class="hover:text-[#f7c94a] motion-safe:transition-[color] duration-150">Consultar Mis boletos</a>
-                <a routerLink="/login" class="hover:text-[#f7c94a] motion-safe:transition-[color] duration-150">Acceso Operativo</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-col justify-between gap-3 pt-7 text-[11px] text-white/45 sm:flex-row">
-            <p>© {{ anioActual }} Territorio de Niños S.A.S. Todos los derechos reservados.</p>
-            <p>Hecho para pequeñas grandes aventuras.</p>
-          </div>
-
-        </div>
-      </footer>
+      <app-tienda-faq-footer
+        [faqs]="faqs()"
+        [anioActual]="anioActual"
+        (toggleFaq)="toggleFaq($event)" />
 
     </div>
 
@@ -949,6 +561,7 @@ interface FaqItem {
 })
 export class TiendaLandingComponent implements OnInit {
   readonly tiendaService = inject(TiendaService);
+  private readonly ventaCalculoService = inject(VentaCalculoService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly atraccionSeleccionada = signal<CatalogoAtraccionOnline | null>(null);
@@ -971,15 +584,15 @@ export class TiendaLandingComponent implements OnInit {
 
   readonly anioActual = new Date().getFullYear();
 
-  readonly faqs = signal<FaqItem[]>([
+  readonly faqs = signal<FaqItemTienda[]>([
     {
       pregunta: '¿Desde qué edad pagan los niños?',
       respuesta: 'Los niños menores de 1 año entran gratis como acompañantes. A partir de 1 año de edad, el menor requiere su boleto para disfrutar de las zonas de juego.',
       abierto: false
     },
     {
-      pregunta: '¿Puedo cambiar la fecha de mi visita?',
-      respuesta: 'Sí. Puedes solicitar cambio de fecha hasta 24 horas antes desde la sección Mis Boletos o comunicándote con nuestro equipo de atención.',
+      pregunta: '¿Qué validez tiene mi boleta online?',
+      respuesta: 'Tu boleta es válida para la fecha de visita seleccionada. Si necesitas asistencia antes de ingresar, comunícate con nuestra taquilla.',
       abierto: false
     },
     {
@@ -1004,14 +617,8 @@ export class TiendaLandingComponent implements OnInit {
   // Cálculos de Aforo en Vivo
   readonly cuposTotalesLibres = computed(() => {
     const list = this.atraccionesReales();
-    if (!list.length) return 40;
+    if (!list.length) return 0;
     return list.reduce((acc, a) => acc + (a.cuposLibres ?? a.capacidadMaxima ?? 10), 0);
-  });
-
-  readonly capacidadTotalParque = computed(() => {
-    const list = this.atraccionesReales();
-    if (!list.length) return 50;
-    return list.reduce((acc, a) => acc + (a.capacidadMaxima ?? 10), 0);
   });
 
   readonly fechaVisitaFormateada = computed(() => {
@@ -1043,7 +650,7 @@ export class TiendaLandingComponent implements OnInit {
     }
   });
 
-  // Cálculo del precio unitario, subtotal, IVA y total para el pase express del Hero / Split Card
+  // Cálculo del precio unitario, subtotal, IVA incluido y total para el pase express del Hero / Split Card
   readonly precioUnitarioHero = computed(() => {
     const tarifa = this.tarifaHeroSeleccionada();
     if (tarifa) return tarifa.precio;
@@ -1051,16 +658,24 @@ export class TiendaLandingComponent implements OnInit {
     return this.calcularPrecioDesde(atr);
   });
 
-  readonly subtotalHeroCalculado = computed(() => {
+  readonly totalHeroCalculado = computed(() => {
     return this.precioUnitarioHero() * this.cantidadHero();
   });
 
-  readonly ivaHeroCalculado = computed(() => {
-    return Math.round(this.subtotalHeroCalculado() * (this.tiendaService.porcentajeImpuesto() / 100));
+  readonly subtotalHeroCalculado = computed(() => {
+    return this.ventaCalculoService.calcularSubtotalBase(
+      this.totalHeroCalculado(),
+      this.tiendaService.porcentajeImpuesto(),
+      'INCLUIDO'
+    );
   });
 
-  readonly totalHeroCalculado = computed(() => {
-    return this.subtotalHeroCalculado() + this.ivaHeroCalculado();
+  readonly ivaHeroCalculado = computed(() => {
+    return this.ventaCalculoService.calcularImpuestos(
+      this.totalHeroCalculado(),
+      this.tiendaService.porcentajeImpuesto(),
+      'INCLUIDO'
+    );
   });
 
   ngOnInit(): void {
@@ -1085,10 +700,6 @@ export class TiendaLandingComponent implements OnInit {
       });
   }
 
-  seleccionarFechaHoy(): void {
-    this.fechaVisita.set(getLocalDateIso());
-  }
-
   seleccionarAtraccionHero(atr: CatalogoAtraccionOnline): void {
     this.atraccionHeroSeleccionada.set(atr);
     if (this.isPorTiempo(atr) && atr.tarifasTiempo?.length) {
@@ -1097,15 +708,6 @@ export class TiendaLandingComponent implements OnInit {
       this.tarifaHeroSeleccionada.set(atr.tarifasEvento[0]);
     } else {
       this.tarifaHeroSeleccionada.set(null);
-    }
-  }
-
-  seleccionarAtraccionPorNombre(termino: string): void {
-    const match = this.atraccionesReales().find((a) => a.nombre.toLowerCase().includes(termino.toLowerCase()));
-    if (match) {
-      this.seleccionarAtraccionHero(match);
-      const el = document.getElementById('boletos');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
     }
   }
 
@@ -1129,7 +731,7 @@ export class TiendaLandingComponent implements OnInit {
     const cantidad = this.cantidadHero();
     const esTiempo = this.isPorTiempo(atr);
     const precioUnitario = this.precioUnitarioHero();
-    const subtotal = this.subtotalHeroCalculado();
+    const subtotal = this.totalHeroCalculado();
 
     const duracion = esTiempo
       ? (tarifa && 'duracionMinutos' in tarifa ? tarifa.duracionMinutos : (atr.duracionRecomendadaMinutos || 15))
@@ -1150,7 +752,7 @@ export class TiendaLandingComponent implements OnInit {
       cantidad,
       subtotal,
       nombreMenor: '',
-      edadMenor: atr.edadMinima || 4,
+      edadMenor: atr.edadMinima ?? 4,
       horaIngresoEstimada: atr.horaProximoIngreso ?? null,
       ingresoTexto: atr.ingresoTexto || null
     };
@@ -1168,15 +770,7 @@ export class TiendaLandingComponent implements OnInit {
   }
 
   obtenerTarifaSeleccionada(atr: CatalogoAtraccionOnline): TarifaTiempoItem | TarifaEventoItem | null {
-    const seleccion = this.tarifasSeleccionadasPorAtraccion()[atr.id];
-    if (seleccion) return seleccion;
-
-    if (this.isPorTiempo(atr) && atr.tarifasTiempo?.length) {
-      return atr.tarifasTiempo[0];
-    } else if (!this.isPorTiempo(atr) && atr.tarifasEvento?.length) {
-      return atr.tarifasEvento[0];
-    }
-    return null;
+    return obtenerTarifaSeleccionadaAtraccion(atr, this.tarifasSeleccionadasPorAtraccion()[atr.id]);
   }
 
   obtenerCantidadTarjeta(atraccionId: number): number {
@@ -1224,7 +818,7 @@ export class TiendaLandingComponent implements OnInit {
       cantidad,
       subtotal,
       nombreMenor: '',
-      edadMenor: atr.edadMinima || 4,
+      edadMenor: atr.edadMinima ?? 4,
       horaIngresoEstimada: atr.horaProximoIngreso ?? null,
       ingresoTexto: atr.ingresoTexto || null
     };
@@ -1234,26 +828,15 @@ export class TiendaLandingComponent implements OnInit {
   }
 
   cardColorClass(idx: number): string {
-    const colors = [
-      'bg-[#ff6b47] text-white',      // Coral 01
-      'bg-[#28b5a5] text-white',      // Teal / Menta 02
-      'bg-[#f5c94f] text-slate-950',  // Amarillo dorado 03
-      'bg-[#5266c6] text-white',      // Índigo 04
-      'bg-[#e05638] text-white'       // Coral oscuro 05
-    ];
-    return colors[idx % colors.length];
+    return cardColorClassUtil(idx);
   }
 
   isPorTiempo(atr: CatalogoAtraccionOnline | null | undefined): boolean {
-    if (!atr) return true;
-    const tipo = atr.tipoAtraccion || atr.tipo;
-    return tipo === 'TEMPORIZADA' || (atr.tarifasTiempo?.length > 0 && (!atr.tarifasEvento || atr.tarifasEvento.length === 0));
+    return esAtraccionPorTiempo(atr);
   }
 
   isPorCaidas(atr: CatalogoAtraccionOnline | null | undefined): boolean {
-    if (!atr) return false;
-    const tipo = atr.tipoAtraccion || atr.tipo;
-    return tipo === 'EVENTOS_CAIDAS' || (atr.tarifasEvento?.length > 0 && (!atr.tarifasTiempo || atr.tarifasTiempo.length === 0));
+    return esAtraccionPorCaidas(atr);
   }
 
   abrirModalAtraccion(atr: CatalogoAtraccionOnline): void {
@@ -1287,17 +870,6 @@ export class TiendaLandingComponent implements OnInit {
   }
 
   calcularPrecioDesde(atr: CatalogoAtraccionOnline | null | undefined): number {
-    if (!atr) return 15000;
-    if (this.isPorTiempo(atr)) {
-      if (atr.tarifasTiempo?.length) {
-        return Math.min(...atr.tarifasTiempo.map((t) => t.precio));
-      }
-      return (atr.tarifaMinuto || 1000) * (atr.duracionRecomendadaMinutos || 15);
-    } else {
-      if (atr.tarifasEvento?.length) {
-        return Math.min(...atr.tarifasEvento.map((t) => t.precio));
-      }
-      return 5000;
-    }
+    return calcularPrecioDesdeUtil(atr);
   }
 }

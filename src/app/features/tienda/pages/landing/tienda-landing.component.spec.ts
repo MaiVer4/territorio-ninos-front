@@ -25,6 +25,7 @@ describe('TiendaLandingComponent', () => {
       edadMaxima: 12,
       tarifaMinuto: 1000,
       duracionRecomendadaMinutos: 15,
+      porcentajeImpuesto: 19,
       tarifasTiempo: [
         { id: 101, duracionMinutos: 15, precio: 6000 },
         { id: 102, duracionMinutos: 30, precio: 11000 }
@@ -114,31 +115,33 @@ describe('TiendaLandingComponent', () => {
     expect(component.faqs()[0].abierto).toBe(false);
   });
 
-  it('debe inicializar y permitir configurar boletas en el Hero incluyendo IVA consistente con el carrito', () => {
+  it('debe inicializar y permitir configurar boletas en el Hero con IVA incluido consistente con el carrito', () => {
+    expect(tiendaService.porcentajeImpuesto()).toBe(0);
     inicializarConCatalogo();
 
     expect(component.atraccionHeroSeleccionada()?.id).toBe(1);
     expect(component.tarifaHeroSeleccionada()?.id).toBe(101);
-    expect(component.subtotalHeroCalculado()).toBe(6000);
-    expect(component.ivaHeroCalculado()).toBe(1140);
-    expect(component.totalHeroCalculado()).toBe(7140);
+    expect(tiendaService.porcentajeImpuesto()).toBe(19);
+    expect(component.totalHeroCalculado()).toBe(6000);
+    expect(component.subtotalHeroCalculado()).toBe(Math.round(6000 / 1.19));
+    expect(component.ivaHeroCalculado()).toBe(6000 - Math.round(6000 / 1.19));
 
     component.seleccionarTarifaHero(mockCatalogo[0].tarifasTiempo[1]);
     expect(component.tarifaHeroSeleccionada()?.id).toBe(102);
-    expect(component.subtotalHeroCalculado()).toBe(11000);
-    expect(component.ivaHeroCalculado()).toBe(2090);
-    expect(component.totalHeroCalculado()).toBe(13090);
+    expect(component.totalHeroCalculado()).toBe(11000);
+    expect(component.subtotalHeroCalculado()).toBe(Math.round(11000 / 1.19));
+    expect(component.ivaHeroCalculado()).toBe(11000 - Math.round(11000 / 1.19));
 
     component.aumentarCantidadHero();
     expect(component.cantidadHero()).toBe(2);
-    expect(component.subtotalHeroCalculado()).toBe(22000);
-    expect(component.ivaHeroCalculado()).toBe(4180);
-    expect(component.totalHeroCalculado()).toBe(26180);
+    expect(component.totalHeroCalculado()).toBe(22000);
+    expect(component.subtotalHeroCalculado()).toBe(Math.round(22000 / 1.19));
+    expect(component.ivaHeroCalculado()).toBe(22000 - Math.round(22000 / 1.19));
 
     component.disminuirCantidadHero();
     expect(component.cantidadHero()).toBe(1);
-    expect(component.subtotalHeroCalculado()).toBe(11000);
-    expect(component.totalHeroCalculado()).toBe(13090);
+    expect(component.totalHeroCalculado()).toBe(11000);
+    expect(component.subtotalHeroCalculado()).toBe(Math.round(11000 / 1.19));
   });
 
   it('debe agregar la boleta configurada en el Hero a la bolsa sin nombre de menor ficticio', () => {
@@ -204,11 +207,14 @@ describe('TiendaLandingComponent', () => {
     expect(misBoletosLink?.className).toContain('sm:inline-flex');
   });
 
+  it('debe devolver 0 cupos totales libres cuando el catálogo está vacío', () => {
+    expect(component.cuposTotalesLibres()).toBe(0);
+  });
+
   it('debe calcular métricas de aforo en vivo y usar fecha local vigente', () => {
     inicializarConCatalogo();
 
     expect(component.cuposTotalesLibres()).toBe(8);
-    expect(component.capacidadTotalParque()).toBe(10);
 
     const fechaLocalEsperada = getLocalDateIso();
     expect(component.fechaMinima).toBe(fechaLocalEsperada);

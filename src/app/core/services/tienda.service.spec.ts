@@ -96,17 +96,21 @@ describe('TiendaService', () => {
       edadMenor: 5
     };
 
+    expect(service.porcentajeImpuesto()).toBe(0);
+    service.porcentajeImpuesto.set(19);
     service.agregarAlCarrito(item1);
     expect(service.carrito().length).toBe(1);
     expect(service.totalItems()).toBe(2);
-    expect(service.subtotal()).toBe(16000);
-    expect(service.impuestosEstimados()).toBe(Math.round(16000 * 0.19));
-    expect(service.totalPagar()).toBe(16000 + Math.round(16000 * 0.19));
+    expect(service.totalPagar()).toBe(16000);
+    expect(service.subtotal()).toBe(Math.round(16000 / 1.19));
+    expect(service.impuestosEstimados()).toBe(16000 - Math.round(16000 / 1.19));
 
     // Actualizar cantidad
     service.actualizarCantidad('item-1', 1);
     expect(service.totalItems()).toBe(3);
-    expect(service.subtotal()).toBe(24000);
+    expect(service.totalPagar()).toBe(24000);
+    expect(service.subtotal()).toBe(Math.round(24000 / 1.19));
+    expect(service.impuestosEstimados()).toBe(24000 - Math.round(24000 / 1.19));
 
     // Disminuir hasta eliminar
     service.actualizarCantidad('item-1', -3);

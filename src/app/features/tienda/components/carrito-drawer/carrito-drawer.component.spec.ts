@@ -137,4 +137,47 @@ describe('CarritoDrawerComponent', () => {
     component.actualizarEdadMenor('it-1', 6);
     expect(component.formularioValido()).toBe(true);
   });
+
+  it('debe bloquear cerrar() mientras guardandoCompra es true y enviar DTO limpio en onPagoExitoso', () => {
+    const cerrarSpy = vi.spyOn(tiendaService, 'cerrarCarrito');
+
+    component.guardandoCompra.set(true);
+    component.cerrar();
+    expect(cerrarSpy).not.toHaveBeenCalled();
+
+    component.guardandoCompra.set(false);
+    component.cerrar();
+    expect(cerrarSpy).toHaveBeenCalledTimes(1);
+
+    component.documentoAdulto.set('1098765432');
+    component.nombreAdulto.set('Carlos Mendoza');
+    component.telefonoAdulto.set('3109998877');
+    component.correoAdulto.set('carlos@ejemplo.com');
+
+    component.onPagoExitoso({ metodo: 'NEQUI', codigoReferencia: 'TX-NEQUI-999' });
+    const req = httpTesting.expectOne((r) => r.url.endsWith('/tienda/comprar'));
+    const sentItem = req.request.body.items[0];
+    expect(sentItem).toEqual({
+      atraccionId: 1,
+      tarifaTiempoId: 10,
+      tarifaEventoId: null,
+      cantidad: 1,
+      menorNombre: 'Lucas',
+      menorEdad: 6
+    });
+    req.flush({
+      ventaId: 1,
+      codigoOrden: 'ORD-1',
+      fechaVenta: '2026-11-23T12:00:00',
+      montoTotal: 15000,
+      subtotal: 15000,
+      impuestos: 0,
+      metodoPago: 'NEQUI',
+      canalVenta: 'ONLINE',
+      clienteNombre: 'Carlos Mendoza',
+      clienteDocumento: '1098765432',
+      boletas: []
+    });
+    expect(component.guardandoCompra()).toBe(false);
+  });
 });

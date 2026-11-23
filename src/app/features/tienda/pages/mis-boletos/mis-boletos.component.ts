@@ -12,6 +12,10 @@ import { RouterModule } from '@angular/router';
 import * as QRCode from 'qrcode';
 import { TiendaService } from '../../../../core/services/tienda.service';
 import { TicketOnline } from '../../../../core/models/tienda.model';
+import {
+  esIngresoDiferido as esIngresoDiferidoUtil,
+  obtenerIngresoTexto as obtenerIngresoTextoUtil
+} from '../../../../core/utils/pos.util';
 
 interface TicketConQr extends TicketOnline {
   qrDataUrl?: string;
@@ -398,16 +402,11 @@ export class MisBoletosComponent implements OnInit {
   });
 
   esIngresoDiferido(ticket: Partial<TicketOnline> | null | undefined): boolean {
-    if (!ticket) return false;
-    const txt = (ticket.ingresoTexto || '').trim();
-    return Boolean(ticket.horaIngresoEstimada) || (txt.length > 0 && txt.toUpperCase() !== 'AHORA');
+    return esIngresoDiferidoUtil(ticket);
   }
 
   obtenerIngresoTexto(ticket: Partial<TicketOnline> | null | undefined): string {
-    const txt = ticket?.ingresoTexto?.trim();
-    if (txt) return txt;
-    if (ticket?.horaIngresoEstimada) return String(ticket.horaIngresoEstimada);
-    return 'AHORA';
+    return obtenerIngresoTextoUtil(ticket);
   }
 
   formatearModalidad(ticket: Partial<TicketOnline> | null | undefined): string {

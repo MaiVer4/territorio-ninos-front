@@ -14,6 +14,7 @@ import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TiendaService } from '../../../../core/services/tienda.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { calcularPrecioDesde } from '../../../../core/utils/tienda.util';
 import {
   CompraOnlineRequest,
   CatalogoAtraccionOnline,
@@ -63,7 +64,8 @@ import {
           <button
             type="button"
             (click)="cerrar()"
-            class="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200/60 transition-[background-color,color] duration-150 enabled:active:scale-[0.96]"
+            [disabled]="guardandoCompra()"
+            class="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200/60 transition-[background-color,color] duration-150 enabled:active:scale-[0.96] disabled:opacity-40 disabled:cursor-wait"
             aria-label="Cerrar cesta">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -364,6 +366,14 @@ export class CarritoDrawerComponent {
   readonly mostrarPasarela = signal<boolean>(false);
   readonly guardandoCompra = signal<boolean>(false);
 
+  readonly mapaCatalogo = computed(() => {
+    const mapa = new Map<number, CatalogoAtraccionOnline>();
+    for (const atr of this.tiendaService.catalogo()) {
+      mapa.set(atr.id, atr);
+    }
+    return mapa;
+  });
+
   readonly atraccionesSugeridas = computed(() => {
     const idsEnCesta = new Set(this.tiendaService.carrito().map((it) => it.atraccionId));
     return this.tiendaService.catalogo()
@@ -372,17 +382,7 @@ export class CarritoDrawerComponent {
   });
 
   calcularPrecioDesde(atr: CatalogoAtraccionOnline): number {
-    if (atr.tipoAtraccion === 'TEMPORIZADA') {
-      if (atr.tarifasTiempo?.length) {
-        return Math.min(...atr.tarifasTiempo.map((t) => t.precio));
-      }
-      return (atr.tarifaMinuto || 1000) * (atr.duracionRecomendadaMinutos || 15);
-    } else {
-      if (atr.tarifasEvento?.length) {
-        return Math.min(...atr.tarifasEvento.map((t) => t.precio));
-      }
-      return 5000;
-    }
+    return calcularPrecioDesde(atr);
   }
 
   readonly documentoAdulto = signal<string>('');
@@ -406,7 +406,7 @@ export class CarritoDrawerComponent {
   });
 
   rangoEdadItem(atraccionId: number): { min: number; max: number } {
-    const atr = this.tiendaService.catalogo().find((a) => a.id === atraccionId);
+    const atr = this.mapaCatalogo().get(atraccionId);
     return {
       min: atr?.edadMinima ?? 1,
       max: atr?.edadMaxima ?? 17
@@ -434,6 +434,9 @@ export class CarritoDrawerComponent {
   }
 
   cerrar(): void {
+    if (this.guardandoCompra()) {
+      return;
+    }
     this.tiendaService.cerrarCarrito();
     this.close.emit();
   }
@@ -458,30 +461,20 @@ export class CarritoDrawerComponent {
 
     const itemsDto: ItemCompraOnlineDTO[] = this.tiendaService.carrito().map((it) => ({
       atraccionId: it.atraccionId,
-      tipoTarifa: it.tipoTarifa,
       tarifaTiempoId: it.tarifaTiempoId || null,
       tarifaEventoId: it.tarifaEventoId || null,
-      duracionMinutos: it.duracionMinutos || null,
       cantidad: it.cantidad,
-      nombreMenor: it.nombreMenor.trim(),
-      edadMenor: it.edadMenor,
       menorNombre: it.nombreMenor.trim(),
-      menorEdad: it.edadMenor,
-      documentoMenor: it.documentoMenor || null
+      menorEdad: it.edadMenor
     }));
 
     const req: CompraOnlineRequest = {
       documento: docTrim,
-      documentoAdulto: docTrim,
       nombres,
-      nombreAdulto: nombreTrim,
       apellidos,
       telefono: telTrim,
-      telefonoAdulto: telTrim,
       correo: correoTrim,
-      correoAdulto: correoTrim,
       metodoPago: resultado.metodo,
-      codigoReferenciaPago: resultado.codigoReferencia,
       items: itemsDto,
       website: this.honeypot().trim() || null
     };
