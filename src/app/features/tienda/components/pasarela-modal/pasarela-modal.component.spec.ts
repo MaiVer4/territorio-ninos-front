@@ -42,4 +42,35 @@ describe('PasarelaModalComponent', () => {
     expect(emitSpy).toHaveBeenCalledWith(expect.objectContaining({ metodo: 'PSE' }));
     vi.useRealTimers();
   });
+
+  it('no debe emitir cancelar mientras procesando() es true y debe emitir cuando está inactivo', () => {
+    vi.useFakeTimers();
+    const cancelSpy = vi.spyOn(component.cancelar, 'emit');
+
+    component.intentarCancelar();
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+
+    component.simularPago();
+    expect(component.procesando()).toBe(true);
+
+    component.intentarCancelar();
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+    vi.useRealTimers();
+  });
+
+  it('no debe iniciar simularPago si los datos del método elegido son inválidos', () => {
+    component.metodoSeleccionado.set('NEQUI');
+    component.telefonoNequi = '123';
+    expect(component.datosPagoValidos()).toBe(false);
+    component.simularPago();
+    expect(component.procesando()).toBe(false);
+
+    component.metodoSeleccionado.set('TARJETA');
+    component.numeroTarjeta = '1234';
+    expect(component.datosPagoValidos()).toBe(false);
+    component.simularPago();
+    expect(component.procesando()).toBe(false);
+  });
 });

@@ -24,7 +24,7 @@ export interface ResultadoPagoSimulado {
     <!-- Backdrop oscuro -->
     <div
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs overscroll-contain motion-safe:transition-opacity duration-150"
-      (click)="cancelar.emit()">
+      (click)="intentarCancelar()">
 
       <!-- Modal Card con Radio Concéntrico -->
       <div
@@ -50,7 +50,7 @@ export interface ResultadoPagoSimulado {
 
           <button
             type="button"
-            (click)="cancelar.emit()"
+            (click)="intentarCancelar()"
             [disabled]="procesando()"
             class="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-[background-color,color] duration-150 disabled:opacity-40">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -179,7 +179,7 @@ export interface ResultadoPagoSimulado {
           <button
             type="button"
             (click)="simularPago()"
-            [disabled]="procesando()"
+            [disabled]="procesando() || !datosPagoValidos()"
             class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg shadow-emerald-600/30 disabled:opacity-50 transition-[transform,background-color,box-shadow] duration-150 enabled:active:scale-[0.96] flex items-center justify-center gap-2">
             @if (procesando()) {
               <svg class="w-5 h-5 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none">
@@ -219,8 +219,29 @@ export class PasarelaModalComponent implements OnDestroy {
 
   private pagoTimer: ReturnType<typeof setTimeout> | null = null;
 
+  intentarCancelar(): void {
+    if (!this.procesando()) {
+      this.cancelar.emit();
+    }
+  }
+
+  datosPagoValidos(): boolean {
+    switch (this.metodoSeleccionado()) {
+      case 'NEQUI':
+        return /^3\d{9}$/.test(this.telefonoNequi.replace(/\D/g, ''));
+      case 'PSE':
+        return this.bancoPse.trim().length > 0;
+      case 'TARJETA':
+        return (
+          /^\d{13,19}$/.test(this.numeroTarjeta.replace(/\s+/g, '')) &&
+          /^(0[1-9]|1[0-2])\/\d{2}$/.test(this.expTarjeta.trim()) &&
+          /^\d{3,4}$/.test(this.cvvTarjeta.trim())
+        );
+    }
+  }
+
   simularPago(): void {
-    if (this.procesando()) return;
+    if (this.procesando() || !this.datosPagoValidos()) return;
     this.procesando.set(true);
 
     // Simulación de latencia bancaria (1.2s) con limpieza segura al destruir
