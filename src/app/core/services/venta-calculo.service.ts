@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { ResumenLiquidacionPOS, SeleccionCatalogoPOS } from '../models/atraccion.model';
 import { MetodoPagoPOS } from '../models/enums';
+import { formatearCOP as formatCopUtil } from '../utils/pos.util';
 
 export type ModalidadImpuesto = 'INCLUIDO' | 'MAS_IVA';
 
@@ -17,7 +18,7 @@ export interface ParametrosLiquidacionPOS {
   providedIn: 'root'
 })
 export class VentaCalculoService {
-  readonly PORCENTAJE_IVA_DEFAULT = 19;
+  readonly PORCENTAJE_IVA_DEFAULT = 0;
 
   calcularTotalBoletas(items: SeleccionCatalogoPOS[] | null | undefined): number {
     if (!items || items.length === 0) return 0;
@@ -113,6 +114,6 @@ export class VentaCalculoService {
   }
 
   formatearCOP(valor: number): string {
-    return '$' + (valor || 0).toLocaleString('es-CO');
+    return formatCopUtil(valor);
   }
 }

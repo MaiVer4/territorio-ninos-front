@@ -3,9 +3,10 @@ import { CommonModule } from '@angular/common';
 import { OrdenEmisionFisica } from '../../../core/models/atraccion.model';
 import { Ticket } from '../../../core/models/ticket.model';
 import { ConfiguracionParque, CONFIG_PARQUE_DEFAULT } from '../../../core/models/configuracion.model';
+import { esIngresoDiferido as esIngresoDiferidoUtil, obtenerIngresoTexto } from '../../../core/utils/pos.util';
 import { QrViewerComponent } from '../qr-viewer/qr-viewer.component';
 
-const BOLETA_DEMO_PREVIEW: Ticket = {
+export const BOLETA_DEMO_PREVIEW: Ticket = {
   idTicket: 10842,
   uuid: 'TDN-DEMO-TICKET-2026',
   codigoBoleta: 'TDN-2026-00842',
@@ -13,7 +14,8 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
   atraccionId: 1,
   atraccionNombre: 'PISCINA DE PELOTAS',
   modalidadEtiqueta: '30 minutos',
-  menorNombre: 'Mateo (6 años)',
+  menorNombre: 'Mateo',
+  menorEdad: 6,
   clienteNombre: 'Acudiente Demo',
   clienteDocumento: '1094888777',
   precioUnitario: 15000,
@@ -35,30 +37,34 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
       [class.bg-white]="!modoPreview"
       [ngClass]="anchoPapelEfectivo() === 58 ? 'print-roll-58mm' : 'print-roll-80mm'">
 
+      <ng-template #encabezadoParque>
+        <div class="inline-block px-1.5 py-0.5 bg-black text-white text-[10px] font-bold rounded mb-1">
+          {{ inicialesParque() }}
+        </div>
+        <h1 class="font-extrabold uppercase tracking-wide leading-tight text-xs">
+          {{ datosParque().nombreComercial }}
+        </h1>
+        @if (datosParque().razonSocial) {
+          <p class="text-[9px] leading-tight">
+            {{ datosParque().razonSocial }}
+          </p>
+        }
+        @if (datosParque().nit) {
+          <p class="text-[9px] leading-tight">NIT: {{ datosParque().nit }}</p>
+        }
+        @if (datosParque().direccion) {
+          <p class="text-[9px] leading-tight">{{ datosParque().direccion }}</p>
+        }
+        @if (ubicacionYTelefono()) {
+          <p class="text-[9px] leading-tight">{{ ubicacionYTelefono() }}</p>
+        }
+      </ng-template>
+
       @if (mostrarFactura()) {
         <article data-testid="print-invoice-sheet" class="ticket-thermal-sheet">
           <!-- Encabezado Fiscal de Factura / Comprobante -->
           <div class="ticket-print-header text-center pb-2 mb-2 border-b border-dashed border-black/80" data-testid="print-invoice-header">
-            <div class="inline-block px-1.5 py-0.5 bg-black text-white text-[10px] font-bold rounded mb-1">
-              {{ inicialesParque() }}
-            </div>
-            <h1 class="font-extrabold uppercase tracking-wide leading-tight text-xs">
-              {{ datosParque().nombreComercial }}
-            </h1>
-            @if (datosParque().razonSocial) {
-              <p class="text-[9px] leading-tight">
-                {{ datosParque().razonSocial }}
-              </p>
-            }
-            @if (datosParque().nit) {
-              <p class="text-[9px] leading-tight">NIT: {{ datosParque().nit }}</p>
-            }
-            @if (datosParque().direccion) {
-              <p class="text-[9px] leading-tight">{{ datosParque().direccion }}</p>
-            }
-            @if (ubicacionYTelefono()) {
-              <p class="text-[9px] leading-tight">{{ ubicacionYTelefono() }}</p>
-            }
+            <ng-container *ngTemplateOutlet="encabezadoParque"></ng-container>
             <div class="mt-1.5 py-0.5 border-y border-black font-extrabold uppercase tracking-wider text-[10px]">
               FACTURA / COMPROBANTE DE VENTA
             </div>
@@ -195,26 +201,7 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
 
             <!-- Encabezado Fiscal del Parque -->
             <div class="ticket-print-header text-center pb-2 mb-2 border-b border-dashed border-black/80" data-testid="print-parque-header">
-              <div class="inline-block px-1.5 py-0.5 bg-black text-white text-[10px] font-bold rounded mb-1">
-                {{ inicialesParque() }}
-              </div>
-              <h1 class="font-extrabold uppercase tracking-wide leading-tight text-xs">
-                {{ datosParque().nombreComercial }}
-              </h1>
-              @if (datosParque().razonSocial) {
-                <p class="text-[9px] leading-tight">
-                  {{ datosParque().razonSocial }}
-                </p>
-              }
-              @if (datosParque().nit) {
-                <p class="text-[9px] leading-tight">NIT: {{ datosParque().nit }}</p>
-              }
-              @if (datosParque().direccion) {
-                <p class="text-[9px] leading-tight">{{ datosParque().direccion }}</p>
-              }
-              @if (ubicacionYTelefono()) {
-                <p class="text-[9px] leading-tight">{{ ubicacionYTelefono() }}</p>
-              }
+              <ng-container *ngTemplateOutlet="encabezadoParque"></ng-container>
 
             <!-- Marca Visible de Reimpresión (HU-22.05 / Notion: CA-02) -->
             @if (boleta.esReimpresion || boleta.marcaImpresion) {
@@ -610,16 +597,11 @@ export class TicketPrintTemplateComponent {
   }
 
   esIngresoDiferido(boleta: Partial<Ticket> | Ticket | null | undefined): boolean {
-    if (!boleta) return false;
-    const txt = (boleta.ingresoTexto || '').trim();
-    return Boolean(boleta.horaIngresoEstimada) || (txt.length > 0 && txt.toUpperCase() !== 'AHORA');
+    return esIngresoDiferidoUtil(boleta);
   }
 
   textoIngreso(boleta: Partial<Ticket> | Ticket | null | undefined): string {
-    const txt = boleta?.ingresoTexto?.trim();
-    if (txt) return txt;
-    if (boleta?.horaIngresoEstimada) return String(boleta.horaIngresoEstimada);
-    return 'AHORA';
+    return obtenerIngresoTexto(boleta);
   }
 
   calcularCambioOrden(orden: OrdenEmisionFisica | null | undefined): number {

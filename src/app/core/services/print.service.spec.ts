@@ -58,16 +58,6 @@ describe('PrintService (HU-21.05 / Notion: CA-04)', () => {
     expect(service.anchoPapelMm()).toBe(80);
   });
 
-  it('should update park configuration via configurarDatosParque', () => {
-    service.configurarDatosParque({
-      nombreComercial: 'Territorio de Niños Quindío',
-      nit: '900.123.456-7'
-    });
-
-    expect(service.configParque()?.nombreComercial).toBe('Territorio de Niños Quindío');
-    expect(service.configParque()?.nit).toBe('900.123.456-7');
-  });
-
   it('should execute native window.print() when imprimirOrden is called (SCRUM-376 / HU-21.05)', () => {
     const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
 

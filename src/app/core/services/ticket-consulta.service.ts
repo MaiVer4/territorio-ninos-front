@@ -126,7 +126,7 @@ export class TicketConsultaService {
     return this.http.get<Ticket[]>(`${this.apiUrl}/buscar`, { params }).pipe(
       map(remotos => {
         const normalizados = (remotos || []).map(r => {
-          const u = r.uuid || (r as any).uuidCodigo || (typeof r.id === 'string' ? r.id : undefined);
+          const u = r.uuid || r.uuidCodigo || (typeof r.id === 'string' ? r.id : undefined);
           return {
             ...r,
             uuid: u,

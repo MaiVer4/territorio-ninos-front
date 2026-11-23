@@ -80,16 +80,6 @@ export class PrintService {
   }
 
   /**
-   * Configura los datos fiscales y encabezado/pie del parque para los tiquetes impresos.
-   */
-  configurarDatosParque(config: Partial<ConfiguracionParque>): void {
-    this.configParque.update(prev => ({
-      ...(prev || CONFIG_PARQUE_DEFAULT),
-      ...config
-    }));
-  }
-
-  /**
    * Carga una orden completa y dispara el comando de impresión nativo del navegador (HU-21.05 / HU-21.06).
    */
   imprimirOrden(orden: OrdenEmisionFisica, anchoPapel?: 58 | 80): boolean {
