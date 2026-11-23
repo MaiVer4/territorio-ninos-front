@@ -133,7 +133,7 @@ export class TiendaService {
       actual
         .map((it) => {
           if (it.id === id) {
-            const nuevaCantidad = it.cantidad + delta;
+            const nuevaCantidad = Math.min(10, it.cantidad + delta);
             if (nuevaCantidad <= 0) return null;
             return {
               ...it,
@@ -144,6 +144,15 @@ export class TiendaService {
           return it;
         })
         .filter((it): it is ItemCarritoOnline => it !== null)
+    );
+  }
+
+  /**
+   * Actualiza los datos del menor asociado a un ítem del carrito
+   */
+  actualizarDatosMenor(id: string, cambios: { nombreMenor?: string; edadMenor?: number }): void {
+    this.carrito.update((actual) =>
+      actual.map((it) => (it.id === id ? { ...it, ...cambios } : it))
     );
   }
 

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
@@ -9,7 +10,9 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TiendaService } from '../../../../core/services/tienda.service';
+import { getLocalDateIso } from '../../../../core/utils/date.util';
 import {
   CatalogoAtraccionOnline,
   ItemCarritoOnline,
@@ -92,7 +95,7 @@ interface FaqItem {
             <!-- Botón Mis Boletos -->
             <a
               routerLink="/mis-boletos"
-              class="hidden items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out hover:bg-white enabled:active:scale-[0.96] text-[#193c72] border border-transparent hover:border-[#193c72]/10"
+              class="hidden sm:inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out hover:bg-white enabled:active:scale-[0.96] text-[#193c72] border border-transparent hover:border-[#193c72]/10"
               title="Consultar mis boletos comprados con QR">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V6Z" />
@@ -378,34 +381,23 @@ interface FaqItem {
                   </span>
                 </div>
 
-                <!-- Caja Beige de Selección de Fecha y Stepper (Radius concéntrico = 16px) -->
+                <!-- Caja Beige de Fecha de Ingreso y Stepper (Radius concéntrico = 16px) -->
                 <div class="mt-8 flex flex-col gap-4 rounded-2xl bg-[#f6f2e9] p-4 sm:flex-row sm:items-center sm:justify-between border border-transparent">
                   
-                  <!-- Selector de Día -->
+                  <!-- Vigencia del Día -->
                   <div>
                     <div class="flex items-center gap-2 text-xs font-bold text-slate-700 mb-1.5">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-[#ff6044]">
                         <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" />
                       </svg>
-                      <span>Fecha de visita:</span>
+                      <span>Fecha de ingreso:</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        (click)="seleccionarFechaHoy()"
-                        [class]="fechaVisita() === fechaMinima ? 'bg-[#193c72] text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-200'"
-                        class="px-2.5 py-1 rounded-lg text-xs font-bold enabled:active:scale-[0.96] motion-safe:transition-[background-color,color] duration-150">
-                        Hoy
-                      </button>
-                      <button
-                        type="button"
-                        (click)="seleccionarFechaManana()"
-                        [class]="fechaVisita() !== fechaMinima ? 'bg-[#193c72] text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-200'"
-                        class="px-2.5 py-1 rounded-lg text-xs font-bold enabled:active:scale-[0.96] motion-safe:transition-[background-color,color] duration-150">
-                        Mañana
-                      </button>
-                      <span class="text-xs text-slate-500 font-semibold ml-1">
-                        {{ fechaVisitaFormateada() }}
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="px-2.5 py-1 rounded-lg bg-[#193c72] text-white shadow-xs text-xs font-bold">
+                        Hoy ({{ fechaVisitaFormateada() }})
+                      </span>
+                      <span class="text-xs text-slate-600 font-semibold">
+                        · Válido hoy en el parque
                       </span>
                     </div>
                   </div>
@@ -463,11 +455,15 @@ interface FaqItem {
                   <div class="mt-8 flex items-center justify-between border-b border-white/15 pb-4 text-sm">
                     <div>
                       <p class="font-bold text-white">{{ atraccionHeroSeleccionada()?.nombre || 'Entrada Aventura' }} × {{ cantidadHero() }}</p>
-                      <p class="text-xs text-white/65 mt-0.5">Visita: {{ fechaVisitaFormateada() }}</p>
+                      <p class="text-xs text-white/65 mt-0.5">Ingreso: Hoy ({{ fechaVisitaFormateada() }})</p>
                     </div>
-                    <span class="font-display font-black text-lg">\${{ totalHeroCalculado() | number }}</span>
+                    <span class="font-display font-black text-lg">\${{ subtotalHeroCalculado() | number }}</span>
                   </div>
-                  <div class="flex items-center justify-between py-4 text-xs text-white/70">
+                  <div class="flex items-center justify-between pt-4 pb-2 text-xs text-white/75">
+                    <span>IVA ({{ tiendaService.porcentajeImpuesto() }}%)</span>
+                    <span class="font-mono font-semibold text-white/90">\${{ ivaHeroCalculado() | number }}</span>
+                  </div>
+                  <div class="flex items-center justify-between py-2 text-xs text-white/70">
                     <span>Acompañante adulto</span>
                     <span class="text-emerald-400 font-bold uppercase tracking-wider">Gratis</span>
                   </div>
@@ -489,7 +485,7 @@ interface FaqItem {
                   <button
                     type="button"
                     (click)="agregarDesdeHero()"
-                    [disabled]="cantidadHero() === 0"
+                    [disabled]="cantidadHero() === 0 || tiendaService.cargandoCatalogo() || atraccionesReales().length === 0"
                     class="flex w-full items-center justify-between rounded-full bg-[#f7c94a] pl-7 pr-6 py-4 text-sm font-black text-[#193c72] shadow-lg border border-transparent motion-safe:transition-[background-color,transform] duration-150 ease-out hover:bg-white enabled:active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50">
                     <span>Continuar al pago</span>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="motion-safe:translate-x-0.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
@@ -953,15 +949,16 @@ interface FaqItem {
 })
 export class TiendaLandingComponent implements OnInit {
   readonly tiendaService = inject(TiendaService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly atraccionSeleccionada = signal<CatalogoAtraccionOnline | null>(null);
   readonly atraccionNormas = signal<CatalogoAtraccionOnline | null>(null);
   readonly filtroActivo = signal<FiltroCategoria>('TODAS');
   readonly menuMovilAbierto = signal<boolean>(false);
 
-  // Fecha de visita seleccionada para los boletos
-  readonly fechaMinima = new Date().toISOString().substring(0, 10);
-  readonly fechaVisita = signal<string>(new Date().toISOString().substring(0, 10));
+  // Fecha de visita (vigente para hoy en zona horaria local)
+  readonly fechaMinima = getLocalDateIso();
+  readonly fechaVisita = signal<string>(getLocalDateIso());
 
   // Estado del Configurador Interactivo de Pases en el Hero / Split Card
   readonly atraccionHeroSeleccionada = signal<CatalogoAtraccionOnline | null>(null);
@@ -1046,7 +1043,7 @@ export class TiendaLandingComponent implements OnInit {
     }
   });
 
-  // Cálculo del precio unitario y total para el pase express del Hero / Split Card
+  // Cálculo del precio unitario, subtotal, IVA y total para el pase express del Hero / Split Card
   readonly precioUnitarioHero = computed(() => {
     const tarifa = this.tarifaHeroSeleccionada();
     if (tarifa) return tarifa.precio;
@@ -1054,8 +1051,16 @@ export class TiendaLandingComponent implements OnInit {
     return this.calcularPrecioDesde(atr);
   });
 
-  readonly totalHeroCalculado = computed(() => {
+  readonly subtotalHeroCalculado = computed(() => {
     return this.precioUnitarioHero() * this.cantidadHero();
+  });
+
+  readonly ivaHeroCalculado = computed(() => {
+    return Math.round(this.subtotalHeroCalculado() * (this.tiendaService.porcentajeImpuesto() / 100));
+  });
+
+  readonly totalHeroCalculado = computed(() => {
+    return this.subtotalHeroCalculado() + this.ivaHeroCalculado();
   });
 
   ngOnInit(): void {
@@ -1063,24 +1068,25 @@ export class TiendaLandingComponent implements OnInit {
   }
 
   recargarCatalogo(): void {
-    this.tiendaService.obtenerCatalogo().subscribe({
-      next: (catalogo) => {
-        if (catalogo && catalogo.length > 0 && !this.atraccionHeroSeleccionada()) {
-          const primerActivo = catalogo.find((a) => a.estado === 'ACTIVO') || catalogo[0];
-          this.seleccionarAtraccionHero(primerActivo);
+    this.tiendaService
+      .obtenerCatalogo()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (catalogo) => {
+          if (catalogo && catalogo.length > 0 && !this.atraccionHeroSeleccionada()) {
+            const primerActivo =
+              catalogo.find((a) => a.estado === 'ACTIVO' && a.disponibleParaCompra !== false) || catalogo[0];
+            this.seleccionarAtraccionHero(primerActivo);
+          }
+        },
+        error: () => {
+          // El estado de error ya se refleja en tiendaService.errorCatalogo()
         }
-      }
-    });
+      });
   }
 
   seleccionarFechaHoy(): void {
-    this.fechaVisita.set(this.fechaMinima);
-  }
-
-  seleccionarFechaManana(): void {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    this.fechaVisita.set(d.toISOString().substring(0, 10));
+    this.fechaVisita.set(getLocalDateIso());
   }
 
   seleccionarAtraccionHero(atr: CatalogoAtraccionOnline): void {
@@ -1123,10 +1129,12 @@ export class TiendaLandingComponent implements OnInit {
     const cantidad = this.cantidadHero();
     const esTiempo = this.isPorTiempo(atr);
     const precioUnitario = this.precioUnitarioHero();
-    const subtotal = this.totalHeroCalculado();
+    const subtotal = this.subtotalHeroCalculado();
 
-    const duracion = esTiempo && tarifa && 'duracionMinutos' in tarifa ? tarifa.duracionMinutos : (atr.duracionRecomendadaMinutos || 15);
-    const intentos = !esTiempo && tarifa && 'intentos' in tarifa ? (tarifa as any).intentos : 1;
+    const duracion = esTiempo
+      ? (tarifa && 'duracionMinutos' in tarifa ? tarifa.duracionMinutos : (atr.duracionRecomendadaMinutos || 15))
+      : null;
+    const intentos = !esTiempo && tarifa && 'intentos' in tarifa ? tarifa.intentos : null;
 
     const item: ItemCarritoOnline = {
       id: 'hero_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
@@ -1141,9 +1149,9 @@ export class TiendaLandingComponent implements OnInit {
       precioUnitario,
       cantidad,
       subtotal,
-      nombreMenor: 'Menor 1',
+      nombreMenor: '',
       edadMenor: atr.edadMinima || 4,
-      horaIngresoEstimada: this.fechaVisitaFormateada(),
+      horaIngresoEstimada: atr.horaProximoIngreso ?? null,
       ingresoTexto: atr.ingresoTexto || null
     };
 
@@ -1197,8 +1205,10 @@ export class TiendaLandingComponent implements OnInit {
     const precioUnitario = tarifa?.precio || this.calcularPrecioDesde(atr);
     const subtotal = precioUnitario * cantidad;
 
-    const duracion = esTiempo && tarifa && 'duracionMinutos' in tarifa ? tarifa.duracionMinutos : (atr.duracionRecomendadaMinutos || 15);
-    const intentos = !esTiempo && tarifa && 'intentos' in tarifa ? (tarifa as any).intentos : 1;
+    const duracion = esTiempo
+      ? (tarifa && 'duracionMinutos' in tarifa ? tarifa.duracionMinutos : (atr.duracionRecomendadaMinutos || 15))
+      : null;
+    const intentos = !esTiempo && tarifa && 'intentos' in tarifa ? tarifa.intentos : null;
 
     const item: ItemCarritoOnline = {
       id: 'card_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
@@ -1213,9 +1223,9 @@ export class TiendaLandingComponent implements OnInit {
       precioUnitario,
       cantidad,
       subtotal,
-      nombreMenor: 'Menor 1',
+      nombreMenor: '',
       edadMenor: atr.edadMinima || 4,
-      horaIngresoEstimada: this.fechaVisitaFormateada(),
+      horaIngresoEstimada: atr.horaProximoIngreso ?? null,
       ingresoTexto: atr.ingresoTexto || null
     };
 

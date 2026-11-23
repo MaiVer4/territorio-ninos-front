@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { TiendaLandingComponent } from './tienda-landing.component';
 import { TiendaService } from '../../../../core/services/tienda.service';
 import { CatalogoAtraccionOnline } from '../../../../core/models/tienda.model';
+import { getLocalDateIso } from '../../../../core/utils/date.util';
 
 describe('TiendaLandingComponent', () => {
   let component: TiendaLandingComponent;
@@ -113,33 +114,42 @@ describe('TiendaLandingComponent', () => {
     expect(component.faqs()[0].abierto).toBe(false);
   });
 
-  it('debe inicializar y permitir configurar boletas en el Hero', () => {
+  it('debe inicializar y permitir configurar boletas en el Hero incluyendo IVA consistente con el carrito', () => {
     inicializarConCatalogo();
 
     expect(component.atraccionHeroSeleccionada()?.id).toBe(1);
     expect(component.tarifaHeroSeleccionada()?.id).toBe(101);
-    expect(component.totalHeroCalculado()).toBe(6000);
+    expect(component.subtotalHeroCalculado()).toBe(6000);
+    expect(component.ivaHeroCalculado()).toBe(1140);
+    expect(component.totalHeroCalculado()).toBe(7140);
 
     component.seleccionarTarifaHero(mockCatalogo[0].tarifasTiempo[1]);
     expect(component.tarifaHeroSeleccionada()?.id).toBe(102);
-    expect(component.totalHeroCalculado()).toBe(11000);
+    expect(component.subtotalHeroCalculado()).toBe(11000);
+    expect(component.ivaHeroCalculado()).toBe(2090);
+    expect(component.totalHeroCalculado()).toBe(13090);
 
     component.aumentarCantidadHero();
     expect(component.cantidadHero()).toBe(2);
-    expect(component.totalHeroCalculado()).toBe(22000);
+    expect(component.subtotalHeroCalculado()).toBe(22000);
+    expect(component.ivaHeroCalculado()).toBe(4180);
+    expect(component.totalHeroCalculado()).toBe(26180);
 
     component.disminuirCantidadHero();
     expect(component.cantidadHero()).toBe(1);
-    expect(component.totalHeroCalculado()).toBe(11000);
+    expect(component.subtotalHeroCalculado()).toBe(11000);
+    expect(component.totalHeroCalculado()).toBe(13090);
   });
 
-  it('debe agregar la boleta configurada en el Hero a la bolsa', () => {
+  it('debe agregar la boleta configurada en el Hero a la bolsa sin nombre de menor ficticio', () => {
     inicializarConCatalogo();
 
     expect(tiendaService.carrito().length).toBe(0);
     component.agregarDesdeHero();
     expect(tiendaService.carrito().length).toBe(1);
     expect(tiendaService.carrito()[0].nombreAtraccion).toBe('Inflable Gigante');
+    expect(tiendaService.carrito()[0].nombreMenor).toBe('');
+    expect(tiendaService.carrito()[0].subtotal).toBe(6000);
     expect(tiendaService.carritoAbierto()).toBe(true);
   });
 
@@ -165,22 +175,45 @@ describe('TiendaLandingComponent', () => {
     expect(ultimoItem.atraccionId).toBe(1);
     expect(ultimoItem.cantidad).toBe(2);
     expect(ultimoItem.subtotal).toBe(22000);
+    expect(ultimoItem.nombreMenor).toBe('');
   });
 
-  it('debe calcular métricas de aforo en vivo y permitir cambiar fecha de visita', () => {
+  it('debe omitir duracionMinutos en atracciones EVENTOS_CAIDAS y mostrar Mis Boletos en header', () => {
+    inicializarConCatalogo();
+
+    const atrEvento: CatalogoAtraccionOnline = {
+      id: 2,
+      nombre: 'Toro Mecánico',
+      descripcion: 'Caídas extremas',
+      tipoAtraccion: 'EVENTOS_CAIDAS',
+      cuposLibres: 5,
+      capacidadMaxima: 5,
+      edadMinima: 5,
+      edadMaxima: 12,
+      tarifasTiempo: [],
+      tarifasEvento: [{ id: 201, intentos: 3, precio: 10000 }]
+    };
+
+    component.agregarDirectoDesdeTarjeta(atrEvento);
+    const ultimoItem = tiendaService.carrito()[tiendaService.carrito().length - 1];
+    expect(ultimoItem.tipoTarifa).toBe('EVENTO');
+    expect(ultimoItem.duracionMinutos).toBeNull();
+    expect(ultimoItem.intentos).toBe(3);
+
+    const misBoletosLink = fixture.nativeElement.querySelector('header a[routerLink="/mis-boletos"]');
+    expect(misBoletosLink?.className).toContain('sm:inline-flex');
+  });
+
+  it('debe calcular métricas de aforo en vivo y usar fecha local vigente', () => {
     inicializarConCatalogo();
 
     expect(component.cuposTotalesLibres()).toBe(8);
     expect(component.capacidadTotalParque()).toBe(10);
 
-    // Cambiar a fecha de mañana
-    component.seleccionarFechaManana();
-    expect(component.fechaVisita()).not.toBe(component.fechaMinima);
-    expect(component.fechaVisitaFormateada()).toBeTruthy();
-
-    // Regresar a hoy
-    component.seleccionarFechaHoy();
-    expect(component.fechaVisita()).toBe(component.fechaMinima);
+    const fechaLocalEsperada = getLocalDateIso();
+    expect(component.fechaMinima).toBe(fechaLocalEsperada);
+    expect(component.fechaVisita()).toBe(fechaLocalEsperada);
+    expect(component.fechaVisitaFormateada()).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
 
     // Verificar paleta de tarjetas Better-UI
     expect(component.cardColorClass(0)).toContain('bg-[#ff6b47]');

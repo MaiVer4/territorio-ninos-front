@@ -99,4 +99,42 @@ describe('CarritoDrawerComponent', () => {
     expect(component.guardandoCompra()).toBe(false);
     expect(notificationSpy.error).toHaveBeenCalledWith('Error de validación en backend', 'Error en la compra');
   });
+
+  it('debe exigir nombre y edad válida del menor en cada ítem del carrito para habilitar el pago', () => {
+    tiendaService.catalogo.set([
+      {
+        id: 1,
+        nombre: 'Piscina de Pelotas',
+        descripcion: 'Juego infantil',
+        tipoAtraccion: 'TEMPORIZADA',
+        estado: 'ACTIVO',
+        disponibleParaCompra: true,
+        cuposLibres: 5,
+        capacidadMaxima: 10,
+        edadMinima: 3,
+        edadMaxima: 10,
+        tarifasTiempo: [{ id: 10, duracionMinutos: 15, precio: 15000 }],
+        tarifasEvento: []
+      }
+    ]);
+
+    component.documentoAdulto.set('1098765432');
+    component.nombreAdulto.set('Carlos Mendoza');
+    component.telefonoAdulto.set('3101234567');
+    component.correoAdulto.set('carlos@ejemplo.com');
+    expect(component.formularioValido()).toBe(true);
+
+    // Nombre vacío invalida el checkout
+    component.actualizarNombreMenor('it-1', '');
+    expect(component.formularioValido()).toBe(false);
+
+    // Nombre válido pero edad fuera de rango (12 > max 10) invalida el checkout
+    component.actualizarNombreMenor('it-1', 'Luciana');
+    component.actualizarEdadMenor('it-1', 12);
+    expect(component.formularioValido()).toBe(false);
+
+    // Edad dentro de rango habilita el checkout
+    component.actualizarEdadMenor('it-1', 6);
+    expect(component.formularioValido()).toBe(true);
+  });
 });

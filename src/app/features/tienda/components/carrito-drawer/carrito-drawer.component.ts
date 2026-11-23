@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   EventEmitter,
   Output,
   computed,
@@ -10,11 +11,13 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TiendaService } from '../../../../core/services/tienda.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import {
   CompraOnlineRequest,
   CatalogoAtraccionOnline,
+  ItemCarritoOnline,
   ItemCompraOnlineDTO
 } from '../../../../core/models/tienda.model';
 import {
@@ -105,13 +108,10 @@ import {
               </div>
 
               @for (item of tiendaService.carrito(); track item.id) {
-                <div class="p-3.5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-2">
+                <div class="p-3.5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-2.5">
                   <div class="flex items-start justify-between">
                     <div>
                       <h4 class="text-sm font-extrabold text-slate-900">{{ item.nombreAtraccion }}</h4>
-                      <p class="text-xs text-emerald-700 font-medium">
-                        👶 Para: <strong class="font-bold">{{ item.nombreMenor }}</strong> ({{ item.edadMenor }} años)
-                      </p>
                       <p class="text-[11px] text-slate-500 mt-0.5">
                         {{ item.tipoTarifa === 'TIEMPO' ? (item.duracionMinutos + ' minutos de juego') : (item.intentos + ' caídas / intentos') }}
                       </p>
@@ -133,6 +133,41 @@ import {
                     </button>
                   </div>
 
+                  <!-- Datos obligatorios del menor para este ítem -->
+                  <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
+                    <div class="col-span-2">
+                      <label [for]="'menor-nombre-' + item.id" class="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        Nombre del menor <span class="text-rose-600">*</span>
+                      </label>
+                      <input
+                        [id]="'menor-nombre-' + item.id"
+                        type="text"
+                        [ngModel]="item.nombreMenor"
+                        (ngModelChange)="actualizarNombreMenor(item.id, $event)"
+                        placeholder="Ej. Sofía Martínez"
+                        class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600" />
+                    </div>
+                    <div>
+                      <label [for]="'menor-edad-' + item.id" class="block text-[10px] font-semibold text-slate-600 mb-0.5">
+                        Edad <span class="text-rose-600">*</span>
+                      </label>
+                      <input
+                        [id]="'menor-edad-' + item.id"
+                        type="number"
+                        [min]="rangoEdadItem(item.atraccionId).min"
+                        [max]="rangoEdadItem(item.atraccionId).max"
+                        [ngModel]="item.edadMenor >= 0 ? item.edadMenor : null"
+                        (ngModelChange)="actualizarEdadMenor(item.id, $event)"
+                        placeholder="Años"
+                        class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600" />
+                    </div>
+                    @if (!itemMenorValido(item)) {
+                      <p class="col-span-3 text-[10px] font-semibold text-amber-800">
+                        Ingresa el nombre del menor y una edad entre {{ rangoEdadItem(item.atraccionId).min }} y {{ rangoEdadItem(item.atraccionId).max }} años.
+                      </p>
+                    }
+                  </div>
+
                   <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                     <div class="flex items-center gap-1.5">
                       <button
@@ -145,7 +180,8 @@ import {
                       <button
                         type="button"
                         (click)="tiendaService.actualizarCantidad(item.id, 1)"
-                        class="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 font-bold flex items-center justify-center hover:bg-slate-200 enabled:active:scale-[0.96]">
+                        [disabled]="item.cantidad >= 10"
+                        class="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 font-bold flex items-center justify-center hover:bg-slate-200 enabled:active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed">
                         +
                       </button>
                     </div>
@@ -320,6 +356,7 @@ export class CarritoDrawerComponent {
   readonly tiendaService = inject(TiendaService);
   private readonly router = inject(Router);
   private readonly notificationService = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   @Output() close = new EventEmitter<void>();
   @Output() configurarAtraccion = new EventEmitter<CatalogoAtraccionOnline>();
@@ -330,7 +367,7 @@ export class CarritoDrawerComponent {
   readonly atraccionesSugeridas = computed(() => {
     const idsEnCesta = new Set(this.tiendaService.carrito().map((it) => it.atraccionId));
     return this.tiendaService.catalogo()
-      .filter((atr) => !idsEnCesta.has(atr.id))
+      .filter((atr) => atr.estado === 'ACTIVO' && atr.disponibleParaCompra !== false && !idsEnCesta.has(atr.id))
       .slice(0, 2);
   });
 
@@ -357,14 +394,44 @@ export class CarritoDrawerComponent {
   private readonly emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   readonly formularioValido = computed(() => {
+    const carrito = this.tiendaService.carrito();
     return (
       this.documentoAdulto().trim().length >= 4 &&
       this.nombreAdulto().trim().length >= 3 &&
       this.telefonoAdulto().trim().length >= 7 &&
       this.emailRegex.test(this.correoAdulto().trim()) &&
-      this.tiendaService.carrito().length > 0
+      carrito.length > 0 &&
+      carrito.every((it) => this.itemMenorValido(it))
     );
   });
+
+  rangoEdadItem(atraccionId: number): { min: number; max: number } {
+    const atr = this.tiendaService.catalogo().find((a) => a.id === atraccionId);
+    return {
+      min: atr?.edadMinima ?? 1,
+      max: atr?.edadMaxima ?? 17
+    };
+  }
+
+  itemMenorValido(item: ItemCarritoOnline): boolean {
+    const { min, max } = this.rangoEdadItem(item.atraccionId);
+    const edad = Number(item.edadMenor);
+    return (
+      (item.nombreMenor || '').trim().length >= 2 &&
+      Number.isFinite(edad) &&
+      edad >= min &&
+      edad <= max
+    );
+  }
+
+  actualizarNombreMenor(id: string, nombre: string): void {
+    this.tiendaService.actualizarDatosMenor(id, { nombreMenor: nombre });
+  }
+
+  actualizarEdadMenor(id: string, edadRaw: number | string | null): void {
+    const edad = edadRaw === null || edadRaw === '' ? NaN : Number(edadRaw);
+    this.tiendaService.actualizarDatosMenor(id, { edadMenor: edad });
+  }
 
   cerrar(): void {
     this.tiendaService.cerrarCarrito();
@@ -396,9 +463,9 @@ export class CarritoDrawerComponent {
       tarifaEventoId: it.tarifaEventoId || null,
       duracionMinutos: it.duracionMinutos || null,
       cantidad: it.cantidad,
-      nombreMenor: it.nombreMenor,
+      nombreMenor: it.nombreMenor.trim(),
       edadMenor: it.edadMenor,
-      menorNombre: it.nombreMenor,
+      menorNombre: it.nombreMenor.trim(),
       menorEdad: it.edadMenor,
       documentoMenor: it.documentoMenor || null
     }));
@@ -419,22 +486,25 @@ export class CarritoDrawerComponent {
       website: this.honeypot().trim() || null
     };
 
-    this.tiendaService.procesarCompra(req).subscribe({
-      next: () => {
-        this.guardandoCompra.set(false);
-        this.cerrar();
-        // Redirigir inmediatamente a la pantalla de presentación de boletas con QR
-        this.router.navigate(['/mis-boletos']);
-      },
-      error: (err) => {
-        this.guardandoCompra.set(false);
-        this.notificationService.error(
-          err.error?.detalles ||
-          err.error?.mensaje ||
-          'Ocurrió un error al procesar la compra online. Por favor intenta nuevamente.',
-          'Error en la compra'
-        );
-      }
-    });
+    this.tiendaService
+      .procesarCompra(req)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.guardandoCompra.set(false);
+          this.cerrar();
+          // Redirigir inmediatamente a la pantalla de presentación de boletas con QR
+          this.router.navigate(['/mis-boletos']);
+        },
+        error: (err) => {
+          this.guardandoCompra.set(false);
+          this.notificationService.error(
+            err.error?.detalles ||
+            err.error?.mensaje ||
+            'Ocurrió un error al procesar la compra online. Por favor intenta nuevamente.',
+            'Error en la compra'
+          );
+        }
+      });
   }
 }
