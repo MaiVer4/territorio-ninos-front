@@ -15,7 +15,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Chart, registerables } from 'chart.js';
-import { exportToCsv } from '../../../../core/utils/csv-exporter';
 import { getLocalDateIso } from '../../../../core/utils/date.util';
 import { ReporteService } from '../../../../core/services/reporte.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -618,22 +617,41 @@ export class ReportesComponent implements OnInit, AfterViewInit, OnDestroy {
       periodo: this.periodoSeleccionado(),
       fechaInicio: this.fechaInicio,
       fechaFin: this.fechaFin
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(datos => {
-      if (!datos) return;
-      if (this.chartInstance) {
-        this.chartInstance.data.labels = datos.ventasPorHora.map(v => v.hora);
-        this.chartInstance.data.datasets[0].data = datos.ventasPorHora.map(v => v.ventasCop);
-        this.chartInstance.update();
-      }
-      if (this.weeklyChartInstance) {
-        this.weeklyChartInstance.data.labels = datos.evolucionSemanal.map(e => e.etiquetaDia);
-        this.weeklyChartInstance.data.datasets[0].data = datos.evolucionSemanal.map(e => e.ingresosCop);
-        this.weeklyChartInstance.update();
-      }
-      if (this.paymentChartInstance) {
-        this.paymentChartInstance.data.labels = datos.distribucionMetodosPago.map(p => p.etiqueta);
-        this.paymentChartInstance.data.datasets[0].data = datos.distribucionMetodosPago.map(p => p.montoCop);
-        this.paymentChartInstance.update();
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: datos => {
+        if (!datos) return;
+        if (this.chartInstance) {
+          this.chartInstance.data.labels = datos.ventasPorHora.map(v => v.hora);
+          this.chartInstance.data.datasets[0].data = datos.ventasPorHora.map(v => v.ventasCop);
+          this.chartInstance.update();
+        }
+        if (this.weeklyChartInstance) {
+          this.weeklyChartInstance.data.labels = datos.evolucionSemanal.map(e => e.etiquetaDia);
+          this.weeklyChartInstance.data.datasets[0].data = datos.evolucionSemanal.map(e => e.ingresosCop);
+          this.weeklyChartInstance.update();
+        }
+        if (this.paymentChartInstance) {
+          this.paymentChartInstance.data.labels = datos.distribucionMetodosPago.map(p => p.etiqueta);
+          this.paymentChartInstance.data.datasets[0].data = datos.distribucionMetodosPago.map(p => p.montoCop);
+          this.paymentChartInstance.update();
+        }
+      },
+      error: () => {
+        if (this.chartInstance) {
+          this.chartInstance.data.labels = [];
+          this.chartInstance.data.datasets[0].data = [];
+          this.chartInstance.update();
+        }
+        if (this.weeklyChartInstance) {
+          this.weeklyChartInstance.data.labels = [];
+          this.weeklyChartInstance.data.datasets[0].data = [];
+          this.weeklyChartInstance.update();
+        }
+        if (this.paymentChartInstance) {
+          this.paymentChartInstance.data.labels = [];
+          this.paymentChartInstance.data.datasets[0].data = [];
+          this.paymentChartInstance.update();
+        }
       }
     });
   }
@@ -709,10 +727,10 @@ export class ReportesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.weeklyChartInstance = new Chart(ctx, {
       type: 'line',
       data: {
-        labels: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
+        labels: [],
         datasets: [{
           label: 'Ingresos Diarios',
-          data: [2850000, 3120000, 2980000, 3450000, 4890000, 6850000, 7420000],
+          data: [],
           borderColor: '#2563EB',
           borderWidth: 2.5,
           backgroundColor: 'rgba(37, 99, 235, 0.08)',
@@ -756,9 +774,9 @@ export class ReportesComponent implements OnInit, AfterViewInit, OnDestroy {
     this.paymentChartInstance = new Chart(ctx, {
       type: 'doughnut',
       data: {
-        labels: ['Efectivo', 'Tarjeta Débito', 'Tarjeta Crédito', 'Transferencia'],
+        labels: [],
         datasets: [{
-          data: [18450000, 12240000, 6520000, 3590000],
+          data: [],
           backgroundColor: ['#10B981', '#3B82F6', '#8B5CF6', '#F59E0B'],
           borderWidth: 2,
           borderColor: '#FFFFFF'
@@ -801,25 +819,5 @@ export class ReportesComponent implements OnInit, AfterViewInit, OnDestroy {
       .descargarReporteFinancieroBlob('pdf')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ error: () => {} });
-  }
-
-  exportarCsv(): void {
-    const headers = ['Hora', 'Ventas (COP)'];
-    const rows = [
-      ['08:00 AM', 120000],
-      ['09:00 AM', 385000],
-      ['10:00 AM', 520000],
-      ['11:00 AM', 780000],
-      ['12:00 PM', 650000],
-      ['01:00 PM', 895000],
-      ['02:00 PM', 720000],
-      ['03:00 PM', 940000],
-      ['04:00 PM', 560000]
-    ];
-    exportToCsv(`reporte_ventas_${getLocalDateIso()}`, headers, rows);
-  }
-
-  exportarPdf(): void {
-    window.print();
   }
 }

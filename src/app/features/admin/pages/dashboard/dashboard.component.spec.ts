@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { AdminDashboardComponent } from './dashboard.component';
 import { AtraccionService } from '../../../../core/services/atraccion.service';
 import { AsignacionService } from '../../../../core/services/asignacion.service';
+import { ReporteService } from '../../../../core/services/reporte.service';
 import { WebSocketService } from '../../../../core/services/websocket.service';
 import { of } from 'rxjs';
 import { Atraccion } from '../../../../core/models/atraccion.model';
@@ -92,5 +93,50 @@ describe('AdminDashboardComponent', () => {
     expect(updated.ninosActivos).toBe(20);
     expect(component.getOccupancyPct(updated)).toBe(100);
     expect(component.getProgressColor(100)).toBe('bg-rose-500');
+  });
+
+  it('should populate monthly evolution and ticket count from ReporteService endpoints without hardcoded weights', () => {
+    const reporteService = TestBed.inject(ReporteService);
+    vi.spyOn(reporteService, 'obtenerDatosGraficos').mockReturnValue(
+      of({
+        ventasPorHora: [{ hora: '10:00', ventasCop: 90000, afluencia: 7 }],
+        evolucionSemanal: [],
+        evolucionMensual: [
+          { etiquetaSemana: 'Sem 1', ingresosCop: 100000 },
+          { etiquetaSemana: 'Sem 2', ingresosCop: 150000 },
+          { etiquetaSemana: 'Sem 3', ingresosCop: 200000 },
+          { etiquetaSemana: 'Sem 4', ingresosCop: 50000 }
+        ]
+      })
+    );
+    vi.spyOn(reporteService, 'obtenerRotacionAtracciones').mockReturnValue(of([]));
+    vi.spyOn(reporteService, 'consultarTurnosConciliacion').mockReturnValue(
+      of([
+        {
+          id: 1,
+          idUsuario: 10,
+          cajero: 'Ana',
+          apertura: '2026-11-23T08:00:00',
+          base: 50000,
+          ventas: 90000,
+          tiquetes: 7,
+          activo: true
+        }
+      ])
+    );
+
+    const chartMock = {
+      data: { labels: [] as string[], datasets: [{ data: [] as number[] }] },
+      options: { scales: { y: { max: 0 } } },
+      update: vi.fn(),
+      destroy: vi.fn()
+    };
+    (component as unknown as { salesChart: typeof chartMock }).salesChart = chartMock;
+
+    component.loadDashboardMetrics('month');
+
+    expect(component.activeShifts()[0].tiquetes).toBe(7);
+    expect(chartMock.data.labels).toEqual(['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4']);
+    expect(chartMock.data.datasets[0].data).toEqual([100000, 150000, 200000, 50000]);
   });
 });

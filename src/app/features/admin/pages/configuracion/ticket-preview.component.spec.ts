@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SimpleChange } from '@angular/core';
 import { TicketPreviewComponent } from './ticket-preview.component';
 import { ConfiguracionParque } from '../../../../core/models/configuracion.model';
 
@@ -48,16 +47,8 @@ describe('TicketPreviewComponent', () => {
 
   it('should update paper width when config input changes', () => {
     component.config = mockConfig;
-    component.ngOnChanges({
-      config: new SimpleChange(null, mockConfig, false)
-    });
+    fixture.detectChanges();
     expect(component.paperWidth()).toBe(58);
-  });
-
-  it('should generate QR code on initialization', async () => {
-    await component.generateDemoQR();
-    expect(component.qrDataUrl()).toBeTruthy();
-    expect(component.qrDataUrl()).toContain('data:image/png;base64');
   });
 
   it('should switch between FACTURA and BOLETA preview modes and compute live tax breakdown', () => {

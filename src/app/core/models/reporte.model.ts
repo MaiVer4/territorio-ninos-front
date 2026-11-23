@@ -76,4 +76,5 @@ export interface DatosGraficosReporte {
   ventasPorHora: { hora: string; ventasCop: number; afluencia: number }[];
   evolucionSemanal: { fecha: string; etiquetaDia: string; ingresosCop: number }[];
   distribucionMetodosPago: { metodo: MetodoPagoPOS; etiqueta: string; montoCop: number; porcentaje: number }[];
+  evolucionMensual?: { etiquetaSemana: string; ingresosCop: number; afluencia: number }[];
 }

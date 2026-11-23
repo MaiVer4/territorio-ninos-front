@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal, DestroyRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfiguracionService } from '../../../../core/services/configuracion.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -89,6 +89,9 @@ import { TicketPreviewComponent } from './ticket-preview.component';
                   </label>
                   <input type="text" formControlName="telefono" placeholder="+57 310 456 7890"
                     class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
+                  @if (form.get('telefono')?.touched && form.get('telefono')?.invalid) {
+                    <p class="text-[10px] text-red-500 mt-1">El teléfono de contacto es obligatorio.</p>
+                  }
                 </div>
               </div>
 
@@ -111,6 +114,9 @@ import { TicketPreviewComponent } from './ticket-preview.component';
                   </label>
                   <input type="text" formControlName="ciudad" placeholder="Armenia, Quindío"
                     class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
+                  @if (form.get('ciudad')?.touched && form.get('ciudad')?.invalid) {
+                    <p class="text-[10px] text-red-500 mt-1">La ciudad es obligatoria.</p>
+                  }
                 </div>
               </div>
             </div>
@@ -168,6 +174,9 @@ import { TicketPreviewComponent } from './ticket-preview.component';
                 </label>
                 <input type="text" formControlName="mensajePie" placeholder="¡Gracias por su visita a Territorio de Niños!"
                   class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
+                @if (form.get('mensajePie')?.touched && form.get('mensajePie')?.invalid) {
+                  <p class="text-[10px] text-red-500 mt-1">El mensaje de pie es obligatorio.</p>
+                }
               </div>
 
               <!-- Impuestos / IVA en Facturación -->
@@ -200,6 +209,9 @@ import { TicketPreviewComponent } from './ticket-preview.component';
                         class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
                       <span class="absolute right-3 top-2 text-[11px] text-slate-400 font-medium">%</span>
                     </div>
+                    @if (form.get('porcentajeImpuesto')?.touched && form.get('porcentajeImpuesto')?.invalid) {
+                      <p class="text-[10px] text-red-500 mt-1">El porcentaje de impuesto debe estar entre 0 y 100.</p>
+                    }
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="text-[10px] text-slate-400 font-medium">Atajos IVA:</span>
                       @for (pct of [0, 5, 8, 19]; track pct) {
@@ -280,7 +292,7 @@ import { TicketPreviewComponent } from './ticket-preview.component';
   `
 })
 export class ConfiguracionComponent implements OnInit {
-  private fb = inject(FormBuilder);
+  private fb = inject(NonNullableFormBuilder);
   private configuracionService = inject(ConfiguracionService);
   private notificationService = inject(NotificationService);
   private printService = inject(PrintService, { optional: true });
@@ -288,9 +300,10 @@ export class ConfiguracionComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
 
   saving = signal(false);
+  private pieTicketLegalActual?: string;
 
-  form: FormGroup = this.fb.group({
-    id: [1],
+  form = this.fb.group({
+    id: [1 as string | number],
     nombreComercial: ['Territorio de Niños', Validators.required],
     razonSocial: ['Territorio de Niños S.A.S.', Validators.required],
     nit: ['901.458.789-2', Validators.required],
@@ -301,23 +314,40 @@ export class ConfiguracionComponent implements OnInit {
       'Uso obligatorio de medias antideslizantes.\nProhibido el ingreso de alimentos y bebidas.\nEl parque no se hace responsable por objetos olvidados.',
       Validators.required
     ],
-    anchoPapelMm: [80, Validators.required],
+    anchoPapelMm: [80 as 58 | 80, Validators.required],
     mensajePie: ['¡Gracias por su visita a Territorio de Niños!', Validators.required],
     tiempoGraciaGeneralSegundos: [60, [Validators.required, Validators.min(0)]],
     aplicaImpuesto: [true],
     porcentajeImpuesto: [0, [Validators.required, Validators.min(0), Validators.max(100)]]
   });
 
-  previewConfig = signal<ConfiguracionParque>(this.form.value);
+  previewConfig = signal<ConfiguracionParque>(this.form.getRawValue());
 
   ngOnInit() {
+    this.form.controls.aplicaImpuesto.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(aplica => {
+        this.sincronizarValidadoresImpuesto(aplica);
+      });
+
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(val => {
-        this.previewConfig.set(val);
+      .subscribe(() => {
+        this.previewConfig.set(this.form.getRawValue());
       });
 
     this.cargarConfiguracion();
+  }
+
+  private sincronizarValidadoresImpuesto(aplica: boolean): void {
+    const pctCtrl = this.form.controls.porcentajeImpuesto;
+    if (aplica) {
+      pctCtrl.setValidators([Validators.required, Validators.min(0), Validators.max(100)]);
+    } else {
+      pctCtrl.clearValidators();
+      pctCtrl.setValue(0, { emitEvent: false });
+    }
+    pctCtrl.updateValueAndValidity({ emitEvent: false });
   }
 
   setTiempoGracia(segundos: number) {
@@ -327,7 +357,7 @@ export class ConfiguracionComponent implements OnInit {
 
   setPorcentajeImpuesto(pct: number) {
     this.form.patchValue({
-      aplicaImpuesto: pct > 0 ? true : this.form.get('aplicaImpuesto')?.value,
+      aplicaImpuesto: pct > 0,
       porcentajeImpuesto: pct
     });
     this.form.get('porcentajeImpuesto')?.markAsDirty();
@@ -339,13 +369,15 @@ export class ConfiguracionComponent implements OnInit {
       .subscribe({
         next: (data) => {
           if (data) {
+            this.pieTicketLegalActual = data.pieTicketLegal;
             this.form.patchValue(data);
-            this.previewConfig.set(this.form.value);
+            this.sincronizarValidadoresImpuesto(this.form.controls.aplicaImpuesto.value);
+            this.previewConfig.set(this.form.getRawValue());
             this.printService?.aplicarConfiguracion(data);
           }
         },
         error: () => {
-          // En caso de que no exista aún en BD, mantiene los defaults iniciales
+          this.notificationService.warn?.('No se pudo cargar la configuración del servidor. Se muestran los valores por defecto.');
         }
       });
   }
@@ -359,11 +391,11 @@ export class ConfiguracionComponent implements OnInit {
     }
 
     this.saving.set(true);
-    const formVal = this.form.value;
+    const formVal = this.form.getRawValue();
     const config: ConfiguracionParque = {
       ...formVal,
       nombreParque: formVal.nombreComercial,
-      pieTicketLegal: formVal.politicasSeguridad,
+      pieTicketLegal: this.pieTicketLegalActual,
       aplicaImpuesto: !!formVal.aplicaImpuesto,
       porcentajeImpuesto: formVal.aplicaImpuesto ? Number(formVal.porcentajeImpuesto ?? 0) : 0
     };

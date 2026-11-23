@@ -53,23 +53,53 @@ describe('AuditoriaService (HU-38.08, HU-41.05..08)', () => {
     });
 
     const req = httpMock.expectOne(r => r.url.includes('/auditoria/tickets/1094857291'));
-    req.error(new ProgressEvent('error'));
+    req.flush({
+      ticketUuid: 'UUID-1094857291',
+      codigoTicket: 'TDN-001',
+      nombreAtraccion: 'Laberinto Mágico',
+      nombreMenor: 'Mateo',
+      nombreCliente: 'Carlos',
+      documentoCliente: '1094857291',
+      estadoActual: 'FINALIZADO',
+      fechaCompra: '2026-10-20T10:00:00Z',
+      eventos: [
+        {
+          id: 'e1',
+          tipoHito: 'VENTA_CAJA',
+          descripcion: 'Venta registrada',
+          fechaHora: '2026-10-20T10:00:00Z',
+          metadatos: {
+            cajeroEmisor: 'Carlos Gómez',
+            direccionIpTerminal: '192.168.10.15'
+          }
+        },
+        {
+          id: 'e2',
+          tipoHito: 'CONFIRMACION_SALIDA',
+          descripcion: 'Salida confirmada',
+          fechaHora: '2026-10-20T10:18:00Z',
+          metadatos: {
+            duracionMinutosJuego: 18
+          }
+        }
+      ]
+    });
 
     expect(expediente).toBeDefined();
-    expect(expediente.ticketUuid).toBeDefined();
-    expect(expediente.eventos.length).toBe(4);
+    expect(expediente.ticketUuid).toBe('UUID-1094857291');
+    expect(expediente.eventos.length).toBe(2);
 
     const primerHito = expediente.eventos[0];
     expect(primerHito.tipoHito).toBe('VENTA_CAJA');
     expect(primerHito.metadatos.cajeroEmisor).toContain('Carlos Gómez');
     expect(primerHito.metadatos.direccionIpTerminal).toBe('192.168.10.15');
 
-    const ultimoHito = expediente.eventos[3];
+    const ultimoHito = expediente.eventos[1];
     expect(ultimoHito.tipoHito).toBe('CONFIRMACION_SALIDA');
     expect(ultimoHito.metadatos.duracionMinutosJuego).toBe(18);
   });
 
-  it('should propagate error when backend responds with 404 Not Found instead of returning mock', () => {
+  it('should propagate error when backend responds with 404 Not Found or network error instead of returning mock', () => {
     service.buscarExpedienteTicket('1094857291').subscribe({
       next: () => expect.unreachable('Should have failed on 404'),
       error: (err) => {
@@ -79,18 +109,79 @@ describe('AuditoriaService (HU-38.08, HU-41.05..08)', () => {
 
     const req = httpMock.expectOne(r => r.url.includes('/auditoria/tickets/1094857291'));
     req.flush('No encontrado', { status: 404, statusText: 'Not Found' });
+
+    let networkErrored = false;
+    service.buscarExpedienteTicket('1094857291').subscribe({
+      next: () => expect.unreachable('Should have failed on network error'),
+      error: () => {
+        networkErrored = true;
+      }
+    });
+
+    const reqNet = httpMock.expectOne(r => r.url.includes('/auditoria/tickets/1094857291'));
+    reqNet.error(new ProgressEvent('error'));
+    expect(networkErrored).toBe(true);
   });
 
-  it('should retrieve incidents and compute inactivity summary with >5min threshold (HU-41.07, HU-41.08)', () => {
+  it('should retrieve incidents, compute inactivity summary with >5min threshold, and propagate errors (HU-41.07, HU-41.08)', () => {
     let incidentes: any[] = [];
     service.obtenerIncidentesYPausas().subscribe(res => {
       incidentes = res;
     });
 
     const req = httpMock.expectOne(r => r.url.includes('/auditoria/incidentes'));
-    req.error(new ProgressEvent('error'));
+    req.flush([
+      {
+        id: 'inc-1',
+        ticketCodigo: 'TDN-1',
+        atraccionNombre: 'Laberinto',
+        menorNombre: 'Ana',
+        operarioNombre: 'Op 1',
+        motivo: 'Pausa técnica',
+        fechaInicio: '2026-10-20T10:00:00Z',
+        fechaFin: '2026-10-20T10:03:00Z',
+        duracionMinutos: 3,
+        superaUmbralCincoMinutos: false
+      },
+      {
+        id: 'inc-2',
+        ticketCodigo: 'TDN-2',
+        atraccionNombre: 'Laberinto',
+        menorNombre: 'Luis',
+        operarioNombre: 'Op 1',
+        motivo: 'Limpieza',
+        fechaInicio: '2026-10-20T10:10:00Z',
+        fechaFin: '2026-10-20T10:19:00Z',
+        duracionMinutos: 9,
+        superaUmbralCincoMinutos: true
+      },
+      {
+        id: 'inc-3',
+        ticketCodigo: 'TDN-3',
+        atraccionNombre: 'Inflable',
+        menorNombre: 'Sofía',
+        operarioNombre: 'Op 2',
+        motivo: 'Calibración',
+        fechaInicio: '2026-10-20T11:00:00Z',
+        fechaFin: '2026-10-20T11:08:00Z',
+        duracionMinutos: 8,
+        superaUmbralCincoMinutos: true
+      },
+      {
+        id: 'inc-4',
+        ticketCodigo: 'TDN-4',
+        atraccionNombre: 'Toro',
+        menorNombre: 'Leo',
+        operarioNombre: 'Op 2',
+        motivo: 'Revisión',
+        fechaInicio: '2026-10-20T11:20:00Z',
+        fechaFin: '2026-10-20T11:22:00Z',
+        duracionMinutos: 2,
+        superaUmbralCincoMinutos: false
+      }
+    ]);
 
-    expect(incidentes.length).toBeGreaterThan(0);
+    expect(incidentes.length).toBe(4);
     const mayor5Min = incidentes.filter(i => i.duracionMinutos > 5);
     expect(mayor5Min.length).toBe(2);
     expect(mayor5Min[0].superaUmbralCincoMinutos).toBe(true);
@@ -100,5 +191,17 @@ describe('AuditoriaService (HU-38.08, HU-41.05..08)', () => {
     expect(resumen.pausasMayoresACincoMinutos).toBe(2);
     expect(resumen.promedioMinutosPausadosPorJuego).toBeGreaterThan(0);
     expect(resumen.promedioMinutosPausadosPorOperario).toBeGreaterThan(0);
+
+    let failedOnError = false;
+    service.obtenerIncidentesYPausas().subscribe({
+      next: () => expect.unreachable('Should have failed on HTTP error'),
+      error: () => {
+        failedOnError = true;
+      }
+    });
+
+    const reqErr = httpMock.expectOne(r => r.url.includes('/auditoria/incidentes'));
+    reqErr.error(new ProgressEvent('error'));
+    expect(failedOnError).toBe(true);
   });
 });

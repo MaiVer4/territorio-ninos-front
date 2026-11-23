@@ -16,6 +16,90 @@ import { getLocalDateIso, toStartOfDayIso, toEndOfDayIso } from '../utils/date.u
 import { NotificationService } from './notification.service';
 import { CajaService } from './caja.service';
 
+interface RawReporteTurnoDTO {
+  turnoId?: number;
+  id?: number;
+  usuarioId?: number;
+  idUsuario?: number;
+  nombreCajero?: string;
+  cajero?: string;
+  rol?: string;
+  fechaApertura?: string;
+  apertura?: string;
+  fechaCierre?: string;
+  cierre?: string;
+  baseInicial?: number;
+  base?: number;
+  ventasEfectivoSistema?: number;
+  efectivo?: number;
+  ventasElectronicoSistema?: number;
+  electronico?: number;
+  totalFacturado?: number;
+  ventas?: number;
+  totalEsperadoEfectivo?: number;
+  esperado?: number;
+  montoFisicoDeclarado?: number;
+  fisico?: number;
+  diferencia?: number;
+  tieneDescuadre?: boolean;
+  estadoConciliacion?: string;
+  estadoTurno?: string;
+  totalTransacciones?: number;
+  tiquetes?: number;
+  activo?: boolean;
+}
+
+interface RawRotacionAtraccionDTO {
+  atraccionId?: number;
+  id?: number;
+  nombre?: string;
+  nombreAtraccion?: string;
+  tipo?: string;
+  tipoAtraccion?: string;
+  volumenVisitas?: number;
+  cantidadTotalUsos?: number;
+  ocupacionPromedioPorcentaje?: number;
+  porcentajeOcupacion?: number;
+  ingresosBrutos?: number;
+  tiempoPromedioMinutos?: number;
+  tendenciaPorcentaje?: number;
+}
+
+interface RawDetalleTurnoDTO {
+  boletasVendidas?: BoletaVendidaTurno[];
+  turno?: {
+    turnoId?: number;
+    usuarioId?: number;
+    nombreCajero?: string;
+    cajaNombre?: string;
+    fechaApertura?: string;
+    fechaCierre?: string;
+    baseInicial?: number;
+    ventasEfectivoSistema?: number;
+    ventasElectronicoSistema?: number;
+    totalFacturado?: number;
+    totalEsperadoEfectivo?: number;
+    montoFisicoDeclarado?: number;
+    diferencia?: number;
+    estadoConciliacion?: string;
+    observaciones?: string;
+  };
+  ventas?: Array<{
+    ventaId?: number;
+    fechaVenta?: string;
+    clienteNombre?: string;
+    metodoPago?: string;
+    lineas?: Array<{
+      lineaId?: number;
+      atraccionNombre?: string;
+      menorNombre?: string;
+      precioUnitario?: number;
+      subtotal?: number;
+      boletas?: Array<{ uuidCodigo?: string }>;
+    }>;
+  }>;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -44,7 +128,7 @@ export class ReporteService {
     if (inicioIso) params = params.set('fechaInicio', inicioIso);
     if (finIso) params = params.set('fechaFin', finIso);
 
-    return this.http.get<any[]>(`${this.apiUrl}/turnos`, { params }).pipe(
+    return this.http.get<RawReporteTurnoDTO[]>(`${this.apiUrl}/turnos`, { params }).pipe(
       map(items => (items || []).map(item => this.mapearReporteTurno(item))),
       catchError(() => {
         // Fallback robusto combinando con CajaService
@@ -96,7 +180,7 @@ export class ReporteService {
    * Obtiene la conciliación y listado de boletas vendidas durante el turno (HU-36.11 / CA-04).
    */
   obtenerDetalleConciliacionTurno(turnoId: number): Observable<DetalleConciliacionTurno> {
-    return this.http.get<any>(`${this.apiUrl}/turnos/${turnoId}/detalle`).pipe(
+    return this.http.get<RawDetalleTurnoDTO>(`${this.apiUrl}/turnos/${turnoId}/detalle`).pipe(
       map(raw => this.mapearDetalleTurno(raw, turnoId)),
       catchError(err => {
         this.notificationService.error(
@@ -119,15 +203,15 @@ export class ReporteService {
     if (inicioIso) params = params.set('fechaInicio', inicioIso);
     if (finIso) params = params.set('fechaFin', finIso);
 
-    return this.http.get<any[]>(`${this.apiUrl}/rotacion-atracciones`, { params }).pipe(
+    return this.http.get<RawRotacionAtraccionDTO[]>(`${this.apiUrl}/rotacion-atracciones`, { params }).pipe(
       map(data => {
         if (!Array.isArray(data)) {
           throw new Error('Estructura de rotación vacía o inválida');
         }
-        return data.map((item: any) => ({
-          atraccionId: item.atraccionId ?? item.id,
+        return data.map((item) => ({
+          atraccionId: item.atraccionId ?? item.id ?? 0,
           nombre: item.nombre || item.nombreAtraccion || 'Atracción',
-          tipo: item.tipo || item.tipoAtraccion || 'TEMPORIZADA',
+          tipo: (item.tipo || item.tipoAtraccion || 'TEMPORIZADA') as RotacionAtraccion['tipo'],
           volumenVisitas: Number(item.volumenVisitas ?? item.cantidadTotalUsos ?? 0),
           ocupacionPromedioPorcentaje: Number(item.ocupacionPromedioPorcentaje ?? item.porcentajeOcupacion ?? 0),
           ingresosBrutos: Number(item.ingresosBrutos ?? 0),
@@ -221,7 +305,7 @@ export class ReporteService {
     }
   }
 
-  private mapearReporteTurno(raw: any): ReporteTurno {
+  private mapearReporteTurno(raw: RawReporteTurnoDTO): ReporteTurno {
     const diferencia = Number(raw?.diferencia ?? 0);
     const tieneDescuadre = typeof raw?.tieneDescuadre === 'boolean'
       ? raw.tieneDescuadre
@@ -250,7 +334,7 @@ export class ReporteService {
     };
   }
 
-  private mapearDetalleTurno(raw: any, fallbackTurnoId: number): DetalleConciliacionTurno {
+  private mapearDetalleTurno(raw: RawDetalleTurnoDTO, fallbackTurnoId: number): DetalleConciliacionTurno {
     if (Array.isArray(raw?.boletasVendidas)) {
       return raw as DetalleConciliacionTurno;
     }

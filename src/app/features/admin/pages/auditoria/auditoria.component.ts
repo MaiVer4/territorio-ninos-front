@@ -15,6 +15,7 @@ import { exportToCsv } from '../../../../core/utils/csv-exporter';
 import { getLocalDateIso } from '../../../../core/utils/date.util';
 import { AuditoriaService } from '../../../../core/services/auditoria.service';
 import { ReporteAtraccionService } from '../../../../core/services/reporte-atraccion.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import {
   AuditoriaTicket,
   IncidenteOperativo,
@@ -486,6 +487,7 @@ export class AuditoriaComponent implements OnInit {
   readonly router = inject(Router);
   readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly notificationService = inject(NotificationService, { optional: true });
 
   readonly activeTab = signal<'expediente' | 'incidentes' | 'logs' | 'novedades'>('expediente');
   readonly novedadesPendientes = signal<number>(0);
@@ -576,8 +578,14 @@ export class AuditoriaComponent implements OnInit {
     this.auditoriaService
       .obtenerIncidentesYPausas()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(data => {
-        this.incidentes.set(data || []);
+      .subscribe({
+        next: data => {
+          this.incidentes.set(data || []);
+        },
+        error: () => {
+          this.incidentes.set([]);
+          this.notificationService?.error('No se pudieron cargar los incidentes operativos.');
+        }
       });
   }
 
@@ -597,6 +605,7 @@ export class AuditoriaComponent implements OnInit {
         error: () => {
           this.expedienteSeleccionado.set(null);
           this.buscandoExpediente.set(false);
+          this.notificationService?.error('No fue posible consultar el expediente del ticket.');
         }
       });
   }

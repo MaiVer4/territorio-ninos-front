@@ -8,7 +8,6 @@ import { Chart } from 'chart.js';
 import { ReportesComponent } from './reportes.component';
 import { ReporteService } from '../../../../core/services/reporte.service';
 import { RotacionAtraccion, DatosGraficosReporte } from '../../../../core/models/reporte.model';
-import { getLocalDateIso } from '../../../../core/utils/date.util';
 
 describe('ReportesComponent (HU-37.06..08, HU-39.06..08, HU-40.05..08)', () => {
   let component: ReportesComponent;
@@ -177,40 +176,6 @@ describe('ReportesComponent (HU-37.06..08, HU-39.06..08, HU-40.05..08)', () => {
     const destroySpy = vi.spyOn((component as any).chartInstance, 'destroy');
     component.ngOnDestroy();
     expect(destroySpy).toHaveBeenCalled();
-  });
-
-  it('should call exportToCsv with correct filename, headers and sales rows when exportarCsv is called', () => {
-    const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
-    const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    let clicked = false;
-    let downloadedFilename = '';
-    const originalCreateElement = document.createElement.bind(document);
-    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
-      const el = originalCreateElement(tagName);
-      if (tagName === 'a') {
-        el.click = () => {
-          clicked = true;
-          downloadedFilename = el.getAttribute('download') || '';
-        };
-      }
-      return el;
-    });
-
-    const today = getLocalDateIso();
-    component.exportarCsv();
-
-    expect(createObjectUrlSpy).toHaveBeenCalled();
-    expect(clicked).toBe(true);
-    expect(downloadedFilename).toBe(`reporte_ventas_${today}.csv`);
-
-    createObjectUrlSpy.mockRestore();
-    revokeObjectUrlSpy.mockRestore();
-  });
-
-  it('should invoke window.print when exportarPdf is called', () => {
-    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
-    component.exportarPdf();
-    expect(printSpy).toHaveBeenCalled();
   });
 
   it('should render sales KPI summary cards and alert on low utilization (HU-37.08 / Notion: CA-01, CA-03)', () => {

@@ -315,9 +315,9 @@ interface ShiftSummary {
                       </span>
                     </td>
                     <td class="px-5 py-3.5">
-                      <button class="text-xs font-semibold text-blue-600 hover:text-blue-700 transition cursor-pointer">
+                      <a routerLink="/admin/turnos" class="text-xs font-semibold text-blue-600 hover:text-blue-700 transition cursor-pointer">
                         Ver detalle
-                      </button>
+                      </a>
                     </td>
                   </tr>
                 }
@@ -404,15 +404,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
               } else if (f === 'week' && datos.evolucionSemanal) {
                 this.salesChart.data.labels = datos.evolucionSemanal.map(d => d.etiquetaDia);
                 this.salesChart.data.datasets[0].data = datos.evolucionSemanal.map(d => d.ingresosCop);
+              } else if (datos.evolucionMensual && datos.evolucionMensual.length > 0) {
+                this.salesChart.data.labels = datos.evolucionMensual.map(d => d.etiquetaSemana);
+                this.salesChart.data.datasets[0].data = datos.evolucionMensual.map(d => d.ingresosCop);
               } else {
                 this.salesChart.data.labels = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4'];
-                const semData = [
-                  Math.round(totalVentas * 0.2),
-                  Math.round(totalVentas * 0.25),
-                  Math.round(totalVentas * 0.28),
-                  Math.round(totalVentas * 0.27)
-                ];
-                this.salesChart.data.datasets[0].data = semData;
+                this.salesChart.data.datasets[0].data = [0, 0, 0, 0];
               }
               const maxVal = Math.max(...(this.salesChart.data.datasets[0].data as number[]), 100000);
               if (this.salesChart.options.scales?.['y']) {
@@ -442,28 +439,27 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }
       });
 
-    if (this.cajaService) {
-      this.cajaService.getHistorial()
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (historial) => {
-            if (historial && historial.length > 0) {
-              const abiertos = historial.filter(t => t.estado === 'ABIERTO');
-              this.cajerosActivos.set(abiertos.length);
-              const shifts: ShiftSummary[] = abiertos.map(t => ({
-                id: t.id,
-                cajero: t.nombreCajero || `Cajero #${t.idUsuario}`,
-                apertura: t.fechaApertura ? new Date(t.fechaApertura).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : '08:00',
-                base: t.montoInicial || 0,
-                ventas: t.totalVentas || 0,
-                tiquetes: Math.round((t.totalVentas || 0) / 15000)
-              }));
-              this.activeShifts.set(shifts);
-            }
-          },
-          error: () => {}
-        });
-    }
+    this.reporteService.consultarTurnosConciliacion()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (turnos) => {
+          const abiertos = (turnos || []).filter(t => t.activo);
+          this.cajerosActivos.set(abiertos.length);
+          const shifts: ShiftSummary[] = abiertos.map(t => ({
+            id: t.id,
+            cajero: t.cajero || `Cajero #${t.idUsuario}`,
+            apertura: t.apertura ? new Date(t.apertura).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : '08:00',
+            base: t.base || 0,
+            ventas: t.ventas || 0,
+            tiquetes: t.tiquetes ?? 0
+          }));
+          this.activeShifts.set(shifts);
+        },
+        error: () => {
+          this.cajerosActivos.set(0);
+          this.activeShifts.set([]);
+        }
+      });
   }
 
   initWebSocketTelemetry() {
@@ -629,18 +625,5 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }
       }
     });
-  }
-
-  private updateSalesChart(f: DateFilter) {
-    if (!this.salesChart) return;
-    if (f === 'day') {
-      this.salesChart.data.labels = ['8am', '9am', '10am', '11am', '12pm', '1pm', '2pm', '3pm', '4pm'];
-    } else if (f === 'week') {
-      this.salesChart.data.labels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-    } else {
-      this.salesChart.data.labels = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4'];
-    }
-    this.salesChart.data.datasets[0].data = Array(this.salesChart.data.labels.length).fill(0);
-    this.salesChart.update();
   }
 }

@@ -1,28 +1,11 @@
-import { Component, Input, OnChanges, OnInit, SimpleChanges, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import * as QRCode from 'qrcode';
 import { ConfiguracionParque } from '../../../../core/models/configuracion.model';
 import { OrdenEmisionFisica } from '../../../../core/models/atraccion.model';
-import { Ticket } from '../../../../core/models/ticket.model';
-import { TicketPrintTemplateComponent } from '../../../../shared/components/ticket-print-template/ticket-print-template.component';
-
-const BOLETA_DEMO_PREVIEW: Ticket = {
-  idTicket: 10842,
-  uuid: 'TDN-DEMO-TICKET-2026',
-  codigoBoleta: 'TDN-2026-00842',
-  codigoQr: 'TDN-DEMO-TICKET-2026',
-  atraccionId: 1,
-  atraccionNombre: 'PISCINA DE PELOTAS',
-  modalidadEtiqueta: '30 minutos',
-  menorNombre: 'Mateo',
-  menorEdad: 6,
-  clienteNombre: 'Acudiente Demo',
-  clienteDocumento: '1094888777',
-  precioUnitario: 15000,
-  metodoPago: 'EFECTIVO',
-  idOrden: '10842',
-  estado: 'EMITIDA'
-};
+import {
+  BOLETA_DEMO_PREVIEW,
+  TicketPrintTemplateComponent
+} from '../../../../shared/components/ticket-print-template/ticket-print-template.component';
 
 @Component({
   selector: 'app-ticket-preview',
@@ -72,7 +55,7 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
     </div>
   `
 })
-export class TicketPreviewComponent implements OnInit, OnChanges {
+export class TicketPreviewComponent {
   readonly _config = signal<ConfiguracionParque | null>(null);
 
   @Input()
@@ -88,8 +71,6 @@ export class TicketPreviewComponent implements OnInit, OnChanges {
 
   readonly vistaActiva = signal<'FACTURA' | 'BOLETA'>('FACTURA');
   readonly paperWidth = signal<58 | 80>(80);
-  readonly qrDataUrl = signal<string>('');
-  readonly fechaHora = signal<string>('Hoy, ' + new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }));
 
   readonly ordenDemoPreview = computed<OrdenEmisionFisica>(() => {
     const cfg = this._config();
@@ -118,35 +99,11 @@ export class TicketPreviewComponent implements OnInit, OnChanges {
     };
   });
 
-  ngOnInit() {
-    this.generateDemoQR();
-  }
-
-  ngOnChanges(changes: SimpleChanges) {
-    if (changes['config'] && this.config?.anchoPapelMm) {
-      this.paperWidth.set(this.config.anchoPapelMm === 58 ? 58 : 80);
-    }
-  }
-
   setVistaActiva(vista: 'FACTURA' | 'BOLETA') {
     this.vistaActiva.set(vista);
   }
 
   setPaperWidth(w: 58 | 80) {
     this.paperWidth.set(w);
-  }
-
-  async generateDemoQR() {
-    if (this.qrDataUrl()) return;
-    try {
-      const url = await QRCode.toDataURL('TDN-DEMO-TICKET-2026', {
-        width: 120,
-        margin: 1,
-        color: { dark: '#000000', light: '#ffffff' }
-      });
-      this.qrDataUrl.set(url);
-    } catch {
-      this.qrDataUrl.set('');
-    }
   }
 }

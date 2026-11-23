@@ -22,7 +22,8 @@ describe('ConfiguracionComponent', () => {
     politicasSeguridad: 'Uso obligatorio de medias antideslizantes.',
     anchoPapelMm: 80,
     mensajePie: '¡Gracias por su visita!',
-    tiempoGraciaGeneralSegundos: 60
+    tiempoGraciaGeneralSegundos: 60,
+    pieTicketLegal: 'Resolución DIAN vigente.'
   };
 
   let configServiceSpy: {
@@ -116,5 +117,31 @@ describe('ConfiguracionComponent', () => {
     const sentPayload = configServiceSpy.updateConfiguracion.mock.calls[0][0];
     expect(sentPayload.aplicaImpuesto).toBe(true);
     expect(sentPayload.porcentajeImpuesto).toBe(19);
+  });
+
+  it('should toggle porcentajeImpuesto validators dynamically when aplicaImpuesto changes', () => {
+    component.form.patchValue({ aplicaImpuesto: true, porcentajeImpuesto: -1 });
+    expect(component.form.get('porcentajeImpuesto')?.hasError('min')).toBe(true);
+
+    component.form.patchValue({ porcentajeImpuesto: 105 });
+    expect(component.form.get('porcentajeImpuesto')?.hasError('max')).toBe(true);
+
+    component.form.patchValue({ aplicaImpuesto: false });
+    expect(component.form.get('porcentajeImpuesto')?.valid).toBe(true);
+    expect(component.form.get('porcentajeImpuesto')?.value).toBe(0);
+
+    component.form.patchValue({ aplicaImpuesto: true, porcentajeImpuesto: 19 });
+    expect(component.form.get('porcentajeImpuesto')?.valid).toBe(true);
+  });
+
+  it('should preserve existing pieTicketLegal on submit and set aplicaImpuesto false when setPorcentajeImpuesto(0)', () => {
+    component.setPorcentajeImpuesto(0);
+    expect(component.form.get('aplicaImpuesto')?.value).toBe(false);
+    expect(component.form.get('porcentajeImpuesto')?.value).toBe(0);
+
+    component.onSubmit();
+    const sentPayload = configServiceSpy.updateConfiguracion.mock.calls[0][0];
+    expect(sentPayload.pieTicketLegal).toBe('Resolución DIAN vigente.');
+    expect(sentPayload.aplicaImpuesto).toBe(false);
   });
 });
