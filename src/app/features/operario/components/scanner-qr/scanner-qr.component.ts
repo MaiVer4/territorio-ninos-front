@@ -465,12 +465,14 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
   private scanningStream: MediaStream | null = null;
   private ultimoCodigoLeido = '';
   private ultimoScanTimestamp = 0;
+  private destruido = false;
 
   ngOnInit(): void {
     this.iniciarCamara();
   }
 
   ngOnDestroy(): void {
+    this.destruido = true;
     this.detenerCamara();
   }
 
@@ -528,6 +530,11 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
         stream = await this.obtenerStreamPorFacingMode(targetFacing);
       }
 
+      if (this.destruido) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+
       if (navigator.mediaDevices.enumerateDevices) {
         try {
           const devices = await navigator.mediaDevices.enumerateDevices();
@@ -561,6 +568,10 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
                 video: { deviceId: { exact: rearDevice.deviceId } },
                 audio: false
               });
+              if (this.destruido) {
+                stream.getTracks().forEach(t => t.stop());
+                return;
+              }
               this.dispositivoCamaraActivoId.set(rearDevice.deviceId);
             }
           }
@@ -570,6 +581,10 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
       }
 
       this.scanningStream = stream;
+      if (this.destruido) {
+        this.detenerCamara();
+        return;
+      }
       const video = this.videoRef()?.nativeElement;
       if (video) {
         video.srcObject = stream;
@@ -578,6 +593,11 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
         video.setAttribute('playsinline', 'true');
         video.setAttribute('webkit-playsinline', 'true');
         await video.play().catch(e => console.warn('Autoplay video aviso:', e));
+      }
+
+      if (this.destruido) {
+        this.detenerCamara();
+        return;
       }
 
       this.camaraActiva.set(true);

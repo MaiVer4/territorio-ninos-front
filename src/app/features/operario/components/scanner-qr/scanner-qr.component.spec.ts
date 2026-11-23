@@ -316,4 +316,40 @@ describe('ScannerQrComponent (HU-25.04..07, HU-34.05, HU-34.06)', () => {
     const btnAlternar = fixture.debugElement.query(By.css('[data-testid="btn-alternar-camara"]'));
     expect(btnAlternar).toBeTruthy();
   });
+
+  it('should stop pending MediaStream tracks and keep camera inactive if destroyed during iniciarCamara', async () => {
+    const originalMediaDevices = navigator.mediaDevices;
+    const stopSpy = vi.fn();
+    let resolveStream!: (stream: any) => void;
+    const pendingPromise = new Promise(resolve => {
+      resolveStream = resolve;
+    });
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        getUserMedia: vi.fn().mockReturnValue(pendingPromise),
+        enumerateDevices: vi.fn().mockResolvedValue([])
+      },
+      configurable: true,
+      writable: true
+    });
+
+    const initPromise = component.iniciarCamara();
+    component.ngOnDestroy();
+
+    resolveStream({
+      getVideoTracks: () => [{ stop: stopSpy, getSettings: () => ({}) }],
+      getTracks: () => [{ stop: stopSpy }]
+    });
+    await initPromise;
+
+    expect(stopSpy).toHaveBeenCalled();
+    expect(component.camaraActiva()).toBe(false);
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: originalMediaDevices,
+      configurable: true,
+      writable: true
+    });
+  });
 });
