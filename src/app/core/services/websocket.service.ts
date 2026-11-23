@@ -30,7 +30,8 @@ export interface MensajeEstacionWs {
     | 'ALERTA_PRE_EXPIRACION'
     | 'TIEMPO_EXPIRADO'
     | 'SESION_FINALIZADA'
-    | 'ESTADO_ATRACCION_CAMBIADO';
+    | 'ESTADO_ATRACCION_CAMBIADO'
+    | 'CONFIGURACION_ACTUALIZADA';
   atraccionId: number | string;
   sesionId?: number | string | null;
   mensaje?: string;

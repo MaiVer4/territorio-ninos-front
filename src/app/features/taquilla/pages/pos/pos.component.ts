@@ -640,6 +640,7 @@ import { WebSocketService } from '../../../../core/services/websocket.service';
             class="flex-1 min-h-0 flex flex-col"
             [items]="itemsSeleccionados()"
             [menores]="menoresOrden()"
+            [porcentajeIva]="porcentajeIvaConfig()"
             [autoImprimir]="autoImprimirAlCobrar()"
             (autoImprimirChange)="autoImprimirAlCobrar.set($event)"
             (itemsChange)="itemsSeleccionados.set($event)"
@@ -786,6 +787,13 @@ export class TaquillaPosComponent implements OnInit {
     return this.ventaCalculoService.calcularGranTotal(this.itemsSeleccionados());
   });
 
+  readonly porcentajeIvaConfig = computed<number>(() => {
+    const cfg = this.printService.configParque();
+    if (!cfg || cfg.aplicaImpuesto === false) return 0;
+    const pct = Number(cfg.porcentajeImpuesto ?? 0);
+    return Number.isFinite(pct) && pct >= 0 ? pct : 0;
+  });
+
   readonly nombreClienteTitular = computed(() => {
     return this.clienteSeleccionado()?.nombreCompleto || this.clienteForm.get('nombreCompleto')?.value || 'Cliente de Mostrador';
   });
@@ -802,6 +810,11 @@ export class TaquillaPosComponent implements OnInit {
     const stream$ = this.webSocketService?.conectarDashboardAdmin?.();
     if (!stream$) return;
     stream$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      if (event.tipo === 'CONFIGURACION_ACTUALIZADA') {
+        this.cargarConfiguracionImpresion();
+        this.notificationService?.info('Configuración de facturación actualizada por Administración.');
+        return;
+      }
       if (event.tipo === 'ESTADO_ATRACCION_CAMBIADO' && event.estadoAtraccion) {
         const nuevoEstado = event.estadoAtraccion as Atraccion['estado'];
         let encontrada = false;
@@ -874,12 +887,14 @@ export class TaquillaPosComponent implements OnInit {
       )
       .subscribe(config => {
         if (config) {
-          this.printService.configurarDatosParque(config);
-          if (config.anchoPapelMm) {
-            this.printService.configurarAnchoPapel(config.anchoPapelMm === 58 ? 58 : 80);
-          }
+          this.printService.aplicarConfiguracion(config);
         }
       });
+  }
+
+  @HostListener('window:focus')
+  onWindowFocus(): void {
+    this.cargarConfiguracionImpresion();
   }
 
   cargarCatalogoAtracciones(): void {

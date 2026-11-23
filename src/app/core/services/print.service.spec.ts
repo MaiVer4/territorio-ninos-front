@@ -103,4 +103,37 @@ describe('PrintService (HU-21.05 / Notion: CA-04)', () => {
     expect(resultado).toBe(false);
     expect(service.imprimiendo()).toBe(false);
   });
+
+  it('should normalize all admin fields via aplicarConfiguracion and inject @page thermal width style on print', () => {
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    service.aplicarConfiguracion({
+      id: 1,
+      nombreComercial: 'Parque Mundo Feliz',
+      razonSocial: 'Mundo Feliz S.A.S.',
+      nit: '900.111.222-3',
+      direccion: 'Cra 10 # 20-30',
+      telefono: '',
+      ciudad: 'Pereira',
+      politicasSeguridad: 'Medias obligatorias.',
+      anchoPapelMm: 58,
+      mensajePie: 'Vuelva pronto',
+      tiempoGraciaGeneralSegundos: 90,
+      aplicaImpuesto: true,
+      porcentajeImpuesto: 8
+    });
+
+    const cfg = service.configParque();
+    expect(cfg?.nombreComercial).toBe('Parque Mundo Feliz');
+    expect(cfg?.telefono).toBe('');
+    expect(cfg?.pieTicketLegal).toBe('Medias obligatorias.');
+    expect(cfg?.aplicaImpuesto).toBe(true);
+    expect(cfg?.porcentajeImpuesto).toBe(8);
+    expect(service.anchoPapelMm()).toBe(58);
+
+    service.imprimirOrden(mockOrden);
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    const styleEl = document.getElementById('tdn-thermal-page-style');
+    expect(styleEl?.textContent).toContain('@page { size: 58mm auto; margin: 0; }');
+  });
 });

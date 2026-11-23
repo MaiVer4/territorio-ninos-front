@@ -30,14 +30,46 @@ export class PrintService {
     return this.configuracionService.getConfiguracion().pipe(
       tap(cfg => {
         if (cfg) {
-          this.configurarDatosParque(cfg);
-          if (cfg.anchoPapelMm) {
-            this.configurarAnchoPapel(cfg.anchoPapelMm);
-          }
+          this.aplicarConfiguracion(cfg);
         }
       }),
       catchError(() => of(this.configParque() as ConfiguracionParque | null))
     );
+  }
+
+  /**
+   * Aplica la configuración completa recibida desde Administración sin conservar campos obsoletos.
+   */
+  aplicarConfiguracion(config: ConfiguracionParque): void {
+    const nombreComercial =
+      config.nombreComercial?.trim() || config.nombreParque?.trim() || CONFIG_PARQUE_DEFAULT.nombreComercial;
+    const nombreParque =
+      config.nombreParque?.trim() || config.nombreComercial?.trim() || CONFIG_PARQUE_DEFAULT.nombreComercial;
+    const politicasSeguridad = config.politicasSeguridad?.trim() || config.pieTicketLegal?.trim() || '';
+    const pieTicketLegal = config.pieTicketLegal?.trim() || config.politicasSeguridad?.trim() || '';
+    const anchoPapelMm: 58 | 80 = config.anchoPapelMm === 58 ? 58 : 80;
+
+    const normalizada: ConfiguracionParque = {
+      id: config.id,
+      nombreComercial,
+      nombreParque,
+      razonSocial: config.razonSocial ?? '',
+      nit: config.nit ?? '',
+      direccion: config.direccion ?? '',
+      telefono: config.telefono ?? '',
+      ciudad: config.ciudad ?? '',
+      politicasSeguridad,
+      pieTicketLegal,
+      mensajePie: config.mensajePie ?? '',
+      anchoPapelMm,
+      tiempoGraciaGeneralSegundos: config.tiempoGraciaGeneralSegundos ?? 60,
+      aplicaImpuesto: config.aplicaImpuesto ?? true,
+      porcentajeImpuesto: Number(config.porcentajeImpuesto ?? 0),
+      fechaActualizacion: config.fechaActualizacion
+    };
+
+    this.configParque.set(normalizada);
+    this.anchoPapelMm.set(anchoPapelMm);
   }
 
   /**
@@ -102,6 +134,7 @@ export class PrintService {
     }
 
     try {
+      this.actualizarEstiloPaginaImpresion();
       window.print();
       this.totalImpresionesSesion.update(c => c + 1);
       return true;
@@ -113,5 +146,17 @@ export class PrintService {
         document.body.classList.remove('pos-printing-active');
       }
     }
+  }
+
+  private actualizarEstiloPaginaImpresion(): void {
+    if (typeof document === 'undefined' || !document.head) return;
+    const styleId = 'tdn-thermal-page-style';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `@page { size: ${this.anchoPapelMm()}mm auto; margin: 0; }`;
   }
 }

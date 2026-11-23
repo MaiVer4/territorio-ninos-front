@@ -8,6 +8,8 @@ import { CajaService } from '../../../../core/services/caja.service';
 import { ClienteService } from '../../../../core/services/cliente.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { AtraccionService } from '../../../../core/services/atraccion.service';
+import { ConfiguracionService } from '../../../../core/services/configuracion.service';
+import { WebSocketService } from '../../../../core/services/websocket.service';
 import { signal } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
@@ -1679,6 +1681,72 @@ describe('TaquillaPosComponent', () => {
       expect(ordenImpresa.boletas[0].ingresoTexto).toBe('16:40 (aprox.)');
       expect(component.colaEmisionService.cantidadOrdenesPendientes()).toBe(0);
       expect(component.mostrarColaEmision()).toBe(false);
+    });
+  });
+
+  describe('Fidelidad de Factura con Configuración del Administrador', () => {
+    it('debe sincronizar configuración del Admin al iniciar, actualizar porcentajeIva en POS y reaccionar a CONFIGURACION_ACTUALIZADA por WebSocket', async () => {
+      const configService = TestBed.inject(ConfiguracionService);
+      const getConfigSpy = vi.spyOn(configService, 'getConfiguracion').mockReturnValue(
+        of({
+          id: 1,
+          nombreComercial: 'Mundo Infantil Admin',
+          razonSocial: 'Mundo Infantil SAS',
+          nit: '901.999.888-1',
+          direccion: 'Av. Principal # 10',
+          telefono: '3112223344',
+          ciudad: 'Cali',
+          politicasSeguridad: 'Medias obligatorias en castillo.',
+          anchoPapelMm: 58,
+          mensajePie: 'Gracias por elegirnos',
+          tiempoGraciaGeneralSegundos: 60,
+          aplicaImpuesto: true,
+          porcentajeImpuesto: 8
+        })
+      );
+
+      await setupComponent(mockTurno);
+
+      expect(getConfigSpy).toHaveBeenCalled();
+      expect(component.porcentajeIvaConfig()).toBe(8);
+      expect(component.printService.anchoPapelMm()).toBe(58);
+
+      const printTemplate = fixture.debugElement.query(By.css('.only-print app-ticket-print-template'));
+      expect(printTemplate).toBeTruthy();
+
+      // Simular actualización posterior desde Administración vía WebSocket
+      getConfigSpy.mockReturnValue(
+        of({
+          id: 1,
+          nombreComercial: 'Territorio Renovado',
+          razonSocial: 'Territorio SAS',
+          nit: '900.000.111-2',
+          direccion: 'Calle Nueva # 1',
+          telefono: '3205556677',
+          ciudad: 'Bogotá',
+          politicasSeguridad: 'Regla actualizada Admin.',
+          anchoPapelMm: 80,
+          mensajePie: 'Hasta pronto',
+          tiempoGraciaGeneralSegundos: 90,
+          aplicaImpuesto: false,
+          porcentajeImpuesto: 0
+        })
+      );
+
+      const wsService = TestBed.inject(WebSocketService);
+      wsService.emitOccupancyEvent({
+        tipo: 'CONFIGURACION_ACTUALIZADA',
+        atraccionId: 0,
+        ninosActivos: 0
+      });
+      fixture.detectChanges();
+
+      expect(component.porcentajeIvaConfig()).toBe(0);
+      expect(component.printService.anchoPapelMm()).toBe(80);
+      expect(component.printService.configParque()?.nombreComercial).toBe('Territorio Renovado');
+      expect(notificationServiceSpy.info).toHaveBeenCalledWith(
+        'Configuración de facturación actualizada por Administración.'
+      );
     });
   });
 });

@@ -108,4 +108,13 @@ describe('ConfiguracionComponent', () => {
     component.form.patchValue({ nombreComercial: 'Nuevo Parque TDN' });
     expect(component.previewConfig().nombreComercial).toBe('Nuevo Parque TDN');
   });
+
+  it('should include aplicaImpuesto and porcentajeImpuesto on submit and sync PrintService', () => {
+    component.setPorcentajeImpuesto(19);
+    component.onSubmit();
+
+    const sentPayload = configServiceSpy.updateConfiguracion.mock.calls[0][0];
+    expect(sentPayload.aplicaImpuesto).toBe(true);
+    expect(sentPayload.porcentajeImpuesto).toBe(19);
+  });
 });

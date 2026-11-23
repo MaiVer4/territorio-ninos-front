@@ -33,24 +33,32 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
       class="ticket-print-root font-mono text-black select-none"
       [class.ticket-preview-wrapper]="modoPreview"
       [class.bg-white]="!modoPreview"
-      [ngClass]="paperWidthMm === 58 ? 'print-roll-58mm' : 'print-roll-80mm'">
+      [ngClass]="anchoPapelEfectivo() === 58 ? 'print-roll-58mm' : 'print-roll-80mm'">
 
       @if (mostrarFactura()) {
         <article data-testid="print-invoice-sheet" class="ticket-thermal-sheet">
           <!-- Encabezado Fiscal de Factura / Comprobante -->
           <div class="ticket-print-header text-center pb-2 mb-2 border-b border-dashed border-black/80" data-testid="print-invoice-header">
             <div class="inline-block px-1.5 py-0.5 bg-black text-white text-[10px] font-bold rounded mb-1">
-              TDN
+              {{ inicialesParque() }}
             </div>
             <h1 class="font-extrabold uppercase tracking-wide leading-tight text-xs">
               {{ datosParque().nombreComercial }}
             </h1>
-            <p class="text-[9px] leading-tight">
-              {{ datosParque().razonSocial }}
-            </p>
-            <p class="text-[9px] leading-tight">NIT: {{ datosParque().nit }}</p>
-            <p class="text-[9px] leading-tight">{{ datosParque().direccion }}</p>
-            <p class="text-[9px] leading-tight">{{ datosParque().ciudad }} · Tel: {{ datosParque().telefono }}</p>
+            @if (datosParque().razonSocial) {
+              <p class="text-[9px] leading-tight">
+                {{ datosParque().razonSocial }}
+              </p>
+            }
+            @if (datosParque().nit) {
+              <p class="text-[9px] leading-tight">NIT: {{ datosParque().nit }}</p>
+            }
+            @if (datosParque().direccion) {
+              <p class="text-[9px] leading-tight">{{ datosParque().direccion }}</p>
+            }
+            @if (ubicacionYTelefono()) {
+              <p class="text-[9px] leading-tight">{{ ubicacionYTelefono() }}</p>
+            }
             <div class="mt-1.5 py-0.5 border-y border-black font-extrabold uppercase tracking-wider text-[10px]">
               FACTURA / COMPROBANTE DE VENTA
             </div>
@@ -96,7 +104,7 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
                   <span>\${{ formatearPrecio(boleta.precioUnitario) }}</span>
                 </div>
                 <div class="flex justify-between text-[9.5px] text-black/80">
-                  <span>{{ boleta.modalidadEtiqueta }} · {{ boleta.menorNombre }}</span>
+                  <span>{{ boleta.modalidadEtiqueta }} · {{ formatearMenor(boleta) }}</span>
                   <span class="font-mono">{{ boleta.codigoBoleta }}</span>
                 </div>
                 <div
@@ -139,7 +147,7 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
             }
             @if (orden?.impuestos !== undefined && orden?.impuestos !== null) {
               <div class="flex justify-between text-black/80">
-                <span>IVA ({{ orden?.porcentajeIva ?? 19 }}%):</span>
+                <span>IVA ({{ porcentajeIvaFactura() }}%):</span>
                 <span>\${{ formatearPrecio(orden?.impuestos) }}</span>
               </div>
             }
@@ -163,31 +171,50 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
             }
           </section>
 
-          <div class="ticket-print-footer text-center text-[9px] font-bold">
-            {{ datosParque().mensajePie }}
+          <div class="ticket-print-footer pt-1 text-center space-y-1 text-[8.5px] leading-tight" data-testid="print-invoice-pie">
+            @if (datosParque().politicasSeguridad) {
+              <p class="font-bold uppercase tracking-wider text-[9px]">Normas de Seguridad</p>
+              <p class="text-justify whitespace-pre-line text-black/90">
+                {{ datosParque().politicasSeguridad }}
+              </p>
+            }
+            @if (datosParque().mensajePie) {
+              <p class="font-bold text-[9.5px] pt-1">
+                {{ datosParque().mensajePie }}
+              </p>
+            }
           </div>
         </article>
       }
 
-      @for (boleta of boletasEfectivas(); track boleta.codigoBoleta || boleta.uuid || $index) {
-        <article
-          [attr.data-testid]="'print-ticket-sheet-' + $index"
-          class="ticket-thermal-sheet">
+      @if (!soloFactura) {
+        @for (boleta of boletasEfectivas(); track boleta.codigoBoleta || boleta.uuid || $index) {
+          <article
+            [attr.data-testid]="'print-ticket-sheet-' + $index"
+            class="ticket-thermal-sheet">
 
-          <!-- Encabezado Fiscal del Parque -->
-          <div class="ticket-print-header text-center pb-2 mb-2 border-b border-dashed border-black/80" data-testid="print-parque-header">
-            <div class="inline-block px-1.5 py-0.5 bg-black text-white text-[10px] font-bold rounded mb-1">
-              TDN
-            </div>
-            <h1 class="font-extrabold uppercase tracking-wide leading-tight text-xs">
-              {{ datosParque().nombreComercial }}
-            </h1>
-            <p class="text-[9px] leading-tight">
-              {{ datosParque().razonSocial }}
-            </p>
-            <p class="text-[9px] leading-tight">NIT: {{ datosParque().nit }}</p>
-            <p class="text-[9px] leading-tight">{{ datosParque().direccion }}</p>
-            <p class="text-[9px] leading-tight">{{ datosParque().ciudad }} · Tel: {{ datosParque().telefono }}</p>
+            <!-- Encabezado Fiscal del Parque -->
+            <div class="ticket-print-header text-center pb-2 mb-2 border-b border-dashed border-black/80" data-testid="print-parque-header">
+              <div class="inline-block px-1.5 py-0.5 bg-black text-white text-[10px] font-bold rounded mb-1">
+                {{ inicialesParque() }}
+              </div>
+              <h1 class="font-extrabold uppercase tracking-wide leading-tight text-xs">
+                {{ datosParque().nombreComercial }}
+              </h1>
+              @if (datosParque().razonSocial) {
+                <p class="text-[9px] leading-tight">
+                  {{ datosParque().razonSocial }}
+                </p>
+              }
+              @if (datosParque().nit) {
+                <p class="text-[9px] leading-tight">NIT: {{ datosParque().nit }}</p>
+              }
+              @if (datosParque().direccion) {
+                <p class="text-[9px] leading-tight">{{ datosParque().direccion }}</p>
+              }
+              @if (ubicacionYTelefono()) {
+                <p class="text-[9px] leading-tight">{{ ubicacionYTelefono() }}</p>
+              }
 
             <!-- Marca Visible de Reimpresión (HU-22.05 / Notion: CA-02) -->
             @if (boleta.esReimpresion || boleta.marcaImpresion) {
@@ -229,15 +256,15 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
               <span>TITULAR:</span>
               <span class="truncate max-w-[170px]">{{ boleta.clienteNombre || orden?.clienteNombre || 'Cliente de Mostrador' }}</span>
             </div>
-            @if (boleta.clienteDocumento) {
+            @if (boleta.clienteDocumento || orden?.clienteDocumento) {
               <div class="flex justify-between text-black/80">
                 <span>DOC:</span>
-                <span>{{ boleta.clienteDocumento }}</span>
+                <span>{{ boleta.clienteDocumento || orden?.clienteDocumento }}</span>
               </div>
             }
             <div class="flex justify-between font-bold pt-1 border-t border-dotted border-black/40 text-[11px]">
               <span>MENOR:</span>
-              <span data-testid="print-ticket-menor" class="truncate max-w-[170px]">{{ boleta.menorNombre }}</span>
+              <span data-testid="print-ticket-menor" class="truncate max-w-[170px]">{{ formatearMenor(boleta) }}</span>
             </div>
           </section>
 
@@ -278,7 +305,7 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
               [value]="boleta.uuidCodigo || boleta.codigoQr || boleta.uuid || ''"
               [uuid]="boleta.uuid || boleta.uuidCodigo || ''"
               [codigoVisible]="boleta.codigoBoleta"
-              [size]="paperWidthMm === 58 ? 116 : 140"
+              [size]="anchoPapelEfectivo() === 58 ? 116 : 140"
               [margin]="4"
               errorCorrectionLevel="M"
               [mostrarLeyenda]="true">
@@ -287,15 +314,20 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
 
           <!-- Normas de Seguridad y Mensaje de Pie Legal -->
           <div class="ticket-print-footer pt-2 border-t border-dashed border-black/80 text-center space-y-1 text-[8.5px] leading-tight" data-testid="print-ticket-pie">
-            <p class="font-bold uppercase tracking-wider text-[9px]">Normas de Seguridad</p>
-            <p class="text-justify whitespace-pre-line text-black/90">
-              {{ datosParque().politicasSeguridad }}
-            </p>
-            <p class="font-bold text-[9.5px] pt-1">
-              {{ datosParque().mensajePie }}
-            </p>
+            @if (datosParque().politicasSeguridad) {
+              <p class="font-bold uppercase tracking-wider text-[9px]">Normas de Seguridad</p>
+              <p class="text-justify whitespace-pre-line text-black/90">
+                {{ datosParque().politicasSeguridad }}
+              </p>
+            }
+            @if (datosParque().mensajePie) {
+              <p class="font-bold text-[9.5px] pt-1">
+                {{ datosParque().mensajePie }}
+              </p>
+            }
           </div>
         </article>
+      }
       }
 
       @if (modoPreview) {
@@ -317,6 +349,7 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
       margin: 0 auto;
       background: #ffffff;
       color: #000000;
+      box-sizing: border-box;
     }
 
     /* Formato de Rollo Térmico 80mm */
@@ -385,19 +418,20 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
       }
 
       .ticket-print-root {
-        width: 100% !important;
+        box-sizing: border-box !important;
         margin: 0 !important;
-        padding: 0 !important;
       }
 
       .print-roll-80mm {
         max-width: 80mm !important;
         width: 80mm !important;
+        padding: 2mm 3mm !important;
       }
 
       .print-roll-58mm {
         max-width: 58mm !important;
         width: 58mm !important;
+        padding: 1.5mm 2mm !important;
       }
 
       .ticket-thermal-sheet {
@@ -415,16 +449,25 @@ const BOLETA_DEMO_PREVIEW: Ticket = {
 export class TicketPrintTemplateComponent {
   private readonly _orden = signal<OrdenEmisionFisica | null>(null);
   private readonly _boletas = signal<Ticket[]>([]);
-  private readonly _paperWidthMm = signal<58 | 80>(80);
+  private readonly _paperWidthExplicit = signal<58 | 80 | null>(null);
   private readonly _config = signal<Partial<ConfiguracionParque> | null>(null);
   private readonly _modoPreview = signal<boolean>(false);
   private readonly _incluirFactura = signal<boolean>(true);
+  private readonly _soloFactura = signal<boolean>(false);
 
   readonly teeth = Array.from({ length: 35 });
 
   @Input()
   set incluirFactura(val: boolean) {
     this._incluirFactura.set(val);
+  }
+
+  @Input()
+  set soloFactura(val: boolean) {
+    this._soloFactura.set(!!val);
+  }
+  get soloFactura(): boolean {
+    return this._soloFactura();
   }
 
   @Input()
@@ -453,10 +496,10 @@ export class TicketPrintTemplateComponent {
 
   @Input()
   set paperWidthMm(val: 58 | 80) {
-    this._paperWidthMm.set(val === 58 ? 58 : 80);
+    this._paperWidthExplicit.set(val === 58 ? 58 : 80);
   }
   get paperWidthMm(): 58 | 80 {
-    return this._paperWidthMm();
+    return this.anchoPapelEfectivo();
   }
 
   @Input()
@@ -466,6 +509,10 @@ export class TicketPrintTemplateComponent {
   get config(): Partial<ConfiguracionParque> | null {
     return this._config();
   }
+
+  readonly anchoPapelEfectivo = computed<58 | 80>(
+    () => this._paperWidthExplicit() ?? (this._config()?.anchoPapelMm === 58 ? 58 : 80)
+  );
 
   readonly boletasEfectivas = computed<Ticket[]>(() => {
     const b = this._boletas();
@@ -485,15 +532,59 @@ export class TicketPrintTemplateComponent {
   readonly datosParque = computed(() => {
     const c = this._config();
     return {
-      nombreComercial: c?.nombreComercial || CONFIG_PARQUE_DEFAULT.nombreComercial,
-      razonSocial: c?.razonSocial || CONFIG_PARQUE_DEFAULT.razonSocial,
-      nit: c?.nit || CONFIG_PARQUE_DEFAULT.nit,
-      direccion: c?.direccion || CONFIG_PARQUE_DEFAULT.direccion,
-      telefono: c?.telefono || CONFIG_PARQUE_DEFAULT.telefono,
-      ciudad: c?.ciudad || CONFIG_PARQUE_DEFAULT.ciudad,
-      politicasSeguridad: c?.politicasSeguridad || CONFIG_PARQUE_DEFAULT.politicasSeguridad,
-      mensajePie: c?.mensajePie || CONFIG_PARQUE_DEFAULT.mensajePie
+      nombreComercial: c?.nombreComercial?.trim() || c?.nombreParque?.trim() || CONFIG_PARQUE_DEFAULT.nombreComercial,
+      razonSocial: c?.razonSocial !== undefined ? c.razonSocial : CONFIG_PARQUE_DEFAULT.razonSocial,
+      nit: c?.nit !== undefined ? c.nit : CONFIG_PARQUE_DEFAULT.nit,
+      direccion: c?.direccion !== undefined ? c.direccion : CONFIG_PARQUE_DEFAULT.direccion,
+      telefono: c?.telefono !== undefined ? c.telefono : CONFIG_PARQUE_DEFAULT.telefono,
+      ciudad: c?.ciudad !== undefined ? c.ciudad : CONFIG_PARQUE_DEFAULT.ciudad,
+      politicasSeguridad:
+        c?.politicasSeguridad?.trim() ||
+        c?.pieTicketLegal?.trim() ||
+        (c?.politicasSeguridad !== undefined || c?.pieTicketLegal !== undefined
+          ? ''
+          : CONFIG_PARQUE_DEFAULT.politicasSeguridad),
+      mensajePie: c?.mensajePie !== undefined ? c.mensajePie : CONFIG_PARQUE_DEFAULT.mensajePie,
+      aplicaImpuesto: c?.aplicaImpuesto ?? CONFIG_PARQUE_DEFAULT.aplicaImpuesto ?? true,
+      porcentajeImpuesto: Number(c?.porcentajeImpuesto ?? CONFIG_PARQUE_DEFAULT.porcentajeImpuesto ?? 0)
     };
+  });
+
+  readonly inicialesParque = computed(() => {
+    const nombre = (this.datosParque().nombreComercial || '').trim();
+    if (!nombre) return 'TDN';
+    const palabras = nombre.split(/\s+/).filter(Boolean);
+    const sig = palabras
+      .map(p => p[0].toUpperCase())
+      .join('')
+      .slice(0, 3);
+    return sig || 'TDN';
+  });
+
+  readonly ubicacionYTelefono = computed(() => {
+    const ciudad = (this.datosParque().ciudad || '').trim();
+    const tel = (this.datosParque().telefono || '').trim();
+    const partes: string[] = [];
+    if (ciudad) partes.push(ciudad);
+    if (tel) partes.push(`Tel: ${tel}`);
+    return partes.join(' · ');
+  });
+
+  readonly porcentajeIvaFactura = computed(() => {
+    const ord = this._orden();
+    const cfg = this.datosParque();
+    if (
+      ord?.impuestos !== undefined &&
+      ord?.impuestos !== null &&
+      Number(ord.impuestos) === 0 &&
+      (cfg.aplicaImpuesto === false || cfg.porcentajeImpuesto === 0)
+    ) {
+      return 0;
+    }
+    if (ord?.porcentajeIva !== undefined && ord?.porcentajeIva !== null) {
+      return ord.porcentajeIva;
+    }
+    return cfg.aplicaImpuesto === false ? 0 : cfg.porcentajeImpuesto;
   });
 
   readonly mostrarFactura = computed<boolean>(() => {
@@ -508,6 +599,15 @@ export class TicketPrintTemplateComponent {
   readonly tieneIngresoDiferido = computed<boolean>(() =>
     this.boletasEfectivas().some(b => this.esIngresoDiferido(b))
   );
+
+  formatearMenor(boleta: Partial<Ticket> | Ticket | null | undefined): string {
+    const nombre = boleta?.menorNombre?.trim() || 'Sin menor asignado';
+    const edad = boleta?.menorEdad;
+    if (edad !== undefined && edad !== null && !nombre.includes('(')) {
+      return `${nombre} (${edad} años)`;
+    }
+    return nombre;
+  }
 
   esIngresoDiferido(boleta: Partial<Ticket> | Ticket | null | undefined): boolean {
     if (!boleta) return false;

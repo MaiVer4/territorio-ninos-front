@@ -192,4 +192,66 @@ describe('TicketPrintTemplateComponent (HU-21.05 / HU-21.07)', () => {
 
     expect(fixture.debugElement.query(By.css('[data-testid="print-invoice-sheet"]'))).toBeFalsy();
   });
+
+  it('debe reflejar fielmente políticas, iniciales dinámicas, IVA 0% e imprimir soloFactura cuando se solicita', () => {
+    component.config = {
+      nombreComercial: 'Parque Aventuras',
+      razonSocial: 'Aventuras Kids SAS',
+      nit: '800.111.222-9',
+      direccion: 'Calle 50 # 12-34',
+      ciudad: 'Manizales',
+      telefono: '',
+      politicasSeguridad: 'Medias antideslizantes obligatorias.',
+      mensajePie: '¡Vuelve pronto!',
+      anchoPapelMm: 58,
+      aplicaImpuesto: true,
+      porcentajeImpuesto: 0
+    };
+    component.orden = {
+      idOrden: 'ORD-ADMIN-1',
+      clienteNombre: 'Laura Pérez',
+      clienteDocumento: '1088000111',
+      subtotal: 15000,
+      impuestos: 0,
+      granTotal: 15000,
+      metodoPago: 'EFECTIVO',
+      totalBoletas: 1,
+      fechaEmision: new Date('2026-11-22T15:00:00Z'),
+      estado: 'EMITIDA',
+      boletas: [{ ...mockTicket1, menorNombre: 'Sofía', menorEdad: 5, clienteDocumento: undefined }]
+    };
+    component.boletas = component.orden.boletas;
+    component.soloFactura = true;
+    fixture.detectChanges();
+
+    const rootEl = fixture.debugElement.query(By.css('[data-testid="ticket-print-template-container"]'));
+    expect(rootEl.nativeElement.classList.contains('print-roll-58mm')).toBe(true);
+
+    const invoiceHeader = fixture.debugElement.query(By.css('[data-testid="print-invoice-header"]'));
+    expect(invoiceHeader.nativeElement.textContent).toContain('PA');
+    expect(invoiceHeader.nativeElement.textContent).toContain('Parque Aventuras');
+    expect(invoiceHeader.nativeElement.textContent).toContain('Manizales');
+    expect(invoiceHeader.nativeElement.textContent).not.toContain('Tel:');
+
+    const invoicePie = fixture.debugElement.query(By.css('[data-testid="print-invoice-pie"]'));
+    expect(invoicePie.nativeElement.textContent).toContain('Normas de Seguridad');
+    expect(invoicePie.nativeElement.textContent).toContain('Medias antideslizantes obligatorias.');
+    expect(invoicePie.nativeElement.textContent).toContain('¡Vuelve pronto!');
+
+    const totales = fixture.debugElement.query(By.css('[data-testid="print-invoice-totales"]'));
+    expect(totales.nativeElement.textContent).toContain('IVA (0%)');
+
+    const items = fixture.debugElement.query(By.css('[data-testid="print-invoice-items"]'));
+    expect(items.nativeElement.textContent).toContain('Sofía (5 años)');
+
+    // soloFactura = true omite hojas individuales de boletas
+    expect(fixture.debugElement.queryAll(By.css('[data-testid^="print-ticket-sheet-"]')).length).toBe(0);
+
+    // Con soloFactura = false muestra boleta individual heredando DOC de orden
+    component.soloFactura = false;
+    fixture.detectChanges();
+    const sheet0 = fixture.debugElement.query(By.css('[data-testid="print-ticket-sheet-0"]'));
+    expect(sheet0.nativeElement.textContent).toContain('1088000111');
+    expect(sheet0.nativeElement.textContent).toContain('Sofía (5 años)');
+  });
 });

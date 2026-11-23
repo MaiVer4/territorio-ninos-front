@@ -10,6 +10,8 @@ export interface ConfiguracionParque {
   anchoPapelMm: 58 | 80;
   mensajePie: string;
   tiempoGraciaGeneralSegundos: number;
+  aplicaImpuesto?: boolean;
+  porcentajeImpuesto?: number;
   nombreParque?: string;
   pieTicketLegal?: string;
   fechaActualizacion?: string;
@@ -20,12 +22,14 @@ export const CONFIG_PARQUE_DEFAULT: ConfiguracionParque = {
   razonSocial: 'Territorio de Niños S.A.S.',
   nit: '901.458.789-2',
   direccion: 'Av. Bolívar # 14N-55',
-  telefono: '3104567890',
+  telefono: '+57 310 456 7890',
   ciudad: 'Armenia, Quindío',
   politicasSeguridad:
-    'Uso obligatorio de medias antideslizantes. Menores bajo supervisión de un adulto responsable. Prohibido alimentos en atracciones.',
+    'Uso obligatorio de medias antideslizantes.\nProhibido el ingreso de alimentos y bebidas.\nEl parque no se hace responsable por objetos olvidados.',
   anchoPapelMm: 80,
   mensajePie: '¡Gracias por su visita a Territorio de Niños!',
-  tiempoGraciaGeneralSegundos: 300
+  tiempoGraciaGeneralSegundos: 60,
+  aplicaImpuesto: true,
+  porcentajeImpuesto: 0
 };
 

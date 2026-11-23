@@ -59,4 +59,19 @@ describe('TicketPreviewComponent', () => {
     expect(component.qrDataUrl()).toBeTruthy();
     expect(component.qrDataUrl()).toContain('data:image/png;base64');
   });
+
+  it('should switch between FACTURA and BOLETA preview modes and compute live tax breakdown', () => {
+    component.config = { ...mockConfig, aplicaImpuesto: true, porcentajeImpuesto: 19 };
+    fixture.detectChanges();
+
+    expect(component.vistaActiva()).toBe('FACTURA');
+    expect(component.ordenDemoPreview().porcentajeIva).toBe(19);
+    expect(component.ordenDemoPreview().impuestos).toBe(2395);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('FACTURA / COMPROBANTE DE VENTA');
+
+    component.setVistaActiva('BOLETA');
+    fixture.detectChanges();
+    expect(component.vistaActiva()).toBe('BOLETA');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('BOLETA:');
+  });
 });

@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfiguracionService } from '../../../../core/services/configuracion.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { PrintService } from '../../../../core/services/print.service';
 import { ConfiguracionParque } from '../../../../core/models/configuracion.model';
 import { TicketPreviewComponent } from './ticket-preview.component';
 
@@ -168,6 +169,50 @@ import { TicketPreviewComponent } from './ticket-preview.component';
                 <input type="text" formControlName="mensajePie" placeholder="¡Gracias por su visita a Territorio de Niños!"
                   class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
               </div>
+
+              <!-- Impuestos / IVA en Facturación -->
+              <div class="pt-3 border-t border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h4 class="text-xs font-bold text-slate-800">Impuestos / IVA en Facturación</h4>
+                    <p class="text-[11px] text-slate-400">Porcentaje aplicado al calcular el desglose fiscal en factura y taquilla POS</p>
+                  </div>
+                  <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                    <input type="checkbox" formControlName="aplicaImpuesto" data-testid="chk-aplica-impuesto"
+                      class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                    <span>Aplicar IVA</span>
+                  </label>
+                </div>
+
+                @if (form.get('aplicaImpuesto')?.value) {
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                      <label class="block text-xs font-semibold text-slate-700">
+                        Porcentaje de impuesto (%)
+                      </label>
+                      <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-100">
+                        {{ form.get('porcentajeImpuesto')?.value ?? 0 }}%
+                      </span>
+                    </div>
+                    <div class="relative">
+                      <input type="number" formControlName="porcentajeImpuesto" data-testid="input-porcentaje-impuesto"
+                        min="0" max="100" step="0.5" placeholder="0"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
+                      <span class="absolute right-3 top-2 text-[11px] text-slate-400 font-medium">%</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-[10px] text-slate-400 font-medium">Atajos IVA:</span>
+                      @for (pct of [0, 5, 8, 19]; track pct) {
+                        <button type="button" (click)="setPorcentajeImpuesto(pct)"
+                          [class]="form.get('porcentajeImpuesto')?.value === pct ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                          class="text-[10px] font-semibold px-2.5 py-1 rounded-lg transition cursor-pointer">
+                          {{ pct }}%
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
             </div>
 
             <!-- Tarjeta 3: Operación del Parque y Tolerancia de Tiempo -->
@@ -223,7 +268,7 @@ import { TicketPreviewComponent } from './ticket-preview.component';
           <div class="bg-slate-100/70 border border-slate-200 rounded-2xl p-5 flex flex-col items-center shadow-xs">
             <div class="flex items-center gap-2 mb-4 text-xs font-bold text-slate-700">
               <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              Vista Previa en Vivo de Boleta Térmica POS
+              Vista Previa en Vivo de Factura y Boleta POS
             </div>
             
             <app-ticket-preview [config]="previewConfig()"></app-ticket-preview>
@@ -238,6 +283,7 @@ export class ConfiguracionComponent implements OnInit {
   private fb = inject(FormBuilder);
   private configuracionService = inject(ConfiguracionService);
   private notificationService = inject(NotificationService);
+  private printService = inject(PrintService, { optional: true });
 
   private destroyRef = inject(DestroyRef);
 
@@ -257,7 +303,9 @@ export class ConfiguracionComponent implements OnInit {
     ],
     anchoPapelMm: [80, Validators.required],
     mensajePie: ['¡Gracias por su visita a Territorio de Niños!', Validators.required],
-    tiempoGraciaGeneralSegundos: [60, [Validators.required, Validators.min(0)]]
+    tiempoGraciaGeneralSegundos: [60, [Validators.required, Validators.min(0)]],
+    aplicaImpuesto: [true],
+    porcentajeImpuesto: [0, [Validators.required, Validators.min(0), Validators.max(100)]]
   });
 
   previewConfig = signal<ConfiguracionParque>(this.form.value);
@@ -277,6 +325,14 @@ export class ConfiguracionComponent implements OnInit {
     this.form.get('tiempoGraciaGeneralSegundos')?.markAsDirty();
   }
 
+  setPorcentajeImpuesto(pct: number) {
+    this.form.patchValue({
+      aplicaImpuesto: pct > 0 ? true : this.form.get('aplicaImpuesto')?.value,
+      porcentajeImpuesto: pct
+    });
+    this.form.get('porcentajeImpuesto')?.markAsDirty();
+  }
+
   cargarConfiguracion() {
     this.configuracionService.getConfiguracion()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -285,6 +341,7 @@ export class ConfiguracionComponent implements OnInit {
           if (data) {
             this.form.patchValue(data);
             this.previewConfig.set(this.form.value);
+            this.printService?.aplicarConfiguracion(data);
           }
         },
         error: () => {
@@ -306,7 +363,9 @@ export class ConfiguracionComponent implements OnInit {
     const config: ConfiguracionParque = {
       ...formVal,
       nombreParque: formVal.nombreComercial,
-      pieTicketLegal: formVal.politicasSeguridad
+      pieTicketLegal: formVal.politicasSeguridad,
+      aplicaImpuesto: !!formVal.aplicaImpuesto,
+      porcentajeImpuesto: formVal.aplicaImpuesto ? Number(formVal.porcentajeImpuesto ?? 0) : 0
     };
 
     // Escenario 1 HU-13: Actualización exitosa en backend
@@ -315,7 +374,9 @@ export class ConfiguracionComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.saving.set(false);
-          this.previewConfig.set(res || config);
+          const aplicada = res || config;
+          this.previewConfig.set(aplicada);
+          this.printService?.aplicarConfiguracion(aplicada);
           this.notificationService.success('Parámetros del parque y boletas guardados exitosamente.');
         },
         error: (err) => {
