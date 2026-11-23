@@ -574,6 +574,7 @@ export class ReportesComponent implements OnInit, AfterViewInit, OnDestroy {
         this.cargandoReporte.set(false);
       },
       error: () => {
+        this.atraccionesRotacion.set([]);
         this.cargandoReporte.set(false);
       }
     });
@@ -789,11 +790,17 @@ export class ReportesComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   descargarCsvBlob(): void {
-    this.reporteService.descargarReporteFinancieroBlob('csv').pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    this.reporteService
+      .descargarReporteFinancieroBlob('csv')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => {} });
   }
 
   descargarPdfBlob(): void {
-    this.reporteService.descargarReporteFinancieroBlob('pdf').pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    this.reporteService
+      .descargarReporteFinancieroBlob('pdf')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => {} });
   }
 
   exportarCsv(): void {

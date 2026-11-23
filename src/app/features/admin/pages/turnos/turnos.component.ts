@@ -486,7 +486,7 @@ export class TurnosComponent implements OnInit {
     this.reporteService
       .descargarReporteFinancieroBlob('csv', this.fechaSeleccionada)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
+      .subscribe({ error: () => {} });
   }
 
   exportarPdf(): void {
@@ -494,6 +494,6 @@ export class TurnosComponent implements OnInit {
     this.reporteService
       .descargarReporteFinancieroBlob('pdf', this.fechaSeleccionada)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
+      .subscribe({ error: () => {} });
   }
 }

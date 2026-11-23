@@ -435,6 +435,10 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
             this.topAtracciones.set([]);
             this.atraccionEstrella.set(null);
           }
+        },
+        error: () => {
+          this.topAtracciones.set([]);
+          this.atraccionEstrella.set(null);
         }
       });
 

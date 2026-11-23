@@ -68,7 +68,7 @@ describe('ReporteService (HU-36.08, HU-37.06, HU-39.07, HU-40.06)', () => {
     expect(service.formatoDescargaActivo()).toBeNull();
   });
 
-  it('should query turnos reconciliation with fallback to CajaService and compute balance difference', () => {
+  it('should query turnos reconciliation with fallback to CajaService without inventing fake cash breakdown', () => {
     let turnos: any[] = [];
     service.consultarTurnosConciliacion({ fecha: '2026-10-22' }).subscribe(res => {
       turnos = res;
@@ -82,35 +82,82 @@ describe('ReporteService (HU-36.08, HU-37.06, HU-39.07, HU-40.06)', () => {
     expect(turnos.length).toBe(1);
     expect(turnos[0].cajero).toBe('Carlos Gómez');
     expect(turnos[0].base).toBe(50000);
+    expect(turnos[0].efectivo).toBe(0);
+    expect(turnos[0].electronico).toBe(0);
+    expect(turnos[0].tiquetes).toBe(0);
   });
 
-  it('should return detailed reconciliation with sold tickets (HU-36.11)', () => {
+  it('should propagate error and notify via NotificationService when /reportes/turnos/:id/detalle fails', () => {
     let detalle: any = null;
-    service.obtenerDetalleConciliacionTurno(1).subscribe(res => {
-      detalle = res;
+    let errorCapturado: unknown = null;
+    service.obtenerDetalleConciliacionTurno(1).subscribe({
+      next: res => {
+        detalle = res;
+      },
+      error: err => {
+        errorCapturado = err;
+      }
     });
 
     const req = httpMock.expectOne(r => r.url.includes('/reportes/turnos/1/detalle'));
     req.error(new ProgressEvent('error'));
 
-    expect(detalle).toBeDefined();
-    expect(detalle.turnoId).toBe(1);
-    expect(detalle.boletasVendidas.length).toBeGreaterThan(0);
+    expect(detalle).toBeNull();
+    expect(errorCapturado).toBeTruthy();
+    expect(notificationServiceSpy.error).toHaveBeenCalledWith(
+      'No fue posible cargar el detalle contable del turno. Intenta nuevamente.',
+      'Error al Consultar Turno'
+    );
   });
 
-  it('should return attraction rotation metrics (HU-37.05, HU-37.06)', () => {
+  it('should return mapped attraction rotation metrics when backend succeeds (HU-37.05, HU-37.06)', () => {
     let rotacion: any[] = [];
-    service.obtenerRotacionAtracciones().subscribe(res => {
+    service.obtenerRotacionAtracciones({ periodo: 'HOY' }).subscribe(res => {
       rotacion = res;
+    });
+
+    const req = httpMock.expectOne(r => r.url.includes('/reportes/rotacion-atracciones'));
+    req.flush([
+      {
+        id: 1,
+        nombreAtraccion: 'Laberinto Real',
+        tipoAtraccion: 'TEMPORIZADA',
+        cantidadTotalUsos: 120,
+        porcentajeOcupacion: 82.5,
+        ingresosBrutos: 1800000,
+        tiempoPromedioMinutos: 15,
+        tendenciaPorcentaje: 10
+      }
+    ]);
+
+    expect(rotacion.length).toBe(1);
+    expect(rotacion[0].atraccionId).toBe(1);
+    expect(rotacion[0].nombre).toBe('Laberinto Real');
+    expect(rotacion[0].volumenVisitas).toBe(120);
+    expect(rotacion[0].ingresosBrutos).toBe(1800000);
+  });
+
+  it('should propagate error and not return fake data when /reportes/rotacion-atracciones fails', () => {
+    let rotacion: any[] | null = null;
+    let errorCapturado: unknown = null;
+    service.obtenerRotacionAtracciones().subscribe({
+      next: res => {
+        rotacion = res;
+      },
+      error: err => {
+        errorCapturado = err;
+      }
     });
 
     const req = httpMock.expectOne(r => r.url.includes('/reportes/rotacion-atracciones'));
     req.error(new ProgressEvent('error'));
 
-    expect(rotacion).toBeDefined();
-    expect(Array.isArray(rotacion)).toBe(true);
-    expect(rotacion.length).toBeGreaterThanOrEqual(3);
-    expect(rotacion[0].volumenVisitas).toBeGreaterThan(0);
+    expect(rotacion).toBeNull();
+    expect(errorCapturado).toBeTruthy();
+    expect(notificationServiceSpy.error).toHaveBeenCalledWith(
+      'No fue posible cargar las métricas de rotación de atracciones.',
+      'Error de Reportes'
+    );
   });
 
   it('should return graph datasets for hourly sales, 7-day trend and payment methods (HU-40.06..08)', () => {
@@ -143,7 +190,7 @@ describe('ReporteService (HU-36.08, HU-37.06, HU-39.07, HU-40.06)', () => {
     expect(datos.distribucionMetodosPago).toEqual([]);
   });
 
-  it('should handle blob download and trigger browser save with timestamped name (HU-39.06..08)', () => {
+  it('should handle CSV blob download and trigger browser save with timestamped name (HU-39.06..08)', () => {
     const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
     const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
 
@@ -167,7 +214,7 @@ describe('ReporteService (HU-36.08, HU-37.06, HU-39.07, HU-40.06)', () => {
     });
 
     const req = httpMock.expectOne(r => r.url.includes('/reportes/exportar/csv'));
-    req.error(new ProgressEvent('error'));
+    req.flush(new Blob(['Fecha,Total\n2026-11-02,150000'], { type: 'text/csv' }));
 
     expect(blob).toBeDefined();
     expect(createObjectUrlSpy).toHaveBeenCalled();
@@ -183,21 +230,60 @@ describe('ReporteService (HU-36.08, HU-37.06, HU-39.07, HU-40.06)', () => {
     revokeObjectUrlSpy.mockRestore();
   });
 
-  it('should download valid PDF 1.4 blob on error fallback (HU-39.06..08)', async () => {
+  it('should download PDF blob from backend on success (HU-39.06..08)', async () => {
+    const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-pdf');
+    const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
     let blob: Blob | null = null;
     service.descargarReporteFinancieroBlob('pdf', '2026-11-02').subscribe(b => {
       blob = b;
     });
 
     const req = httpMock.expectOne(r => r.url.includes('/reportes/exportar/pdf'));
-    req.error(new ProgressEvent('error'));
+    req.flush(new Blob(['%PDF-1.4\n%%EOF'], { type: 'application/pdf' }));
 
     expect(blob).toBeDefined();
     expect(blob!.type).toBe('application/pdf');
     const text = await blob!.text();
     expect(text.startsWith('%PDF-1.4')).toBe(true);
-    expect(text.includes('%%EOF')).toBe(true);
-    expect(text.includes('startxref')).toBe(true);
+    expect(notificationServiceSpy.success).toHaveBeenCalledWith(
+      'Reporte PDF descargado con éxito',
+      'Descarga Completada'
+    );
+
+    createObjectUrlSpy.mockRestore();
+    revokeObjectUrlSpy.mockRestore();
+  });
+
+  it('should notify error and avoid fake file download when /reportes/exportar fails', () => {
+    const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
+
+    let blob: Blob | null = null;
+    let errorCapturado: unknown = null;
+    service.descargarReporteFinancieroBlob('csv', '2026-11-02').subscribe({
+      next: b => {
+        blob = b;
+      },
+      error: err => {
+        errorCapturado = err;
+      }
+    });
+
+    const req = httpMock.expectOne(r => r.url.includes('/reportes/exportar/csv'));
+    req.error(new ProgressEvent('error'));
+
+    expect(blob).toBeNull();
+    expect(errorCapturado).toBeTruthy();
+    expect(createObjectUrlSpy).not.toHaveBeenCalled();
+    expect(notificationServiceSpy.success).not.toHaveBeenCalled();
+    expect(notificationServiceSpy.error).toHaveBeenCalledWith(
+      'No fue posible generar el reporte CSV. Intenta nuevamente.',
+      'Error de Exportación'
+    );
+    expect(service.descargandoArchivo()).toBe(false);
+    expect(service.formatoDescargaActivo()).toBeNull();
+
+    createObjectUrlSpy.mockRestore();
   });
 
   it('should normalize fechaInicio/fechaFin to ISO and map ReporteTurnoDTO from backend', () => {
