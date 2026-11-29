@@ -12,7 +12,11 @@ export class AtraccionService {
   private http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/atracciones`;
 
-  getAll(): Observable<Atraccion[]> {
+  getAll(incluirInactivas = false): Observable<Atraccion[]> {
+    if (incluirInactivas) {
+      const params = new HttpParams().set('incluirInactivas', 'true');
+      return this.http.get<Atraccion[]>(this.apiUrl, { params });
+    }
     return this.http.get<Atraccion[]>(this.apiUrl);
   }
 

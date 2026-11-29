@@ -161,15 +161,25 @@ export class OperacionService implements OnDestroy {
         if (String(mensaje.atraccionId) !== String(estacion.atraccionId)) return;
 
         if (mensaje.tipo === 'ESTADO_ATRACCION_CAMBIADO') {
-          if (mensaje.estadoAtraccion === 'FUERA_DE_SERVICIO') {
-            this.notificationService.warn(
-              mensaje.mensaje || 'Esta atracción fue marcada Fuera de Servicio por coordinación. No se permiten nuevos ingresos; los menores actuales pueden finalizar con normalidad.',
-              'Atracción Fuera de Servicio'
-            );
-          } else if (mensaje.estadoAtraccion === 'ACTIVO') {
+          if (mensaje.estadoAtraccion === 'ACTIVO') {
             this.notificationService.success(
               mensaje.mensaje || 'La atracción fue reactivada y vuelve a estar operativa.',
               'Atracción Reactivada'
+            );
+          } else if (mensaje.estadoAtraccion === 'FUERA_DE_SERVICIO') {
+            this.notificationService.warn(
+              mensaje.mensaje || 'Esta atracción fue marcada Fuera de Servicio. No se permiten nuevos ingresos; los menores actuales pueden finalizar con normalidad.',
+              'Atracción Fuera de Servicio'
+            );
+          } else if (mensaje.estadoAtraccion === 'MANTENIMIENTO') {
+            this.notificationService.warn(
+              mensaje.mensaje || 'Esta atracción pasó a Mantenimiento. No se permiten nuevos ingresos; los menores actuales pueden finalizar con normalidad.',
+              'Atracción en Mantenimiento'
+            );
+          } else if (mensaje.estadoAtraccion === 'INACTIVO') {
+            this.notificationService.warn(
+              mensaje.mensaje || 'Esta atracción fue desactivada por Administración. No se permiten nuevos ingresos; los menores actuales pueden finalizar con normalidad.',
+              'Atracción Desactivada'
             );
           }
           return;

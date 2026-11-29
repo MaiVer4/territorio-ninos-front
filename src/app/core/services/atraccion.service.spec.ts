@@ -40,7 +40,35 @@ describe('AtraccionService', () => {
 
     const req = httpTesting.expectOne(request => request.url.includes('/atracciones'));
     expect(req.request.method).toBe('GET');
+    expect(req.request.params.has('incluirInactivas')).toBe(false);
     req.flush(mockAtracciones);
+  });
+
+  it('should get all attractions including inactive when incluirInactivas is true', () => {
+    const mockAtracciones: Atraccion[] = [
+      { id: 1, nombre: 'Carrusel Mágico', tarifaMinuto: 1000, estado: 'INACTIVO', tipo: 'TEMPORIZADA', capacidadMaxima: 10, duracionMinutosBase: 15 }
+    ];
+
+    service.getAll(true).subscribe(atracciones => {
+      expect(atracciones.length).toBe(1);
+      expect(atracciones[0].estado).toBe('INACTIVO');
+    });
+
+    const req = httpTesting.expectOne(request => request.url.includes('/atracciones'));
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('incluirInactivas')).toBe('true');
+    req.flush(mockAtracciones);
+  });
+
+  it('should change attraction state via PATCH /atracciones/:id/estado', () => {
+    service.cambiarEstado(4, 'MANTENIMIENTO').subscribe(res => {
+      expect(res.estado).toBe('MANTENIMIENTO');
+    });
+
+    const req = httpTesting.expectOne(request => request.url.includes('/atracciones/4/estado'));
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.params.get('estado')).toBe('MANTENIMIENTO');
+    req.flush({ id: 4, nombre: 'Carrusel', estado: 'MANTENIMIENTO' });
   });
 
   it('should get sales catalog from /ventas/catalogo', () => {

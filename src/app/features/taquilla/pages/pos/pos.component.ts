@@ -602,19 +602,32 @@ export class TaquillaPosComponent implements OnInit {
       if (event.tipo === 'ESTADO_ATRACCION_CAMBIADO' && event.estadoAtraccion) {
         const nuevoEstado = event.estadoAtraccion as Atraccion['estado'];
         let encontrada = false;
-        this.atracciones.update(lista =>
-          lista.map(a => {
-            if (String(a.id) === String(event.atraccionId)) {
-              encontrada = true;
-              return { ...a, estado: nuevoEstado };
-            }
-            return a;
-          })
-        );
-        if (!encontrada) {
-          this.cargarCatalogoAtracciones();
+        if (nuevoEstado === 'INACTIVO' || nuevoEstado === 'MANTENIMIENTO') {
+          this.atracciones.update(lista =>
+            lista.filter(a => {
+              const coincide = String(a.id) === String(event.atraccionId);
+              if (coincide) encontrada = true;
+              return !coincide;
+            })
+          );
+        } else {
+          this.atracciones.update(lista =>
+            lista.map(a => {
+              if (String(a.id) === String(event.atraccionId)) {
+                encontrada = true;
+                return { ...a, estado: nuevoEstado };
+              }
+              return a;
+            })
+          );
+          if (!encontrada) {
+            this.cargarCatalogoAtracciones();
+          }
         }
-        if (nuevoEstado === 'FUERA_DE_SERVICIO') {
+        if (nuevoEstado !== 'ACTIVO') {
+          const etiquetaEstado = nuevoEstado === 'FUERA_DE_SERVICIO'
+            ? 'Fuera de servicio'
+            : (nuevoEstado === 'MANTENIMIENTO' ? 'Mantenimiento' : 'Inactiva');
           const itemsActivos = this.itemsSeleccionados();
           const removidos = itemsActivos.filter(item => String(item.atraccion?.id) === String(event.atraccionId));
           if (removidos.length > 0) {
@@ -622,11 +635,11 @@ export class TaquillaPosComponent implements OnInit {
               items.filter(item => String(item.atraccion?.id) !== String(event.atraccionId))
             );
             this.notificationService?.warn(
-              `Se retiraron ${removidos.length} ítem(s) de "${removidos[0].atraccion.nombre}" de la orden porque pasó a Fuera de servicio.`
+              `Se retiraron ${removidos.length} ítem(s) de "${removidos[0].atraccion.nombre}" de la orden porque pasó a ${etiquetaEstado}.`
             );
           }
-          this.notificationService?.warn(event.mensaje || 'Una atracción fue marcada Fuera de servicio.');
-        } else if (nuevoEstado === 'ACTIVO') {
+          this.notificationService?.warn(event.mensaje || `Una atracción fue marcada como ${etiquetaEstado}.`);
+        } else {
           this.notificationService?.info(event.mensaje || 'Una atracción volvió a estar activa.');
         }
         return;
