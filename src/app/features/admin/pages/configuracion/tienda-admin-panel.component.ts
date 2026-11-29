@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Input,
   OnInit,
   computed,
   inject,
@@ -11,6 +12,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AlquilerAdminService } from '../../../../core/services/alquiler-admin.service';
+import { AdminNotificacionesService } from '../../../../core/services/admin-notificaciones.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import {
   CategoriaAlquiler,
@@ -349,8 +351,16 @@ import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.
 })
 export class TiendaAdminPanelComponent implements OnInit {
   private readonly adminService = inject(AlquilerAdminService);
+  private readonly adminNotificacionesService = inject(AdminNotificacionesService, { optional: true });
   private readonly notificationService = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+
+  @Input()
+  set subTabInicial(val: 'paquetes' | 'reservas' | undefined) {
+    if (val === 'paquetes' || val === 'reservas') {
+      this.subTab.set(val);
+    }
+  }
 
   readonly subTab = signal<'paquetes' | 'reservas'>('paquetes');
   readonly paquetes = signal<PaqueteAlquiler[]>([]);
@@ -548,6 +558,7 @@ export class TiendaAdminPanelComponent implements OnInit {
           this.guardandoReservaId.set(null);
           this.notificationService.success(`Reserva ${res.codigoReserva} actualizada.`);
           this.cargarReservas();
+          this.adminNotificacionesService?.cargar();
         },
         error: (err) => {
           this.guardandoReservaId.set(null);

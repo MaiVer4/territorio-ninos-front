@@ -1,9 +1,25 @@
-import { ChangeDetectionStrategy, Component, inject, signal, computed, DestroyRef, HostListener } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  OnInit,
+  ViewChild,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
+import { interval } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../../../core/services/auth.service';
+import {
+  AdminNotificacionItem,
+  AdminNotificacionesService
+} from '../../../../core/services/admin-notificaciones.service';
 
 interface NavItem {
   path: string;
@@ -162,33 +178,164 @@ interface NavItem {
       <h1 class="text-sm sm:text-base font-bold text-slate-800 flex-1 truncate">{{ currentTitle() }}</h1>
       
       <!-- Campana de Notificaciones -->
-      <div class="relative">
-        <button (click)="toggleNotificaciones()"
-                title="Notificaciones"
-                class="relative text-slate-400 hover:text-slate-600 transition p-1.5 cursor-pointer rounded-lg hover:bg-slate-100">
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <div #notificacionesContainer class="relative">
+        <button
+          type="button"
+          (click)="toggleNotificaciones()"
+          [attr.aria-expanded]="mostrarNotificaciones()"
+          aria-controls="admin-notificaciones-popover"
+          [attr.aria-label]="hasUnreadNotifications() ? ('Notificaciones (' + totalNoLeidas() + ' sin leer)') : 'Notificaciones'"
+          title="Notificaciones"
+          class="relative text-slate-500 hover:text-slate-700 transition p-1.5 cursor-pointer rounded-lg hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
           </svg>
           @if (hasUnreadNotifications()) {
-            <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+            <span class="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 bg-red-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center tabular-nums">
+              {{ totalNoLeidas() > 9 ? '9+' : totalNoLeidas() }}
+            </span>
           }
         </button>
 
         @if (mostrarNotificaciones()) {
-          <div class="absolute right-0 mt-2 w-72 bg-white rounded-xl shadow-lg border border-slate-200 py-2 z-50">
-            <div class="flex items-center justify-between px-4 py-2 border-b border-slate-100">
-              <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Notificaciones</span>
-              @if (hasUnreadNotifications()) {
-                <button (click)="marcarLeidas()" class="text-[11px] text-blue-600 hover:text-blue-700 font-medium cursor-pointer">
-                  Marcar leídas
+          <div
+            id="admin-notificaciones-popover"
+            role="region"
+            aria-label="Centro de notificaciones"
+            class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl border border-slate-200 z-50 overflow-hidden overscroll-contain">
+            <div class="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-100 bg-slate-50/70">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">Notificaciones</span>
+                @if (hasUnreadNotifications()) {
+                  <span class="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold tabular-nums">
+                    {{ totalNoLeidas() }} nueva(s)
+                  </span>
+                }
+              </div>
+              <div class="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  (click)="refrescarNotificaciones()"
+                  class="text-[11px] text-slate-500 hover:text-slate-800 font-medium cursor-pointer">
+                  Actualizar
                 </button>
+                @if (hasUnreadNotifications()) {
+                  <button
+                    type="button"
+                    (click)="marcarLeidas()"
+                    class="text-[11px] text-blue-600 hover:text-blue-700 font-semibold cursor-pointer">
+                    Marcar leídas
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Filtros rápidos -->
+            <div class="flex items-center gap-1.5 px-3 py-2 border-b border-slate-100 text-[11px]">
+              <button
+                type="button"
+                (click)="filtroNotificaciones.set('TODAS')"
+                [class]="filtroNotificaciones() === 'TODAS' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                class="px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer tabular-nums">
+                Todas ({{ notificacionesService.notificaciones().length }})
+              </button>
+              <button
+                type="button"
+                (click)="filtroNotificaciones.set('NOVEDAD')"
+                [class]="filtroNotificaciones() === 'NOVEDAD' ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                class="px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer tabular-nums">
+                Novedades ({{ notificacionesService.totalNovedades() }})
+              </button>
+              <button
+                type="button"
+                (click)="filtroNotificaciones.set('ALQUILER')"
+                [class]="filtroNotificaciones() === 'ALQUILER' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                class="px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer tabular-nums">
+                Fiestas ({{ notificacionesService.totalAlquileres() }})
+              </button>
+            </div>
+
+            <!-- Cuerpo de notificaciones -->
+            <div class="max-h-96 overflow-y-auto overscroll-contain divide-y divide-slate-100">
+              @if (notificacionesService.cargando() && notificacionesService.notificaciones().length === 0) {
+                <div class="px-4 py-8 text-center text-xs text-slate-500">
+                  Cargando notificaciones…
+                </div>
+              } @else if (notificacionesService.error() && notificacionesService.notificaciones().length === 0) {
+                <div class="px-4 py-6 text-center space-y-2">
+                  <p class="text-xs text-red-600 font-medium">{{ notificacionesService.error() }}</p>
+                  <button
+                    type="button"
+                    (click)="refrescarNotificaciones()"
+                    class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold cursor-pointer">
+                    Reintentar
+                  </button>
+                </div>
+              } @else {
+                @for (item of notificacionesFiltradas(); track item.id) {
+                  <button
+                    type="button"
+                    (click)="abrirNotificacion(item)"
+                    [class.bg-blue-50/40]="!notificacionesService.esLeida(item.id)"
+                    class="w-full text-left px-4 py-3 hover:bg-slate-50 transition flex items-start gap-3 cursor-pointer">
+                    <span
+                      [class]="item.tipo === 'NOVEDAD'
+                        ? (item.urgente ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700')
+                        : (item.tipo === 'COTIZACION_FIESTA' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700')"
+                      class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+                      aria-hidden="true">
+                      @if (item.tipo === 'NOVEDAD') {
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                        </svg>
+                      } @else {
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                      }
+                    </span>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span
+                          [class]="item.tipo === 'NOVEDAD'
+                            ? (item.urgente ? 'text-red-700 bg-red-50' : 'text-amber-800 bg-amber-50')
+                            : (item.tipo === 'COTIZACION_FIESTA' ? 'text-purple-700 bg-purple-50' : 'text-blue-700 bg-blue-50')"
+                          class="px-1.5 py-0.5 rounded text-[10px] font-bold truncate">
+                          {{ item.etiqueta }}
+                        </span>
+                        @if (!notificacionesService.esLeida(item.id)) {
+                          <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0" title="Sin leer"></span>
+                        }
+                      </div>
+                      <p class="text-xs font-bold text-slate-800 truncate mt-1">{{ item.titulo }}</p>
+                      <p class="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{{ item.detalle }}</p>
+                    </div>
+                  </button>
+                } @empty {
+                  <div class="px-4 py-8 text-center text-xs text-slate-500">
+                    <svg class="w-8 h-8 text-slate-300 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                    </svg>
+                    No hay novedades ni reservas pendientes
+                  </div>
+                }
               }
             </div>
-            <div class="px-4 py-6 text-center text-xs text-slate-500">
-              <svg class="w-8 h-8 text-slate-300 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-              </svg>
-              No hay notificaciones pendientes en el sistema
+
+            <!-- Accesos directos -->
+            <div class="px-3 py-2 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 text-[11px]">
+              <button
+                type="button"
+                (click)="irANovedades()"
+                class="font-semibold text-slate-700 hover:text-blue-600 cursor-pointer">
+                Ver novedades
+              </button>
+              <button
+                type="button"
+                (click)="irAReservasFiestas()"
+                class="font-semibold text-slate-700 hover:text-blue-600 cursor-pointer">
+                Ver reservas fiestas
+              </button>
             </div>
           </div>
         }
@@ -219,16 +366,34 @@ interface NavItem {
     }
   `]
 })
-export class AdminLayoutComponent {
+export class AdminLayoutComponent implements OnInit {
   readonly authService = inject(AuthService);
+  readonly notificacionesService = inject(AdminNotificacionesService);
   private router = inject(Router);
   private destroyRef = inject(DestroyRef);
+
+  @ViewChild('notificacionesContainer') notificacionesContainer?: ElementRef<HTMLElement>;
 
   // En escritorio controla colapso (w-60 vs w-16). En móvil el drawer flotante
   sidebarOpenDesktop = signal(true);
   sidebarOpenMobile = signal(false);
   mostrarNotificaciones = signal(false);
-  hasUnreadNotifications = signal(true);
+  filtroNotificaciones = signal<'TODAS' | 'NOVEDAD' | 'ALQUILER'>('TODAS');
+
+  readonly hasUnreadNotifications = this.notificacionesService.hasUnread;
+  readonly totalNoLeidas = this.notificacionesService.totalNoLeidas;
+
+  readonly notificacionesFiltradas = computed(() => {
+    const filtro = this.filtroNotificaciones();
+    const lista = this.notificacionesService.notificaciones();
+    if (filtro === 'NOVEDAD') {
+      return lista.filter((n) => n.tipo === 'NOVEDAD');
+    }
+    if (filtro === 'ALQUILER') {
+      return lista.filter((n) => n.tipo === 'RESERVA_FIESTA' || n.tipo === 'COTIZACION_FIESTA');
+    }
+    return lista;
+  });
 
   currentUrl = signal(this.router.url);
 
@@ -265,6 +430,20 @@ export class AdminLayoutComponent {
     });
   }
 
+  ngOnInit(): void {
+    if (this.authService.isAuthenticated()) {
+      this.notificacionesService.cargar();
+    }
+
+    interval(60_000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.authService.isAuthenticated()) {
+          this.notificacionesService.cargar();
+        }
+      });
+  }
+
   toggleSidebar() {
     if (window.innerWidth < 768) {
       this.sidebarOpenMobile.update(v => !v);
@@ -278,11 +457,44 @@ export class AdminLayoutComponent {
   }
 
   toggleNotificaciones() {
-    this.mostrarNotificaciones.update(v => !v);
+    const abrir = !this.mostrarNotificaciones();
+    this.mostrarNotificaciones.set(abrir);
+    if (abrir) {
+      this.notificacionesService.cargar();
+    }
+  }
+
+  refrescarNotificaciones() {
+    this.notificacionesService.cargar();
   }
 
   marcarLeidas() {
-    this.hasUnreadNotifications.set(false);
+    this.notificacionesService.marcarTodasLeidas();
+  }
+
+  abrirNotificacion(item: AdminNotificacionItem) {
+    this.notificacionesService.marcarLeida(item.id);
+    this.mostrarNotificaciones.set(false);
+    this.router.navigate(item.ruta, { queryParams: item.queryParams });
+  }
+
+  irANovedades() {
+    this.mostrarNotificaciones.set(false);
+    this.router.navigate(['/admin/auditoria'], { queryParams: { tab: 'novedades' } });
+  }
+
+  irAReservasFiestas() {
+    this.mostrarNotificaciones.set(false);
+    this.router.navigate(['/admin/configuracion'], { queryParams: { tab: 'tienda', subtab: 'reservas' } });
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    if (!this.mostrarNotificaciones()) return;
+    const host = this.notificacionesContainer?.nativeElement;
+    if (host && event.target instanceof Node && !host.contains(event.target)) {
+      this.mostrarNotificaciones.set(false);
+    }
   }
 
   @HostListener('window:keydown.escape')

@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal, DestroyRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfiguracionService } from '../../../../core/services/configuracion.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -50,7 +51,7 @@ import { TiendaAdminPanelComponent } from './tienda-admin-panel.component';
       </div>
 
       @if (tabActivo() === 'tienda') {
-        <app-tienda-admin-panel />
+        <app-tienda-admin-panel [subTabInicial]="subTabTienda()" />
       } @else {
 
       <!-- Layout 2 Columnas: Formulario + Live Preview -->
@@ -380,10 +381,12 @@ export class ConfiguracionComponent implements OnInit {
   private configuracionService = inject(ConfiguracionService);
   private notificationService = inject(NotificationService);
   private printService = inject(PrintService, { optional: true });
+  private route = inject(ActivatedRoute, { optional: true });
 
   private destroyRef = inject(DestroyRef);
 
   tabActivo = signal<'parque' | 'tienda'>('parque');
+  subTabTienda = signal<'paquetes' | 'reservas'>('paquetes');
   saving = signal(false);
   private pieTicketLegalActual?: string;
 
@@ -430,6 +433,21 @@ export class ConfiguracionComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.previewConfig.set(this.form.getRawValue());
+      });
+
+    this.route?.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const tab = params.get('tab');
+        const subtab = params.get('subtab');
+        if (tab === 'tienda') {
+          this.tabActivo.set('tienda');
+        } else if (tab === 'parque') {
+          this.tabActivo.set('parque');
+        }
+        if (subtab === 'reservas' || subtab === 'paquetes') {
+          this.subTabTienda.set(subtab);
+        }
       });
 
     this.cargarConfiguracion();
