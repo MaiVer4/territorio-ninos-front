@@ -16,6 +16,7 @@ export interface CatalogoAtraccionOnline {
   id: number;
   nombre: string;
   descripcion: string;
+  imagenUrl?: string | null;
   tipoAtraccion: 'TEMPORIZADA' | 'EVENTOS_CAIDAS' | string;
   tipo?: 'TEMPORIZADA' | 'EVENTOS_CAIDAS' | string;
   estado?: string;
@@ -126,4 +127,137 @@ export interface CompraOnlineResponse {
   boletas?: TicketOnline[];
   tickets?: TicketOnline[];
   mensaje?: string;
+}
+
+export interface TiendaConfigPublica {
+  nombreComercial: string;
+  eslogan: string;
+  direccion: string;
+  ciudad: string;
+  telefono: string;
+  horarioAtencion: string;
+  instagramHandle: string;
+  facebookHandle: string;
+  googleMapsUrl: string;
+  promoMiercolesActiva: boolean;
+  promoMiercolesTitulo: string;
+  promoMiercolesDetalle: string;
+  porcentajeAnticipoAlquiler: number;
+  politicasSeguridad?: string;
+}
+
+export type CategoriaAlquiler =
+  | 'CAMA_ELASTICA'
+  | 'INFLABLE_PEQUENO'
+  | 'INFLABLE_MEDIANO'
+  | 'INFLABLE_GRANDE'
+  | 'INFLABLE_GIGANTE'
+  | 'MECANICO_RETO'
+  | 'MODULAR'
+  | 'ATRACCION_ESPECIAL';
+
+export interface PaqueteAlquiler {
+  id: number;
+  codigo: string;
+  nombre: string;
+  categoria: CategoriaAlquiler;
+  descripcion: string | null;
+  imagenUrl: string | null;
+  precio: number | null;
+  bajoCotizacion: boolean;
+  horasIncluidas: number;
+  operariosIncluidos: number;
+  incluyeTransporteArmenia: boolean;
+  destacado: boolean;
+  etiquetaEspecial: string | null;
+  ordenVisual: number;
+  activo: boolean;
+}
+
+export interface PaqueteAlquilerRequest {
+  codigo?: string;
+  nombre: string;
+  categoria: CategoriaAlquiler;
+  descripcion?: string | null;
+  imagenUrl?: string | null;
+  precio?: number | null;
+  bajoCotizacion: boolean;
+  horasIncluidas: number;
+  operariosIncluidos: number;
+  incluyeTransporteArmenia: boolean;
+  destacado: boolean;
+  etiquetaEspecial?: string | null;
+  ordenVisual: number;
+  activo: boolean;
+}
+
+export interface ItemReservaAlquilerRequest {
+  paqueteId: number;
+  cantidad: number;
+}
+
+export type ModalidadPagoAlquiler = 'TOTAL' | 'ANTICIPO' | 'POR_COTIZAR';
+export type EstadoReservaAlquiler = 'PENDIENTE' | 'CONFIRMADA' | 'EN_EJECUCION' | 'FINALIZADA' | 'CANCELADA';
+
+export interface ReservaAlquilerRequest {
+  nombreCliente: string;
+  documentoCliente: string;
+  telefonoCliente: string;
+  correoCliente: string;
+  fechaEvento: string;
+  horaInicio: string;
+  horasAdicionales: number;
+  municipio: string;
+  direccionEvento: string;
+  observaciones?: string | null;
+  modalidadPago: ModalidadPagoAlquiler;
+  metodoPago?: string | null;
+  codigoReferenciaPago?: string | null;
+  items: ItemReservaAlquilerRequest[];
+  website?: string | null;
+}
+
+export interface ReservaAlquilerItem {
+  id: number;
+  paqueteId: number | null;
+  nombrePaquete: string;
+  cantidad: number;
+  precioUnitario: number | null;
+  subtotal: number;
+  bajoCotizacion: boolean;
+}
+
+export interface ReservaAlquilerResponse {
+  id: number;
+  codigoReserva: string;
+  nombreCliente: string;
+  documentoCliente: string;
+  telefonoCliente: string;
+  correoCliente: string;
+  fechaEvento: string;
+  horaInicio: string;
+  horasAdicionales: number;
+  municipio: string;
+  direccionEvento: string;
+  observaciones?: string | null;
+  modalidadPago: ModalidadPagoAlquiler;
+  metodoPago?: string | null;
+  codigoReferenciaPago?: string | null;
+  porcentajeAnticipo: number;
+  totalEstimado: number;
+  montoPagado: number;
+  saldoPendiente: number;
+  requiereCotizacionTransporte: boolean;
+  requiereCotizacionItems: boolean;
+  estado: EstadoReservaAlquiler;
+  notasAdmin?: string | null;
+  fechaCreacion: string;
+  items: ReservaAlquilerItem[];
+}
+
+export interface ReservaAlquilerAdminUpdate {
+  estado?: EstadoReservaAlquiler;
+  totalEstimado?: number;
+  montoPagado?: number;
+  notasAdmin?: string;
 }

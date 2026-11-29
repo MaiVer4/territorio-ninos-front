@@ -29,10 +29,12 @@ import {
   TarifaEventoItem,
   TarifaTiempoItem
 } from '../../../../core/models/tienda.model';
+import { DialogA11yDirective } from '../../../../shared/directives/dialog-a11y.directive';
 import { ModalidadModalComponent } from '../../components/modalidad-modal/modalidad-modal.component';
 import { NormasModalComponent } from '../../components/normas-modal/normas-modal.component';
 import { CarritoDrawerComponent } from '../../components/carrito-drawer/carrito-drawer.component';
 import { TiendaCatalogoGridComponent } from '../../components/tienda-catalogo-grid/tienda-catalogo-grid.component';
+import { TiendaAlquilerFiestasComponent } from '../../components/tienda-alquiler-fiestas/tienda-alquiler-fiestas.component';
 import { TiendaFaqFooterComponent } from '../../components/tienda-faq-footer/tienda-faq-footer.component';
 
 export type FiltroCategoria = FiltroCategoriaTienda;
@@ -45,474 +47,396 @@ export type FiltroCategoria = FiltroCategoriaTienda;
     CommonModule,
     RouterModule,
     FormsModule,
+    DialogA11yDirective,
     ModalidadModalComponent,
     NormasModalComponent,
     CarritoDrawerComponent,
     TiendaCatalogoGridComponent,
+    TiendaAlquilerFiestasComponent,
     TiendaFaqFooterComponent
   ],
   template: `
-    <div class="min-h-screen overflow-x-hidden bg-[#fffaf1] text-[#152f55] font-sans selection:bg-[#f7c94a] selection:text-[#193c72]">
-      
-      <!-- 1. Top Announcement Bars [Figma Make + Datos en Vivo] -->
-      <aside aria-label="Aviso comercial" class="w-full relative z-40 border-b border-transparent">
-        <div class="bg-[#ff6044] px-4 py-2.5 text-center text-[11px] font-bold tracking-wide text-white sm:text-xs shadow-sm">
-          <span class="mr-2">¡PARQUE ABIERTO HOY HASTA LAS 9:00 PM!</span>
-          <span class="hidden font-medium opacity-95 md:inline">
-            • {{ cuposTotalesLibres() }} cupos libres en vivo · Compra en línea y entra directo sin filas
+    <div class="min-h-screen overflow-x-hidden bg-[#FFF9EE] text-[#102542] font-sans">
+
+      <!-- Skip link para teclado y lectores de pantalla (R-32 / R-39) -->
+      <a
+        href="#contenido-principal"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-xl focus:bg-[#FFD23F] focus:px-4 focus:py-2.5 focus:text-sm focus:font-extrabold focus:text-[#102542] focus:border-2 focus:border-[#102542] focus:shadow-lg">
+        Saltar al contenido principal
+      </a>
+
+      <!-- 1. Franja Única de Horario y Aforo en Vivo -->
+      <aside aria-label="Horario y estado del parque" class="w-full bg-[#0F4C97] text-white border-b-2 border-[#102542]">
+        <div class="pt-safe mx-auto flex max-w-[1360px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-center text-xs font-bold">
+          <span>{{ tiendaService.configPublica().horarioAtencion }}</span>
+          <span class="hidden sm:inline text-[#CBE0FF]" aria-hidden="true">•</span>
+          <span class="hidden sm:inline text-[#CBE0FF]">{{ tiendaService.configPublica().direccion }}</span>
+          <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD23F] px-2.5 py-0.5 text-[11px] font-extrabold text-[#102542] tabular-nums">
+            <span class="h-1.5 w-1.5 rounded-full bg-[#0B6647]" aria-hidden="true"></span>
+            <span>{{ cuposTotalesLibres() }} cupos libres hoy</span>
           </span>
-        </div>
-        <div class="bg-[#193c72] px-4 py-2 text-center text-[11px] font-semibold text-white/90">
-          <span class="mr-2">Pagos 100% seguros</span>
-          <span class="font-normal text-white/70">con Nequi, PSE y Tarjetas</span>
         </div>
       </aside>
 
-      <!-- 2. Header & Navbar [Figma Make 1:1 + Better-UI Polish] -->
-      <header class="relative z-30 bg-[#fffaf1] border-b border-[#193c72]/10 backdrop-blur-sm">
-        <div class="mx-auto flex h-[78px] max-w-[1440px] items-center justify-between px-5 lg:px-8">
-          
-          <!-- Logo Oficial con Chispas y Badge Amarillo -->
-          <a routerLink="/" class="flex items-center gap-3 group" aria-label="Territorio de Niños, inicio">
-            <span class="relative grid h-10 w-10 place-items-center rounded-full bg-[#f7c94a] text-[#193c72] motion-safe:group-hover:scale-105 motion-safe:transition-[transform] duration-150 ease-out border border-transparent">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="m12 3 1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1-4.1-1.4 4.1-1.4L12 3Z" />
-                <path d="m18.5 14 .8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />
-              </svg>
-              <span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#ff6044]"></span>
-            </span>
-            <span class="leading-none">
-              <span class="block text-[9px] font-bold uppercase tracking-[.23em] text-[#ff6044]">Territorio de</span>
-              <span class="font-display text-[21px] font-black tracking-tight text-[#193c72]">NIÑOS</span>
-              <span class="ml-1 text-[8px] font-bold uppercase tracking-[.18em] text-[#60738e]">Parque de aventuras</span>
+      <!-- 2. Header Sticky Limpio (sin blur innecesario) -->
+      <header class="sticky top-0 z-40 bg-[#FFF9EE] border-b-2 border-[#102542]">
+        <div class="mx-auto flex h-16 sm:h-[78px] max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+
+          <a
+            routerLink="/"
+            class="flex min-w-0 min-h-[44px] items-center gap-3 rounded-xl px-1"
+            aria-label="Territorio de Niños, ir al inicio">
+            <img
+              src="/images/logo-territorio.webp"
+              alt="Territorio de Niños"
+              width="365"
+              height="183"
+              class="h-10 sm:h-12 w-auto shrink-0 object-contain" />
+            <span class="hidden 2xl:block leading-tight truncate">
+              <span class="block text-xs font-extrabold uppercase tracking-wider text-[#B83118]">
+                {{ tiendaService.configPublica().eslogan }}
+              </span>
+              <span class="block text-xs font-semibold text-[#435773]">
+                {{ tiendaService.configPublica().ciudad }}
+              </span>
             </span>
           </a>
 
-          <!-- Enlaces de Navegación -->
-          <nav class="hidden items-center gap-6 text-[12px] font-bold xl:flex" aria-label="Navegación principal">
-            <a href="#boletos" class="motion-safe:transition-[color] duration-150 ease-out hover:text-[#ff6044]">Boletas</a>
-            <a href="#atracciones" class="motion-safe:transition-[color] duration-150 ease-out hover:text-[#ff6044]">Atracciones</a>
-            <a href="#como-funciona" class="motion-safe:transition-[color] duration-150 ease-out hover:text-[#ff6044]">Cómo Funciona</a>
-            <a href="#cumpleanos" class="motion-safe:transition-[color] duration-150 ease-out hover:text-[#ff6044]">Cumpleaños</a>
-            <a href="#preguntas" class="motion-safe:transition-[color] duration-150 ease-out hover:text-[#ff6044]">Preguntas</a>
-            <a href="#ubicacion" class="motion-safe:transition-[color] duration-150 ease-out hover:text-[#ff6044]">Ubicación</a>
+          <nav class="hidden items-center gap-2 2xl:gap-4 text-[13px] font-bold text-[#102542] xl:flex" aria-label="Navegación principal">
+            <a href="#atracciones" class="whitespace-nowrap shrink-0 rounded-lg px-2 py-1.5 hover:text-[#B83118] transition-colors">Atracciones</a>
+            <a href="#alquiler-fiestas" class="whitespace-nowrap shrink-0 rounded-lg px-2 py-1.5 hover:text-[#B83118] transition-colors">Alquiler Fiestas</a>
+            <a href="#promociones" class="inline-flex items-center whitespace-nowrap shrink-0 rounded-lg border-2 border-[#102542] bg-[#9E1B5E] hover:bg-[#7D144A] px-3 py-1.5 text-xs font-extrabold text-white transition-colors">Miércoles 2×1</a>
+            <a href="#preguntas" class="whitespace-nowrap shrink-0 rounded-lg px-2 py-1.5 hover:text-[#B83118] transition-colors">Preguntas</a>
+            <a href="#ubicacion" class="whitespace-nowrap shrink-0 rounded-lg px-2 py-1.5 hover:text-[#B83118] transition-colors">Ubicación</a>
           </nav>
 
-          <!-- Acciones Comerciales -->
-          <div class="flex items-center gap-1 sm:gap-2">
-            <!-- Botón Mis Boletos -->
+          <div class="flex shrink-0 items-center gap-2">
             <a
               routerLink="/mis-boletos"
-              class="hidden sm:inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out hover:bg-white enabled:active:scale-[0.96] text-[#193c72] border border-transparent hover:border-[#193c72]/10"
-              title="Consultar mis boletos comprados con QR">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              class="hidden sm:inline-flex whitespace-nowrap min-h-[44px] items-center gap-2 rounded-xl border-2 border-[#102542] bg-white px-3.5 py-2 text-xs font-extrabold text-[#102542] hover:bg-[#E6F0FF] transition-colors"
+              title="Consultar mis boletas compradas con QR">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ui-icon">
                 <path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4V6Z" />
                 <path d="M13 8v2M13 14v2" />
               </svg>
-              <span>Mis Boletos</span>
+              <span>Mis Boletas</span>
             </a>
 
-            <span class="hidden h-6 w-px bg-[#193c72]/15 sm:block" aria-hidden="true"></span>
-
-            <a
-              routerLink="/login"
-              class="hidden rounded-full px-3.5 py-2 text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out hover:bg-white enabled:active:scale-[0.96] lg:block text-[#193c72] border border-transparent hover:border-[#193c72]/10">
-              Personal & Taquilla
-            </a>
-
-            <!-- Botón Cesta Circular Navy con Badge Amarillo -->
             <button
               type="button"
               (click)="tiendaService.abrirCarrito()"
-              class="relative ml-1 grid h-10 w-10 place-items-center rounded-full bg-[#193c72] text-white motion-safe:transition-[background-color,transform] duration-150 ease-out hover:bg-[#ff6044] enabled:active:scale-[0.96] border border-transparent"
-              aria-label="Abrir cesta de compras">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              class="tdn-btn-tactile relative inline-flex whitespace-nowrap min-h-[44px] items-center gap-2 rounded-xl bg-[#FFD23F] hover:bg-[#F5BE18] px-3.5 sm:px-4 py-2 text-xs font-extrabold text-[#102542]"
+              aria-label="Abrir Tu Boletera">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="ui-icon">
                 <path d="M6 8h12l-1 12H7L6 8Z" />
                 <path d="M9 9V6a3 3 0 0 1 6 0v3" />
               </svg>
+              <span class="hidden sm:inline">Tu Boletera</span>
               @if (tiendaService.totalItems() > 0) {
-                <span class="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#f7c94a] px-1 text-[10px] font-black text-[#193c72] shadow-sm">
+                <span class="tdn-pop grid h-5 min-w-5 place-items-center rounded-md bg-[#C9381E] px-1.5 text-[11px] font-black text-white tabular-nums">
                   {{ tiendaService.totalItems() }}
                 </span>
               }
             </button>
 
-            <!-- Toggle Menú Móvil -->
             <button
               type="button"
               (click)="menuMovilAbierto.set(!menuMovilAbierto())"
-              class="ml-1 grid h-10 w-10 place-items-center rounded-full border border-[#193c72]/15 xl:hidden text-[#193c72] enabled:active:scale-[0.96] motion-safe:transition-[transform,background-color] duration-150"
+              [attr.aria-expanded]="menuMovilAbierto()"
+              aria-controls="menu-movil-panel"
+              class="grid h-11 w-11 place-items-center rounded-xl border-2 border-[#102542] bg-white xl:hidden text-[#102542] hover:bg-[#F5ECDA]"
               aria-label="Abrir menú de navegación">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                @if (menuMovilAbierto()) {
+              @if (menuMovilAbierto()) {
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" class="ui-icon">
                   <path d="m6 6 12 12M18 6 6 18" />
-                } @else {
+                </svg>
+              } @else {
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" class="ui-icon">
                   <path d="M4 7h16M4 12h16M4 17h16" />
-                }
-              </svg>
+                </svg>
+              }
             </button>
           </div>
-
         </div>
 
-        <!-- Menú Móvil Desplegable -->
+        <!-- Menú Móvil Accesible con Escape + Focus Trap -->
         @if (menuMovilAbierto()) {
-          <div class="absolute left-0 top-full w-full border-t border-[#193c72]/10 bg-[#fffaf1] px-6 py-6 shadow-xl xl:hidden z-50 overscroll-contain">
-            <nav class="grid gap-4 font-bold text-sm text-[#193c72]">
-              <a (click)="menuMovilAbierto.set(false)" href="#boletos" class="hover:text-[#ff6044]">Boletas</a>
-              <a (click)="menuMovilAbierto.set(false)" href="#atracciones" class="hover:text-[#ff6044]">Atracciones</a>
-              <a (click)="menuMovilAbierto.set(false)" href="#como-funciona" class="hover:text-[#ff6044]">Cómo Funciona</a>
-              <a (click)="menuMovilAbierto.set(false)" href="#cumpleanos" class="hover:text-[#ff6044]">Cumpleaños</a>
-              <a (click)="menuMovilAbierto.set(false)" href="#preguntas" class="hover:text-[#ff6044]">Preguntas</a>
-              <a (click)="menuMovilAbierto.set(false)" href="#ubicacion" class="hover:text-[#ff6044]">Ubicación</a>
-              <a (click)="menuMovilAbierto.set(false)" routerLink="/mis-boletos" class="hover:text-[#ff6044]">Mis Boletos</a>
-              <a (click)="menuMovilAbierto.set(false)" routerLink="/login" class="hover:text-[#ff6044]">Personal y Taquilla</a>
+          <div
+            class="fixed inset-0 top-16 sm:top-[78px] bg-[#102542]/50 xl:hidden z-40 op-backdrop-enter"
+            (click)="menuMovilAbierto.set(false)"
+            aria-hidden="true"></div>
+          <div
+            id="menu-movil-panel"
+            appDialogA11y
+            [lockBodyScroll]="true"
+            (escapeClose)="menuMovilAbierto.set(false)"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menú principal"
+            class="absolute left-0 top-full w-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain border-t-2 border-b-2 border-[#102542] bg-[#FFF9EE] px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-xl xl:hidden z-50 op-sheet-enter">
+            <nav class="grid gap-1 font-bold text-sm text-[#102542]" aria-label="Navegación móvil">
+              <a (click)="menuMovilAbierto.set(false)" href="#boletos" class="flex min-h-[44px] items-center rounded-xl px-3 hover:bg-[#F5ECDA]">Boleto Express</a>
+              <a (click)="menuMovilAbierto.set(false)" href="#atracciones" class="flex min-h-[44px] items-center rounded-xl px-3 hover:bg-[#F5ECDA]">Atracciones</a>
+              <a (click)="menuMovilAbierto.set(false)" href="#alquiler-fiestas" class="flex min-h-[44px] items-center rounded-xl px-3 hover:bg-[#F5ECDA]">Alquiler Fiestas</a>
+              <a (click)="menuMovilAbierto.set(false)" href="#promociones" class="flex min-h-[44px] items-center rounded-xl px-3 hover:bg-[#F5ECDA]">Miércoles 2×1</a>
+              <a (click)="menuMovilAbierto.set(false)" href="#preguntas" class="flex min-h-[44px] items-center rounded-xl px-3 hover:bg-[#F5ECDA]">Preguntas frecuentes</a>
+              <a (click)="menuMovilAbierto.set(false)" href="#ubicacion" class="flex min-h-[44px] items-center rounded-xl px-3 hover:bg-[#F5ECDA]">Ubicación</a>
             </nav>
+
+            <div class="mt-3 border-t-2 border-[#102542]/15 pt-3">
+              <a
+                (click)="menuMovilAbierto.set(false)"
+                routerLink="/mis-boletos"
+                class="tdn-btn-tactile flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0F4C97] px-4 text-xs font-extrabold text-white">
+                <span>Mis Boletas (QR)</span>
+              </a>
+            </div>
           </div>
         }
       </header>
 
-      <main>
-        
-        <!-- 3. Hero Section con Fotografía Oficial del Carrusel [Figma Make 1:1] -->
-        <section class="relative min-h-[680px] overflow-hidden bg-[#193c72] lg:min-h-[720px]">
-          <!-- Imagen de Carrusel con contorno Better-UI -->
+      <main id="contenido-principal" tabindex="-1">
+
+        <!-- 3. Hero Soleado Asimétrico con Boleto Express del Día integrado -->
+        <section id="boletos" class="relative overflow-hidden bg-[#0C3A75] text-white scroll-mt-20">
           <img
             src="/parque-hero.webp"
-            alt="Familias disfrutando del parque de atracciones infantil"
+            alt="Familias disfrutando del carrusel y la rueda de Chicago al atardecer en Territorio de Niños"
+            width="1536"
+            height="1024"
             fetchpriority="high"
             decoding="async"
-            class="absolute inset-0 h-full w-full object-cover object-[62%_center] outline outline-1 -outline-offset-1 outline-black/10" />
+            class="absolute inset-0 h-full w-full object-cover object-[68%_center]" />
 
-          <!-- Degradados de Profundidad Idénticos al Mockup -->
-          <div class="absolute inset-0 bg-gradient-to-r from-[#102d5b] via-[#153767]/85 to-[#153767]/10" aria-hidden="true"></div>
-          <div class="absolute inset-0 bg-gradient-to-t from-[#10274b]/65 via-transparent to-transparent" aria-hidden="true"></div>
-          <div class="absolute -left-16 bottom-16 h-56 w-56 rounded-full border-[45px] border-[#f7c94a]/15 pointer-events-none" aria-hidden="true"></div>
+          <!-- Scrim contenido únicamente detrás del contenido textual para mantener visible el parque soleado -->
+          <div
+            class="absolute inset-0 bg-gradient-to-b from-[#0C3A75]/90 via-[#0C3A75]/72 to-[#0C3A75]/88 lg:bg-gradient-to-r lg:from-[#0C3A75]/95 lg:via-[#0C3A75]/75 lg:to-[#0C3A75]/20"
+            aria-hidden="true"></div>
 
-          <div class="relative mx-auto flex min-h-[680px] max-w-[1440px] items-center px-5 py-16 lg:min-h-[720px] lg:px-8">
-            <div class="max-w-[660px] text-white">
-              <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[.17em] backdrop-blur-sm">
-                <span class="h-2 w-2 rounded-full bg-[#f7c94a]"></span>
-                <span>Diversión para toda la familia</span>
-              </div>
-              <h1 class="font-display text-[50px] font-black leading-[.92] tracking-[-.045em] sm:text-[72px] lg:text-[88px]">
-                Pequeñas<br />aventuras,<br /><span class="text-[#f7c94a]">grandes historias.</span>
-              </h1>
-              <p class="mt-7 max-w-lg text-base leading-relaxed text-white/85 sm:text-lg">
-                Un territorio creado para que los niños exploren, rían y vivan momentos que recordarán para siempre. Compra tus boletas hoy y ahorra tiempo en la entrada.
+          <div class="relative z-10 mx-auto grid max-w-[1360px] items-center gap-8 px-4 pt-10 pb-16 sm:px-6 sm:pt-14 sm:pb-24 lg:grid-cols-[1.08fr_.92fr] lg:gap-10 lg:px-8 lg:pt-16 lg:pb-28">
+
+            <!-- Columna Narrativa -->
+            <div class="max-w-xl">
+              <p class="font-sans text-sm font-extrabold uppercase tracking-wider text-[#FFD23F]">
+                Parque infantil al aire libre · Armenia, Quindío
               </p>
-              <div class="mt-9 flex flex-wrap items-center gap-4">
+              <h1 class="mt-3 font-display text-[40px] font-bold leading-[1.02] tracking-[-0.02em] sm:text-6xl lg:text-[66px] text-white">
+                Pequeñas aventuras, <span class="text-[#FFD23F]">grandes historias.</span>
+              </h1>
+              <p class="mt-5 max-w-lg text-base leading-relaxed text-[#FFF9EE]">
+                Compra tus boletas en línea y recibe tu código QR al instante en pantalla y correo. Al llegar al parque, presenta tu QR directamente al operario de la atracción.
+              </p>
+
+              <div class="mt-7 flex flex-col sm:flex-row sm:items-center gap-3.5">
                 <a
-                  href="#boletos"
-                  class="group inline-flex items-center gap-4 rounded-full bg-[#ff6044] pl-7 pr-6 py-4 text-sm font-black text-white shadow-[0_10px_28px_rgba(255,96,68,.35)] border border-transparent motion-safe:transition-[transform,background-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:bg-[#ff735a] enabled:active:scale-[0.96]">
-                  <span>Comprar boletos</span>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="motion-safe:transition-[transform] duration-150 ease-out group-hover:translate-x-1">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
+                  href="#atracciones"
+                  class="tdn-btn-tactile inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#C9381E] hover:bg-[#A82B14] px-7 py-3.5 text-sm font-extrabold text-white">
+                  Ver atracciones y precios
                 </a>
-                <span class="flex items-center gap-2 text-xs font-bold text-white/80">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-[#f7c94a]">
-                    <path d="m5 12 4 4L19 6" />
-                  </svg>
-                  <span>Entrada inmediata sin filas</span>
+                <a
+                  href="#alquiler-fiestas"
+                  class="inline-flex min-h-[52px] items-center justify-center rounded-2xl border-2 border-[#FFF9EE] bg-[#0C3A75]/75 hover:bg-[#0F4C97] px-6 py-3.5 text-sm font-extrabold text-[#FFF9EE] transition-colors">
+                  Alquiler para fiestas
+                </a>
+              </div>
+
+              <ul class="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold text-[#CBE0FF]">
+                <li class="inline-flex items-center gap-1.5">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" class="text-[#FFD23F] shrink-0" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                  <span>Ingreso directo con código QR</span>
+                </li>
+                <li class="inline-flex items-center gap-1.5">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" class="text-[#FFD23F] shrink-0" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                  <span>1 adulto acompañante entra gratis</span>
+                </li>
+                <li class="inline-flex items-center gap-1.5">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" class="text-[#FFD23F] shrink-0" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                  <span>Frente al Estadio Centenario</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Columna Derecha: Boleto Express del Día (Único configurador rápido) -->
+            <div class="tdn-card-ticket rounded-[28px] bg-[#FFF9EE] text-[#102542] p-5 sm:p-7 min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-dashed border-[#102542]/20">
+                <div>
+                  <span class="block text-xs font-extrabold uppercase tracking-wider text-[#B83118]">Boleto Express del Día</span>
+                  <span class="font-display text-xl sm:text-2xl font-bold text-[#102542]">Compra rápida para hoy</span>
+                </div>
+                <span class="rounded-lg border-2 border-[#102542] bg-[#FFD23F] px-3 py-1 text-xs font-extrabold text-[#102542] tabular-nums">
+                  Hoy · {{ fechaVisitaFormateada() }}
                 </span>
               </div>
-            </div>
-          </div>
 
-          <!-- Barra de 4 Métricas Inferior [Figma Make 1:1 + Datos Reales del Parque] -->
-          <div class="absolute bottom-0 left-0 right-0 mx-auto grid max-w-[1440px] grid-cols-2 border-t border-white/20 bg-[#102d5b]/80 text-white backdrop-blur-md md:grid-cols-4">
-            
-            <div class="flex items-center gap-3 border-r border-t border-white/15 p-4 md:border-t-0 lg:px-8 lg:py-5">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-[#f7c94a]">
-                <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
-              </svg>
-              <span>
-                <b class="block text-[10px] uppercase tracking-widest text-white/55">Horario Hoy</b>
-                <span class="text-xs font-semibold sm:text-sm">10:00 AM – 9:00 PM</span>
-              </span>
-            </div>
-
-            <div class="flex items-center gap-3 border-r border-t border-white/15 p-4 md:border-t-0 lg:px-8 lg:py-5">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-[#f7c94a]">
-                <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" />
-              </svg>
-              <span>
-                <b class="block text-[10px] uppercase tracking-widest text-white/55">Aforo en vivo</b>
-                <span class="text-xs font-semibold sm:text-sm">{{ cuposTotalesLibres() }} cupos libres</span>
-              </span>
-            </div>
-
-            <div class="flex items-center gap-3 border-r border-t border-white/15 p-4 md:border-t-0 lg:px-8 lg:py-5">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-[#f7c94a]">
-                <circle cx="9" cy="9" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 6.5a3 3 0 0 1 0 5.8M17 15a4.5 4.5 0 0 1 3.5 4" />
-              </svg>
-              <span>
-                <b class="block text-[10px] uppercase tracking-widest text-white/55">Diseñado para</b>
-                <span class="text-xs font-semibold sm:text-sm">Niños de 1 a 12 años</span>
-              </span>
-            </div>
-
-            <div class="flex items-center gap-3 border-t border-white/15 p-4 md:border-t-0 lg:px-8 lg:py-5">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="shrink-0 text-[#f7c94a]">
-                <path d="M12 3 4.5 6v5c0 4.6 3.2 8 7.5 10 4.3-2 7.5-5.4 7.5-10V6L12 3Z" /><path d="m8.5 12 2.2 2.2 4.8-5" />
-              </svg>
-              <span>
-                <b class="block text-[10px] uppercase tracking-widest text-white/55">Ingreso ágil</b>
-                <span class="text-xs font-semibold sm:text-sm">Presenta tu QR en entrada</span>
-              </span>
-            </div>
-
-          </div>
-        </section>
-
-        <!-- 4. Sección de Boletos: Split Card [Figma Make 1:1 + Better-UI Radios Concéntricos] -->
-        <section id="boletos" class="relative px-5 py-20 lg:px-8 lg:py-28">
-          <div class="mx-auto max-w-[1240px]">
-            <div class="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-              <div>
-                <p class="mb-3 text-xs font-black uppercase tracking-[.2em] text-[#ff6044]">Tu aventura comienza aquí</p>
-                <h2 class="font-display max-w-xl text-4xl font-black leading-tight tracking-tight sm:text-5xl">
-                  Elige tu entrada<br />y prepárate para jugar
-                </h2>
-              </div>
-              <p class="max-w-sm text-sm leading-relaxed text-[#5f7087]">
-                Compra ahora, recibe tus boletos con código QR en tu pantalla y celular. Llega al parque y entra directo sin hacer filas en taquilla.
-              </p>
-            </div>
-
-            <!-- Split Card Exacta con Radios Concéntricos (outer 28px, inner 16px + padding) -->
-            <div class="grid overflow-hidden rounded-[28px] bg-white shadow-[0_24px_80px_rgba(25,60,114,.12)] border border-transparent lg:grid-cols-[1.25fr_.75fr]">
-              
-              <!-- Lado Izquierdo (Blanco) -->
-              <div class="p-6 sm:p-10 lg:p-12">
-                
-                <!-- Selector Rápido de Atracción Real (Pills con Better-UI active scale) -->
-                <div class="mb-6 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none" role="tablist" aria-label="Atracciones disponibles">
-                  @for (atr of atraccionesReales(); track atr.id) {
-                    <button
-                      type="button"
-                      (click)="seleccionarAtraccionHero(atr)"
-                      role="tab"
-                      [attr.aria-selected]="atraccionHeroSeleccionada()?.id === atr.id"
-                      [class]="atraccionHeroSeleccionada()?.id === atr.id
-                        ? 'bg-[#193c72] text-white shadow-sm'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
-                      class="px-4 py-2 rounded-full text-xs font-bold motion-safe:transition-[background-color,color,transform] duration-150 ease-out shrink-0 enabled:active:scale-[0.96]">
-                      {{ atr.nombre }}
-                    </button>
-                  }
+              @if (tiendaService.cargandoCatalogo() && atraccionesReales().length === 0) {
+                <div role="status" class="my-5 flex items-center gap-3 rounded-xl border-2 border-[#102542]/15 bg-white p-4 text-xs font-bold text-[#435773]">
+                  <span class="inline-block h-4 w-4 shrink-0 rounded-full border-2 border-[#0F4C97] border-t-transparent motion-safe:animate-spin" aria-hidden="true"></span>
+                  <span>Cargando atracciones disponibles…</span>
                 </div>
+              } @else if (tiendaService.errorCatalogo() && atraccionesReales().length === 0) {
+                <div role="alert" class="my-5 flex flex-col gap-3 rounded-xl border-2 border-[#B91C1C] bg-[#FEF2F2] p-4 text-xs text-[#B91C1C] sm:flex-row sm:items-center sm:justify-between">
+                  <span class="font-bold">{{ tiendaService.errorCatalogo() }}</span>
+                  <button
+                    type="button"
+                    (click)="recargarCatalogo()"
+                    class="tdn-btn-tactile min-h-[44px] shrink-0 rounded-xl bg-[#0F4C97] px-4 py-2 text-xs font-extrabold text-white">
+                    Reintentar
+                  </button>
+                </div>
+              }
 
-                <div class="flex items-start justify-between gap-5">
-                  <div>
-                    <div class="flex items-center gap-2 mb-3">
-                      <span class="inline-flex rounded-full bg-[#dff3ef] px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#247d74]">
-                        {{ atraccionHeroSeleccionada()?.tipoAtraccion === 'TEMPORIZADA' ? '⏱️ Por Tiempo' : '🎯 Por Intentos' }}
+              <!-- Selector de atracción en el boleto -->
+              @if (atraccionesReales().length > 0) {
+                <div class="mt-4">
+                  <p class="mb-2 text-xs font-bold text-[#435773]">1. Elige la atracción:</p>
+                  <div class="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-none snap-x snap-mandatory">
+                    @for (atr of atraccionesReales(); track atr.id) {
+                      <button
+                        type="button"
+                        (click)="seleccionarAtraccionHero(atr)"
+                        [attr.aria-pressed]="atraccionHeroSeleccionada()?.id === atr.id"
+                        [class]="atraccionHeroSeleccionada()?.id === atr.id
+                          ? 'bg-[#0F4C97] text-white border-[#102542]'
+                          : 'bg-white text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
+                        class="min-h-[44px] px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
+                        {{ atr.nombre }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <!-- Resumen atracción seleccionada -->
+              <div class="mt-4 flex flex-wrap items-start justify-between gap-3 rounded-2xl border-2 border-[#102542]/15 bg-white p-4">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span class="rounded-md bg-[#E6F0FF] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0F4C97]">
+                      {{ atraccionHeroSeleccionada()?.tipoAtraccion === 'EVENTOS_CAIDAS' ? 'Por intentos' : 'Por tiempo' }}
+                    </span>
+                    @if (atraccionHeroSeleccionada()?.cuposLibres; as cupos) {
+                      <span class="inline-flex items-center gap-1 rounded-md bg-[#E3F6EE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0B6647] tabular-nums">
+                        <span class="h-1.5 w-1.5 rounded-full bg-[#0B6647]" aria-hidden="true"></span>
+                        {{ cupos }} cupos libres
                       </span>
-                      @if (atraccionHeroSeleccionada()?.cuposLibres; as cupos) {
-                        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 border border-emerald-200/60">
-                          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                          {{ cupos }} cupos libres
-                        </span>
-                      }
-                    </div>
-                    <h3 class="font-display text-3xl font-black text-[#152f55]">
-                      {{ atraccionHeroSeleccionada()?.nombre || 'Entrada Aventura' }}
-                    </h3>
-                    <p class="mt-2 text-sm text-[#718096]">
-                      Acceso de juego seguro · Rango de edad: {{ atraccionHeroSeleccionada()?.edadMinima || 1 }} a {{ atraccionHeroSeleccionada()?.edadMaxima || 12 }} años
-                    </p>
+                    }
                   </div>
-                  <div class="text-right shrink-0">
-                    <p class="text-xs text-[#718096]">Desde</p>
-                    <p class="font-display text-3xl font-black text-[#193c72]">
-                      \${{ precioUnitarioHero() | number }}
-                    </p>
-                    <p class="text-[10px] text-[#718096]">por menor</p>
-                  </div>
+                  <h2 class="font-display text-xl sm:text-2xl font-bold text-[#102542] break-words">
+                    {{ atraccionHeroSeleccionada()?.nombre || 'Boleta de atracción' }}
+                  </h2>
+                  <p class="mt-0.5 text-xs font-semibold text-[#435773]">
+                    Edad: {{ atraccionHeroSeleccionada()?.edadMinima || 1 }} a {{ atraccionHeroSeleccionada()?.edadMaxima || 12 }} años
+                  </p>
                 </div>
 
-                <!-- Selector de Minutos/Tarifas en Píldoras -->
-                @if (atraccionHeroSeleccionada(); as atrActual) {
-                  <div class="mt-6 flex flex-wrap gap-2">
+                <div class="text-right shrink-0">
+                  <span class="block text-xs font-bold text-[#435773]">Valor unitario</span>
+                  <span class="font-display text-2xl font-bold text-[#0F4C97] tabular-nums">
+                    \${{ precioUnitarioHero() | number }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Tarifas de la atracción -->
+              @if (atraccionHeroSeleccionada(); as atrActual) {
+                <div class="mt-4">
+                  <p class="mb-2 text-xs font-bold text-[#435773]">2. Elige duración o paquetes:</p>
+                  <div class="grid grid-cols-2 gap-2">
                     @for (t of atrActual.tarifasTiempo; track t.id) {
                       <button
                         type="button"
                         (click)="seleccionarTarifaHero(t)"
+                        [attr.aria-pressed]="tarifaHeroSeleccionada()?.id === t.id"
                         [class]="tarifaHeroSeleccionada()?.id === t.id
-                          ? 'border-[#193c72] bg-[#193c72] text-white shadow-sm'
-                          : 'border-slate-200 hover:border-slate-300 bg-white text-slate-700'"
-                        class="px-3.5 py-2 rounded-xl border text-xs font-bold motion-safe:transition-[background-color,border-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96]">
-                        ⏱️ {{ t.duracionMinutos }} min · \${{ t.precio | number }}
+                          ? 'border-[#102542] bg-[#0F4C97] text-white'
+                          : 'border-[#102542]/20 bg-white text-[#102542] hover:border-[#102542]'"
+                        class="min-h-[44px] px-3 py-2 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
+                        {{ t.duracionMinutos }} min · \${{ t.precio | number }}
                       </button>
                     }
                     @for (e of atrActual.tarifasEvento; track e.id) {
                       <button
                         type="button"
                         (click)="seleccionarTarifaHero(e)"
+                        [attr.aria-pressed]="tarifaHeroSeleccionada()?.id === e.id"
                         [class]="tarifaHeroSeleccionada()?.id === e.id
-                          ? 'border-[#193c72] bg-[#193c72] text-white shadow-sm'
-                          : 'border-slate-200 hover:border-slate-300 bg-white text-slate-700'"
-                        class="px-3.5 py-2 rounded-xl border text-xs font-bold motion-safe:transition-[background-color,border-color,color,transform] duration-150 ease-out enabled:active:scale-[0.96]">
-                        🎯 {{ e.intentos }} caídas/turnos · \${{ e.precio | number }}
+                          ? 'border-[#102542] bg-[#0F4C97] text-white'
+                          : 'border-[#102542]/20 bg-white text-[#102542] hover:border-[#102542]'"
+                        class="min-h-[44px] px-3 py-2 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
+                        {{ e.intentos }} caídas · \${{ e.precio | number }}
                       </button>
                     }
                   </div>
-                }
+                </div>
+              }
 
-                <div class="my-7 h-px bg-[#193c72]/10" aria-hidden="true"></div>
-
-                <!-- 4 Beneficios con Checks -->
-                <div class="grid gap-3 text-sm sm:grid-cols-2">
-                  <span class="flex items-center gap-2.5">
-                    <span class="grid h-6 w-6 place-items-center rounded-full bg-[#fff0e9] text-[#ff6044]">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 4 4L19 6" /></svg>
-                    </span>
-                    <span class="font-medium text-slate-800">Entrada sin filas en taquilla</span>
+              <!-- Cantidad y Total -->
+              <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F5ECDA] p-3.5">
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="disminuirCantidadHero()"
+                    [disabled]="cantidadHero() <= 1"
+                    class="grid h-11 w-11 place-items-center rounded-xl border-2 border-[#102542] bg-white text-base font-black text-[#102542] hover:bg-[#FFD23F] disabled:opacity-40"
+                    aria-label="Restar una boleta">
+                    -
+                  </button>
+                  <span class="min-w-16 text-center tabular-nums">
+                    <b class="font-display text-xl font-bold text-[#102542]">{{ cantidadHero() }}</b>
+                    <span class="ml-1 text-xs font-bold text-[#435773]">{{ cantidadHero() === 1 ? 'boleta' : 'boletas' }}</span>
                   </span>
-                  <span class="flex items-center gap-2.5">
-                    <span class="grid h-6 w-6 place-items-center rounded-full bg-[#fff0e9] text-[#ff6044]">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 4 4L19 6" /></svg>
-                    </span>
-                    <span class="font-medium text-slate-800">Pulsera RFID al llegar</span>
-                  </span>
-                  <span class="flex items-center gap-2.5">
-                    <span class="grid h-6 w-6 place-items-center rounded-full bg-[#fff0e9] text-[#ff6044]">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 4 4L19 6" /></svg>
-                    </span>
-                    <span class="font-medium text-slate-800">Zona de juegos acolchada</span>
-                  </span>
-                  <span class="flex items-center gap-2.5">
-                    <span class="grid h-6 w-6 place-items-center rounded-full bg-[#fff0e9] text-[#ff6044]">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 4 4L19 6" /></svg>
-                    </span>
-                    <span class="font-medium text-slate-800">Acompañante adulto GRATIS</span>
-                  </span>
+                  <button
+                    type="button"
+                    (click)="aumentarCantidadHero()"
+                    [disabled]="cantidadHero() >= 10"
+                    class="grid h-11 w-11 place-items-center rounded-xl border-2 border-[#102542] bg-[#0F4C97] text-base font-black text-white hover:bg-[#0C3A75] disabled:opacity-40"
+                    aria-label="Sumar una boleta">
+                    +
+                  </button>
                 </div>
 
-                <!-- Caja Beige de Fecha de Ingreso y Stepper (Radius concéntrico = 16px) -->
-                <div class="mt-8 flex flex-col gap-4 rounded-2xl bg-[#f6f2e9] p-4 sm:flex-row sm:items-center sm:justify-between border border-transparent">
-                  
-                  <!-- Vigencia del Día -->
-                  <div>
-                    <div class="flex items-center gap-2 text-xs font-bold text-slate-700 mb-1.5">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-[#ff6044]">
-                        <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" />
-                      </svg>
-                      <span>Fecha de ingreso:</span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="px-2.5 py-1 rounded-lg bg-[#193c72] text-white shadow-xs text-xs font-bold">
-                        Hoy ({{ fechaVisitaFormateada() }})
-                      </span>
-                      <span class="text-xs text-slate-600 font-semibold">
-                        · Válido hoy en el parque
-                      </span>
-                    </div>
-                  </div>
-
-                  <!-- Stepper de Boletas -->
-                  <div class="flex items-center justify-between gap-4 rounded-full bg-white p-1.5 shadow-xs border border-slate-200/60">
-                    <button
-                      type="button"
-                      (click)="disminuirCantidadHero()"
-                      [disabled]="cantidadHero() <= 1"
-                      class="grid h-9 w-9 place-items-center rounded-full border border-[#193c72]/15 text-[#193c72] motion-safe:transition-[background-color,color,transform] duration-150 ease-out hover:bg-[#193c72] hover:text-white enabled:active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed"
-                      aria-label="Quitar un boleto">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14" /></svg>
-                    </button>
-                    <span class="min-w-16 text-center select-none">
-                      <b class="text-lg text-slate-900 font-black">{{ cantidadHero() }}</b>
-                      <span class="ml-1 text-xs text-[#718096]">boletos</span>
-                    </span>
-                    <button
-                      type="button"
-                      (click)="aumentarCantidadHero()"
-                      [disabled]="cantidadHero() >= 10"
-                      class="grid h-9 w-9 place-items-center rounded-full bg-[#193c72] text-white motion-safe:transition-[background-color,transform] duration-150 ease-out hover:bg-[#ff6044] enabled:active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed"
-                      aria-label="Agregar un boleto">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" /></svg>
-                    </button>
-                  </div>
-
+                <div class="text-right">
+                  <span class="block text-xs font-bold text-[#435773]">Total (IVA {{ tiendaService.porcentajeImpuesto() }}% incl.)</span>
+                  <span class="font-display text-2xl font-bold text-[#102542] tabular-nums">
+                    \${{ totalHeroCalculado() | number }} COP
+                  </span>
                 </div>
+              </div>
 
-                <!-- Opción de Personalización Avanzada con Modal -->
+              <!-- Acciones -->
+              <div class="mt-4 space-y-2.5">
+                <button
+                  type="button"
+                  (click)="agregarDesdeHero()"
+                  [disabled]="cantidadHero() === 0 || tiendaService.cargandoCatalogo() || atraccionesReales().length === 0"
+                  class="tdn-btn-tactile flex w-full min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#FFD23F] hover:bg-[#F5BE18] px-6 py-3.5 text-sm font-extrabold text-[#102542] disabled:opacity-50">
+                  <span>Agregar y continuar al pago</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </button>
+
                 @if (atraccionHeroSeleccionada(); as atr) {
-                  <div class="mt-4 flex items-center justify-between text-xs text-slate-500 pt-1">
-                    <span>¿Quieres asignar nombre y edad exacta al boleto?</span>
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold text-[#435773]">Acompañante adulto gratis</span>
                     <button
                       type="button"
                       (click)="abrirModalAtraccion(atr)"
-                      class="font-bold text-[#193c72] hover:text-[#ff6044] underline underline-offset-2 motion-safe:transition-[color] duration-150">
-                      Personalizar boleta →
+                      class="min-h-[44px] px-2 font-extrabold text-[#0F4C97] hover:text-[#B83118] underline underline-offset-4">
+                      Asignar nombre del menor
                     </button>
                   </div>
                 }
-
               </div>
-
-              <!-- Lado Derecho: Tu Cesta (Navy) -->
-              <div class="flex flex-col justify-between bg-[#193c72] p-7 text-white sm:p-10 lg:p-12 border border-transparent">
-                <div>
-                  <div class="flex items-center justify-between">
-                    <p class="text-xs font-bold uppercase tracking-[.16em] text-white/60">Tu cesta express</p>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-[#f7c94a]">
-                      <path d="M6 8h12l-1 12H7L6 8Z" /><path d="M9 9V6a3 3 0 0 1 6 0v3" />
-                    </svg>
-                  </div>
-                  <div class="mt-8 flex items-center justify-between border-b border-white/15 pb-4 text-sm">
-                    <div>
-                      <p class="font-bold text-white">{{ atraccionHeroSeleccionada()?.nombre || 'Entrada Aventura' }} × {{ cantidadHero() }}</p>
-                      <p class="text-xs text-white/65 mt-0.5">Ingreso: Hoy ({{ fechaVisitaFormateada() }})</p>
-                    </div>
-                    <span class="font-display font-black text-lg">\${{ subtotalHeroCalculado() | number }}</span>
-                  </div>
-                  <div class="flex items-center justify-between pt-4 pb-2 text-xs text-white/75">
-                    <span>IVA ({{ tiendaService.porcentajeImpuesto() }}%)</span>
-                    <span class="font-mono font-semibold text-white/90">\${{ ivaHeroCalculado() | number }}</span>
-                  </div>
-                  <div class="flex items-center justify-between py-2 text-xs text-white/70">
-                    <span>Acompañante adulto</span>
-                    <span class="text-emerald-400 font-bold uppercase tracking-wider">Gratis</span>
-                  </div>
-                  <div class="flex items-center justify-between pb-4 text-xs text-white/70">
-                    <span>Servicio de taquilla online</span>
-                    <span class="text-emerald-400 font-bold uppercase tracking-wider">Incluido</span>
-                  </div>
-                </div>
-
-                <div>
-                  <div class="mb-6 flex items-end justify-between border-t border-white/15 pt-5">
-                    <span class="font-bold text-white/90">Total a Pagar</span>
-                    <span class="font-display text-4xl font-black text-white">
-                      \${{ totalHeroCalculado() | number }}
-                    </span>
-                  </div>
-
-                  <!-- Botón Principal con Optical Balance (pl-7 pr-6) y Better-UI Active Scale -->
-                  <button
-                    type="button"
-                    (click)="agregarDesdeHero()"
-                    [disabled]="cantidadHero() === 0 || tiendaService.cargandoCatalogo() || atraccionesReales().length === 0"
-                    class="flex w-full items-center justify-between rounded-full bg-[#f7c94a] pl-7 pr-6 py-4 text-sm font-black text-[#193c72] shadow-lg border border-transparent motion-safe:transition-[background-color,transform] duration-150 ease-out hover:bg-white enabled:active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-50">
-                    <span>Continuar al pago</span>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="motion-safe:translate-x-0.5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                  </button>
-
-                  <p class="mt-4 flex items-center justify-center gap-2 text-[10px] text-white/60">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4.5 6v5c0 4.6 3.2 8 7.5 10 4.3-2 7.5-5.4 7.5-10V6L12 3Z" /><path d="m8.5 12 2.2 2.2 4.8-5" /></svg>
-                    <span>Pago cifrado y 100% seguro (Nequi, PSE, Tarjetas)</span>
-                  </p>
-                </div>
-
-              </div>
-
             </div>
+          </div>
+
+          <!-- Onda orgánica separadora hacia Crema Sol (#FFF9EE) -->
+          <div class="pointer-events-none relative z-10 -mb-px w-full overflow-hidden leading-none" aria-hidden="true">
+            <svg viewBox="0 0 1440 72" fill="none" preserveAspectRatio="none" class="block h-9 sm:h-14 w-full">
+              <path d="M0 32C240 72 480 0 720 32C960 64 1200 12 1440 36V72H0V32Z" fill="#FFF9EE" />
+            </svg>
           </div>
         </section>
 
+        <!-- 4. Vitrina Asimétrica de Atracciones (Sin duplicar configurador) -->
         <app-tienda-catalogo-grid
           [atraccionesFiltradas]="atraccionesFiltradas()"
           [totalAtracciones]="totalAtracciones()"
@@ -526,12 +450,46 @@ export type FiltroCategoria = FiltroCategoriaTienda;
           (abrirModal)="abrirModalAtraccion($event)"
           (abrirNormas)="abrirModalNormas($event)" />
 
+        <!-- 5. Mundo Alquiler para Fiestas -->
+        <app-tienda-alquiler-fiestas
+          [paquetes]="tiendaService.paquetesAlquiler()"
+          [cargando]="tiendaService.cargandoAlquileres()"
+          [configPublica]="tiendaService.configPublica()" />
+
       </main>
 
+      <!-- 6. Afiche Miércoles 2x1, Preguntas Frecuentes, Ubicación y Footer -->
       <app-tienda-faq-footer
         [faqs]="faqs()"
         [anioActual]="anioActual"
+        [configPublica]="tiendaService.configPublica()"
         (toggleFaq)="toggleFaq($event)" />
+
+      <!-- Barra Flotante Móvil de Boletera Activa -->
+      @if (tiendaService.totalItems() > 0 && !tiendaService.carritoAbierto()) {
+        <div
+          role="status"
+          aria-live="polite"
+          class="fixed bottom-0 inset-x-0 z-30 md:hidden px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] bg-gradient-to-t from-[#FFF9EE] via-[#FFF9EE]/95 to-transparent pointer-events-none">
+          <button
+            type="button"
+            (click)="tiendaService.abrirCarrito()"
+            class="tdn-btn-tactile pointer-events-auto flex w-full min-h-[54px] items-center justify-between gap-3 rounded-2xl bg-[#0C3A75] text-white ps-4 pe-3.5 py-2.5">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="grid h-8 min-w-8 px-1.5 place-items-center rounded-lg bg-[#FFD23F] text-xs font-black text-[#102542] tabular-nums">
+                {{ tiendaService.totalItems() }}
+              </span>
+              <div class="text-left min-w-0">
+                <span class="block text-[11px] font-bold uppercase tracking-wider text-[#CBE0FF]">Tu Boletera</span>
+                <span class="block text-sm font-black tabular-nums truncate">\${{ tiendaService.totalPagar() | number }} COP</span>
+              </div>
+            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-xl bg-[#C9381E] px-3.5 py-2 text-xs font-extrabold text-white shrink-0">
+              <span>Ver boletera</span>
+            </span>
+          </button>
+        </div>
+      }
 
     </div>
 
@@ -551,7 +509,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
         (comprar)="onComprarDesdeNormas()" />
     }
 
-    <!-- Drawer del Carrito con Checkout Completo -->
+    <!-- Drawer de Tu Boletera con Checkout Completo -->
     @if (tiendaService.carritoAbierto()) {
       <app-carrito-drawer
         (close)="tiendaService.cerrarCarrito()"
@@ -573,7 +531,7 @@ export class TiendaLandingComponent implements OnInit {
   readonly fechaMinima = getLocalDateIso();
   readonly fechaVisita = signal<string>(getLocalDateIso());
 
-  // Estado del Configurador Interactivo de Pases en el Hero / Split Card
+  // Estado del Configurador Express en el Hero
   readonly atraccionHeroSeleccionada = signal<CatalogoAtraccionOnline | null>(null);
   readonly tarifaHeroSeleccionada = signal<TarifaTiempoItem | TarifaEventoItem | null>(null);
   readonly cantidadHero = signal<number>(1);
@@ -586,35 +544,48 @@ export class TiendaLandingComponent implements OnInit {
 
   readonly faqs = signal<FaqItemTienda[]>([
     {
-      pregunta: '¿Desde qué edad pagan los niños?',
-      respuesta: 'Los niños menores de 1 año entran gratis como acompañantes. A partir de 1 año de edad, el menor requiere su boleto para disfrutar de las zonas de juego.',
+      pregunta: '¿Desde qué edad pagan boleta los niños?',
+      respuesta: 'Los bebés menores de 1 año ingresan sin costo como acompañantes. A partir de 1 año de edad, cada niño requiere su boleta según el rango de edad permitido en la atracción.',
       abierto: false
     },
     {
-      pregunta: '¿Qué validez tiene mi boleta online?',
-      respuesta: 'Tu boleta es válida para la fecha de visita seleccionada. Si necesitas asistencia antes de ingresar, comunícate con nuestra taquilla.',
-      abierto: false
-    },
-    {
-      pregunta: '¿Qué incluye el boleto de entrada?',
-      respuesta: 'Cada boleto incluye acceso seguro a la atracción seleccionada, supervisión de operarios certificados, uso de medias antideslizantes requeridas y seguro de cobertura.',
+      pregunta: '¿Cómo ingreso al parque con mi compra en línea?',
+      respuesta: 'Al finalizar la compra verás tus boletas digitales con código QR en pantalla y también en tu correo electrónico. Presenta el código QR al operario de cada atracción para iniciar el turno.',
       abierto: false
     },
     {
       pregunta: '¿El adulto acompañante debe pagar entrada?',
-      respuesta: '¡No! 1 adulto acompañante ingresa totalmente GRATIS por cada menor con boleto válido.',
+      respuesta: 'No. Por cada niño con boleta válida ingresa 1 adulto acompañante sin costo adicional a las zonas perimetrales.',
+      abierto: false
+    },
+    {
+      pregunta: '¿Qué normas de seguridad debo tener en cuenta?',
+      respuesta: 'En inflables, camas elásticas y piscina de pelotas es obligatorio usar medias antideslizantes. No se permite el ingreso con alimentos, bebidas ni objetos en los bolsillos.',
+      abierto: false
+    },
+    {
+      pregunta: '¿Cómo funciona el Miércoles 2×1 y el Mall de Comidas?',
+      respuesta: 'Todos los miércoles tenemos 2×1 en atracciones disponibles y descuentos en nuestro Mall de Comidas. Aplica únicamente para compra presencial en el punto físico frente al Estadio Centenario y está sujeto al clima.',
+      abierto: false
+    },
+    {
+      pregunta: '¿Qué pasa si llueve, siendo un parque al aire libre?',
+      respuesta: 'Nuestras atracciones operan al aire libre frente al Estadio Centenario. En caso de lluvia temporal pausamos la operación por seguridad de los niños y coordinamos la reanudación o reprogramación en taquilla.',
+      abierto: false
+    },
+    {
+      pregunta: '¿Qué incluye el Alquiler para Fiestas y cómo se reserva?',
+      respuesta: 'Cada paquete se reserva en línea desde esta página (pago total o anticipo) e incluye 4 horas de servicio, 1 operario capacitado y transporte gratis dentro de Armenia. Para otros municipios del Quindío el transporte se cotiza aparte.',
       abierto: false
     }
   ]);
 
-  // Solo mostramos atracciones reales activas y disponibles para venta en el parque
   readonly atraccionesReales = computed(() => {
     return this.tiendaService.catalogo().filter((a) => a.estado === 'ACTIVO' && a.disponibleParaCompra !== false);
   });
 
   readonly totalAtracciones = computed(() => this.atraccionesReales().length);
 
-  // Cálculos de Aforo en Vivo
   readonly cuposTotalesLibres = computed(() => {
     const list = this.atraccionesReales();
     if (!list.length) return 0;
@@ -650,7 +621,6 @@ export class TiendaLandingComponent implements OnInit {
     }
   });
 
-  // Cálculo del precio unitario, subtotal, IVA incluido y total para el pase express del Hero / Split Card
   readonly precioUnitarioHero = computed(() => {
     const tarifa = this.tarifaHeroSeleccionada();
     if (tarifa) return tarifa.precio;
@@ -680,6 +650,14 @@ export class TiendaLandingComponent implements OnInit {
 
   ngOnInit(): void {
     this.recargarCatalogo();
+    this.tiendaService
+      .obtenerConfiguracionPublica()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => {} });
+    this.tiendaService
+      .obtenerCatalogoAlquileres()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ error: () => {} });
   }
 
   recargarCatalogo(): void {
@@ -761,7 +739,6 @@ export class TiendaLandingComponent implements OnInit {
     this.tiendaService.abrirCarrito();
   }
 
-  // --- MÉTODOS DE SELECCIÓN EN TARJETAS DE LA VITRINA ---
   seleccionarTarifaEnTarjeta(atraccionId: number, tarifa: TarifaTiempoItem | TarifaEventoItem): void {
     this.tarifasSeleccionadasPorAtraccion.update((map) => ({
       ...map,

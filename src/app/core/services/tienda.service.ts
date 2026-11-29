@@ -7,16 +7,22 @@ import {
   CompraOnlineRequest,
   CompraOnlineResponse,
   ItemCarritoOnline,
+  PaqueteAlquiler,
+  ReservaAlquilerRequest,
+  ReservaAlquilerResponse,
   TarifaEventoItem,
   TarifaTiempoItem,
-  TicketOnline
+  TicketOnline,
+  TiendaConfigPublica
 } from '../models/tienda.model';
+import { CONFIG_PARQUE_DEFAULT } from '../models/configuracion.model';
 import { VentaCalculoService } from './venta-calculo.service';
 
 interface RawCatalogoAtraccionOnline {
   id: number;
   nombre: string;
   descripcion: string;
+  imagenUrl?: string | null;
   tipoAtraccion?: string;
   tipo?: string;
   estado?: string;
@@ -51,6 +57,27 @@ export class TiendaService {
   readonly catalogo = signal<CatalogoAtraccionOnline[]>([]);
   readonly cargandoCatalogo = signal<boolean>(false);
   readonly errorCatalogo = signal<string | null>(null);
+
+  // Signals para configuración pública y catálogo de alquiler para fiestas
+  readonly configPublica = signal<TiendaConfigPublica>({
+    nombreComercial: CONFIG_PARQUE_DEFAULT.nombreComercial,
+    eslogan: CONFIG_PARQUE_DEFAULT.eslogan || 'Inflamos tu Diversión',
+    direccion: CONFIG_PARQUE_DEFAULT.direccion,
+    ciudad: CONFIG_PARQUE_DEFAULT.ciudad,
+    telefono: CONFIG_PARQUE_DEFAULT.telefono,
+    horarioAtencion: CONFIG_PARQUE_DEFAULT.horarioAtencion || 'Lunes a Domingo · 2:00 PM a 9:00 PM',
+    instagramHandle: CONFIG_PARQUE_DEFAULT.instagramHandle || '@_territorio.de.ninos_',
+    facebookHandle: CONFIG_PARQUE_DEFAULT.facebookHandle || 'territorio.de.ninos_',
+    googleMapsUrl: CONFIG_PARQUE_DEFAULT.googleMapsUrl || 'https://maps.google.com/?q=Estadio+Centenario+Armenia+Quindio',
+    promoMiercolesActiva: CONFIG_PARQUE_DEFAULT.promoMiercolesActiva ?? true,
+    promoMiercolesTitulo: CONFIG_PARQUE_DEFAULT.promoMiercolesTitulo || '¡Miércoles 2x1 en todas nuestras atracciones!',
+    promoMiercolesDetalle: CONFIG_PARQUE_DEFAULT.promoMiercolesDetalle || '',
+    porcentajeAnticipoAlquiler: CONFIG_PARQUE_DEFAULT.porcentajeAnticipoAlquiler ?? 50,
+    politicasSeguridad: CONFIG_PARQUE_DEFAULT.politicasSeguridad
+  });
+  readonly paquetesAlquiler = signal<PaqueteAlquiler[]>([]);
+  readonly cargandoAlquileres = signal<boolean>(false);
+  readonly errorAlquileres = signal<string | null>(null);
 
   // Signals reactivos para el carrito
   readonly carrito = signal<ItemCarritoOnline[]>([]);
@@ -108,6 +135,7 @@ export class TiendaService {
             id: raw.id,
             nombre: raw.nombre,
             descripcion: raw.descripcion,
+            imagenUrl: raw.imagenUrl ?? null,
             tipoAtraccion: tipo,
             tipo: tipo,
             estado: raw.estado || 'ACTIVO',
@@ -249,6 +277,58 @@ export class TiendaService {
         }
       })
     );
+  }
+
+  /**
+   * Carga la configuración comercial pública del parque (horarios, ubicación, redes, promo)
+   */
+  obtenerConfiguracionPublica(): Observable<TiendaConfigPublica> {
+    return this.http.get<TiendaConfigPublica>(`${this.baseUrl}/configuracion`).pipe(
+      tap((cfg) => {
+        if (cfg) {
+          this.configPublica.set(cfg);
+        }
+      })
+    );
+  }
+
+  /**
+   * Carga los paquetes activos de Alquiler para Fiestas
+   */
+  obtenerCatalogoAlquileres(): Observable<PaqueteAlquiler[]> {
+    this.cargandoAlquileres.set(true);
+    this.errorAlquileres.set(null);
+    return this.http.get<PaqueteAlquiler[]>(`${this.baseUrl}/alquileres/catalogo`).pipe(
+      tap({
+        next: (paquetes) => {
+          this.paquetesAlquiler.set(paquetes || []);
+          this.cargandoAlquileres.set(false);
+        },
+        error: (err) => {
+          this.errorAlquileres.set(
+            err.error?.detalles || err.error?.mensaje || 'No se pudo cargar el catálogo de alquileres'
+          );
+          this.cargandoAlquileres.set(false);
+        }
+      })
+    );
+  }
+
+  /**
+   * Envía una reserva o solicitud de cotización de alquiler para fiestas
+   */
+  crearReservaAlquiler(req: ReservaAlquilerRequest): Observable<ReservaAlquilerResponse> {
+    return this.http.post<ReservaAlquilerResponse>(`${this.baseUrl}/alquileres/reservar`, req);
+  }
+
+  /**
+   * Consulta una reserva de alquiler por código y documento del cliente
+   */
+  consultarReservaAlquiler(codigoReserva: string, documento: string): Observable<ReservaAlquilerResponse> {
+    const params = new HttpParams()
+      .set('codigoReserva', codigoReserva.trim())
+      .set('documento', documento.trim());
+    return this.http.get<ReservaAlquilerResponse>(`${this.baseUrl}/alquileres/consultar`, { params });
   }
 
   /**

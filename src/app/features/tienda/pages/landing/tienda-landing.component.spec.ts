@@ -6,6 +6,7 @@ import { TiendaLandingComponent } from './tienda-landing.component';
 import { TiendaService } from '../../../../core/services/tienda.service';
 import { CatalogoAtraccionOnline } from '../../../../core/models/tienda.model';
 import { getLocalDateIso } from '../../../../core/utils/date.util';
+import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.util';
 
 describe('TiendaLandingComponent', () => {
   let component: TiendaLandingComponent;
@@ -61,6 +62,24 @@ describe('TiendaLandingComponent', () => {
     const req = httpTesting.expectOne((r) => r.url.endsWith('/tienda/catalogo'));
     expect(req.request.method).toBe('GET');
     req.flush(mockCatalogo);
+    const reqCfg = httpTesting.expectOne((r) => r.url.endsWith('/tienda/configuracion'));
+    reqCfg.flush({
+      nombreComercial: 'Territorio de Niños',
+      eslogan: 'Inflamos tu Diversión',
+      direccion: 'Frente al Estadio Centenario',
+      ciudad: 'Armenia, Quindío',
+      telefono: '+57 318 822 3667',
+      horarioAtencion: 'Lunes a Domingo · 2:00 PM a 9:00 PM',
+      instagramHandle: '@_territorio.de.ninos_',
+      facebookHandle: 'territorio.de.ninos_',
+      googleMapsUrl: 'https://maps.google.com/?q=Estadio+Centenario+Armenia+Quindio',
+      promoMiercolesActiva: true,
+      promoMiercolesTitulo: '¡Miércoles 2x1 en todas nuestras atracciones!',
+      promoMiercolesDetalle: 'Aplica únicamente para consumo en punto físico.',
+      porcentajeAnticipoAlquiler: 50
+    });
+    const reqAlq = httpTesting.expectOne((r) => r.url.endsWith('/tienda/alquileres/catalogo'));
+    reqAlq.flush([]);
     fixture.detectChanges();
   }
 
@@ -221,9 +240,27 @@ describe('TiendaLandingComponent', () => {
     expect(component.fechaVisita()).toBe(fechaLocalEsperada);
     expect(component.fechaVisitaFormateada()).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
 
-    // Verificar paleta de tarjetas Better-UI
-    expect(component.cardColorClass(0)).toContain('bg-[#ff6b47]');
-    expect(component.cardColorClass(1)).toContain('bg-[#28b5a5]');
-    expect(component.cardColorClass(2)).toContain('bg-[#f5c94f]');
+    // Verificar paleta WCAG AA de tarjetas estilo Boletería de Carnaval
+    expect(component.cardColorClass(0)).toContain('bg-[#0F4C97]');
+    expect(component.cardColorClass(1)).toContain('bg-[#C9381E]');
+    expect(component.cardColorClass(2)).toContain('bg-[#FFD23F]');
+  });
+
+  it('debe resolver fotos reales para nombres cortos de atracciones activas', () => {
+    expect(resolverImagenAtraccion('CASTILLO')).toBe('/images/castillo-mickey-mago.webp');
+    expect(resolverImagenAtraccion('PISCINA DE ARENA')).toBe('/images/arenero.webp');
+    expect(resolverImagenAtraccion('TORO')).toBe('/images/toro-mecanico.webp');
+    expect(resolverImagenAtraccion('PISCINA DE PELOTAS')).toBe('/images/piscina-pelotas.webp');
+  });
+
+  it('debe cerrar el modal de normas al presionar la tecla Escape', () => {
+    inicializarConCatalogo();
+    component.abrirModalNormas(mockCatalogo[0]);
+    fixture.detectChanges();
+    expect(component.atraccionNormas()).toEqual(mockCatalogo[0]);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(component.atraccionNormas()).toBeNull();
   });
 });
