@@ -11,6 +11,7 @@ import { CajaService } from '../../../../core/services/caja.service';
 import { ReporteService } from '../../../../core/services/reporte.service';
 import { Atraccion } from '../../../../core/models/atraccion.model';
 import { RotacionAtraccion, PeriodoReporte } from '../../../../core/models/reporte.model';
+import { CopCurrencyPipe } from '../../../../shared/pipes/cop-currency.pipe';
 
 Chart.register(...registerables);
 
@@ -29,7 +30,7 @@ interface ShiftSummary {
   selector: 'app-admin-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, CopCurrencyPipe],
   template: `
     <div class="space-y-5 sm:space-y-6 w-full font-sans">
       <!-- Filtro de período y Título -->
@@ -67,7 +68,7 @@ interface ShiftSummary {
           </div>
           <div class="min-w-0">
             <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">{{ labelVentasPeriodo() }}</p>
-            <p class="text-2xl font-extrabold text-slate-900 tracking-tight leading-tight mt-0.5">\${{ ventasPeriodo().toLocaleString('es-CO') }}</p>
+            <p class="text-2xl font-extrabold text-slate-900 tracking-tight leading-tight mt-0.5">{{ ventasPeriodo() | cop }}</p>
             <p class="text-xs text-slate-400 font-medium mt-1 truncate">
               {{ ventasPeriodo() > 0 ? 'Facturación acumulada' : 'Sin ventas registradas' }}
             </p>
@@ -227,7 +228,7 @@ interface ShiftSummary {
               <p class="text-xs text-slate-400 mt-0.5">Ingresos acumulados en el período</p>
             </div>
             <span class="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded-full px-2.5 py-1 font-mono">
-              \${{ ventasPeriodo().toLocaleString('es-CO') }} COP
+              {{ ventasPeriodo() | cop }} COP
             </span>
           </div>
           <div class="w-full h-48 sm:h-56 relative overflow-hidden">
@@ -307,8 +308,8 @@ interface ShiftSummary {
                       </div>
                     </td>
                     <td class="px-5 py-3.5 text-slate-600 font-mono text-xs">{{ s.apertura }}</td>
-                    <td class="px-5 py-3.5 text-slate-600 font-medium">\${{ s.base.toLocaleString('es-CO') }}</td>
-                    <td class="px-5 py-3.5 font-bold text-slate-800">\${{ s.ventas.toLocaleString('es-CO') }}</td>
+                    <td class="px-5 py-3.5 text-slate-600 font-medium">{{ s.base | cop }}</td>
+                    <td class="px-5 py-3.5 font-bold text-slate-800">{{ s.ventas | cop }}</td>
                     <td class="px-5 py-3.5">
                       <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                         {{ s.tiquetes }} tiquetes

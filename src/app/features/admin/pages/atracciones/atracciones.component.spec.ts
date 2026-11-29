@@ -215,8 +215,10 @@ describe('AtraccionesComponent', () => {
     expect(modal).toBeTruthy();
     expect(modal.textContent).toContain('3 niño(s) jugando');
     expect(modal.textContent).toContain('operario asignado');
+    expect(modal.textContent).toContain('estación con operación activa');
 
     const btnConfirmar = fixture.nativeElement.querySelector('[data-testid="btn-confirmar-estado"]') as HTMLButtonElement;
+    expect(btnConfirmar.textContent).toContain('Confirmar y bloquear ingresos');
     btnConfirmar.click();
 
     const patchReq = httpMock.expectOne(r => r.url.includes('/atracciones/12/estado') && r.method === 'PATCH');
@@ -254,5 +256,24 @@ describe('AtraccionesComponent', () => {
     fixture.detectChanges();
 
     expect(component.atracciones()[0].estado).toBe('ACTIVO');
+  });
+
+  it('debe mostrar exactamente el mismo precio base en vista tarjetas y vista tabla', async () => {
+    fixture.detectChanges();
+    const req = httpMock.expectOne(r => r.url.endsWith('/atracciones'));
+    req.flush([
+      { id: 15, nombre: 'Inflable Arcoíris', tipo: 'TEMPORIZADA', estado: 'ACTIVO', capacidadMaxima: 12, tarifaMinuto: 1000, duracionMinutosBase: 15, tieneOperarioAsignado: true }
+    ]);
+    httpMock.match(r => r.url.includes('/tarifas-')).forEach(tReq => tReq.flush([]));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('$15.000');
+
+    component.viewMode.set('table');
+    fixture.detectChanges();
+
+    const precioTabla = fixture.nativeElement.querySelector('[data-testid="tabla-precio-base"]')?.textContent;
+    expect(precioTabla).toContain('$15.000');
+    expect(fixture.nativeElement.textContent).toContain('Operario asignado');
   });
 });

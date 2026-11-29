@@ -5,6 +5,7 @@ import { Ticket } from '../../../core/models/ticket.model';
 import { ConfiguracionParque, CONFIG_PARQUE_DEFAULT } from '../../../core/models/configuracion.model';
 import { esIngresoDiferido as esIngresoDiferidoUtil, obtenerIngresoTexto } from '../../../core/utils/pos.util';
 import { QrViewerComponent } from '../qr-viewer/qr-viewer.component';
+import { CopCurrencyPipe } from '../../pipes/cop-currency.pipe';
 
 export const BOLETA_DEMO_PREVIEW: Ticket = {
   idTicket: 10842,
@@ -28,7 +29,7 @@ export const BOLETA_DEMO_PREVIEW: Ticket = {
   selector: 'app-ticket-print-template',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, QrViewerComponent],
+  imports: [CommonModule, QrViewerComponent, CopCurrencyPipe],
   template: `
     <div
       data-testid="ticket-print-template-container"
@@ -107,7 +108,7 @@ export const BOLETA_DEMO_PREVIEW: Ticket = {
               <div class="pb-1 border-b border-dotted border-black/30 last:border-b-0 last:pb-0">
                 <div class="flex justify-between font-bold">
                   <span class="uppercase truncate max-w-[160px]">{{ boleta.atraccionNombre }}</span>
-                  <span>\${{ formatearPrecio(boleta.precioUnitario) }}</span>
+                  <span>{{ boleta.precioUnitario | cop }}</span>
                 </div>
                 <div class="flex justify-between text-[9.5px] text-black/80">
                   <span>{{ boleta.modalidadEtiqueta }} · {{ formatearMenor(boleta) }}</span>
@@ -142,24 +143,24 @@ export const BOLETA_DEMO_PREVIEW: Ticket = {
             @if (orden?.subtotal !== undefined && orden?.subtotal !== null) {
               <div class="flex justify-between text-black/80">
                 <span>Subtotal:</span>
-                <span>\${{ formatearPrecio(orden?.subtotal) }}</span>
+                <span>{{ orden?.subtotal | cop }}</span>
               </div>
             }
             @if ((orden?.descuento ?? 0) > 0) {
               <div class="flex justify-between text-black/80">
                 <span>Descuento:</span>
-                <span>-\${{ formatearPrecio(orden?.descuento) }}</span>
+                <span>-{{ orden?.descuento | cop }}</span>
               </div>
             }
             @if (orden?.impuestos !== undefined && orden?.impuestos !== null) {
               <div class="flex justify-between text-black/80">
                 <span>IVA ({{ porcentajeIvaFactura() }}%):</span>
-                <span>\${{ formatearPrecio(orden?.impuestos) }}</span>
+                <span>{{ orden?.impuestos | cop }}</span>
               </div>
             }
             <div class="flex justify-between font-extrabold text-xs pt-1 border-t border-dotted border-black/60">
               <span>TOTAL PAGADO</span>
-              <span>\${{ formatearPrecio(orden?.granTotal) }} COP</span>
+              <span>{{ orden?.granTotal | cop }} COP</span>
             </div>
             <div class="flex justify-between text-black/85 pt-0.5">
               <span>Medio de Pago:</span>
@@ -168,11 +169,11 @@ export const BOLETA_DEMO_PREVIEW: Ticket = {
             @if (orden?.montoRecibido !== undefined && orden?.montoRecibido !== null) {
               <div class="flex justify-between text-black/80">
                 <span>Recibido:</span>
-                <span>\${{ formatearPrecio(orden?.montoRecibido) }}</span>
+                <span>{{ orden?.montoRecibido | cop }}</span>
               </div>
               <div class="flex justify-between font-bold">
                 <span>Cambio:</span>
-                <span>\${{ formatearPrecio(calcularCambioOrden(orden)) }}</span>
+                <span>{{ calcularCambioOrden(orden) | cop }}</span>
               </div>
             }
           </section>
@@ -259,7 +260,7 @@ export const BOLETA_DEMO_PREVIEW: Ticket = {
           <section class="pb-2 mb-2 border-b border-dashed border-black/80 space-y-1" data-testid="print-ticket-atraccion">
             <div class="flex justify-between font-extrabold text-xs">
               <span class="uppercase">{{ boleta.atraccionNombre }}</span>
-              <span data-testid="print-ticket-total">\${{ formatearPrecio(boleta.precioUnitario) }}</span>
+              <span data-testid="print-ticket-total">{{ boleta.precioUnitario | cop }}</span>
             </div>
             <div class="flex justify-between text-[10px] text-black/80">
               <span>Modalidad / Duración:</span>
@@ -282,7 +283,7 @@ export const BOLETA_DEMO_PREVIEW: Ticket = {
             </div>
             <div class="flex justify-between font-extrabold text-xs pt-1 border-t border-dotted border-black/60">
               <span>VALOR BOLETA</span>
-              <span>\${{ formatearPrecio(boleta.precioUnitario) }} COP</span>
+              <span>{{ boleta.precioUnitario | cop }} COP</span>
             </div>
           </section>
 
@@ -610,11 +611,6 @@ export class TicketPrintTemplateComponent {
       return Math.max(0, orden.cambio);
     }
     return Math.max(0, (orden.montoRecibido ?? 0) - (orden.granTotal ?? 0));
-  }
-
-  formatearPrecio(precio?: number | null): string {
-    const val = typeof precio === 'number' && !isNaN(precio) ? precio : 0;
-    return val.toLocaleString('es-CO');
   }
 
   formatearFecha(fecha?: Date | string | null): string {

@@ -6,6 +6,7 @@ import { CajaService } from '../../../../core/services/caja.service';
 import { ReporteService } from '../../../../core/services/reporte.service';
 import { extractInitials } from '../../../../core/utils/initials.util';
 import { getLocalDateIso } from '../../../../core/utils/date.util';
+import { CopCurrencyPipe } from '../../../../shared/pipes/cop-currency.pipe';
 
 export interface TurnoItem {
   id: number;
@@ -29,7 +30,7 @@ export interface TurnoItem {
 @Component({
   selector: 'app-turnos',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CopCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="w-full space-y-5 font-sans">
@@ -175,26 +176,26 @@ export interface TurnoItem {
                     </td>
 
                     <td class="px-4 py-3 text-right whitespace-nowrap font-mono text-slate-600">
-                      \${{ s.base.toLocaleString('es-CO') }}
+                      {{ s.base | cop }}
                     </td>
 
                     <td class="px-4 py-3 text-right whitespace-nowrap font-mono text-slate-700 font-medium">
-                      \${{ (s.efectivo || 0).toLocaleString('es-CO') }}
+                      {{ (s.efectivo || 0) | cop }}
                     </td>
 
                     <td class="px-4 py-3 text-right whitespace-nowrap font-mono text-slate-700 font-medium">
-                      \${{ (s.electronico || 0).toLocaleString('es-CO') }}
+                      {{ (s.electronico || 0) | cop }}
                     </td>
 
                     <td class="px-4 py-3 text-right whitespace-nowrap font-mono font-bold text-slate-900">
-                      \${{ s.ventas.toLocaleString('es-CO') }}
+                      {{ s.ventas | cop }}
                     </td>
 
                     <!-- Columna de Diferencia con Resaltado Rojo si Descuadre (HU-36.10 / CA-03) -->
                     <td class="px-4 py-3 text-right whitespace-nowrap font-mono font-extrabold">
                       @if (s.tieneDescuadre) {
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-red-100 text-red-700 border border-red-300">
-                          {{ (s.diferencia || 0) < 0 ? '-' : ((s.diferencia || 0) > 0 ? '+' : '') }}\${{ Math.abs(s.diferencia || 0).toLocaleString('es-CO') }}
+                          {{ (s.diferencia || 0) < 0 ? '-' : ((s.diferencia || 0) > 0 ? '+' : '') }}{{ Math.abs(s.diferencia || 0) | cop }}
                         </span>
                       } @else {
                         <span class="text-emerald-600 text-xs">$0 (Cuadrado)</span>
@@ -277,13 +278,13 @@ export interface TurnoItem {
               <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
                 <span class="text-[10px] text-slate-400 uppercase font-bold block">Base</span>
                 <span class="text-sm font-black font-mono text-slate-800">
-                  \${{ (turnoSeleccionadoParaAuditoria()?.base || 0).toLocaleString('es-CO') }}
+                  {{ (turnoSeleccionadoParaAuditoria()?.base || 0) | cop }}
                 </span>
               </div>
               <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/60">
                 <span class="text-[10px] text-slate-400 uppercase font-bold block">Ventas</span>
                 <span class="text-sm font-black font-mono text-slate-800">
-                  \${{ (turnoSeleccionadoParaAuditoria()?.ventas || 0).toLocaleString('es-CO') }}
+                  {{ (turnoSeleccionadoParaAuditoria()?.ventas || 0) | cop }}
                 </span>
               </div>
               <div
@@ -291,7 +292,7 @@ export interface TurnoItem {
                 [ngClass]="turnoSeleccionadoParaAuditoria()?.tieneDescuadre ? 'bg-red-50 border-red-200 text-red-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'">
                 <span class="text-[10px] uppercase font-bold block">Diferencia</span>
                 <span class="text-sm font-black font-mono">
-                  \${{ (turnoSeleccionadoParaAuditoria()?.diferencia || 0).toLocaleString('es-CO') }}
+                  {{ (turnoSeleccionadoParaAuditoria()?.diferencia || 0) | cop }}
                 </span>
               </div>
             </div>
@@ -331,7 +332,7 @@ export interface TurnoItem {
                             </span>
                           </td>
                           <td class="p-2.5 text-right font-mono font-extrabold text-slate-900">
-                            \${{ boleta.valor.toLocaleString('es-CO') }}
+                            {{ boleta.valor | cop }}
                           </td>
                         </tr>
                       }

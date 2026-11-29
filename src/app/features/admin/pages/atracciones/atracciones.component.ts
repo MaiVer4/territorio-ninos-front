@@ -12,12 +12,13 @@ import { Atraccion } from '../../../../core/models/atraccion.model';
 import { EstadoAtraccion } from '../../../../core/models/enums';
 import { AtraccionFormComponent } from './atraccion-form.component';
 import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.util';
+import { CopCurrencyPipe } from '../../../../shared/pipes/cop-currency.pipe';
 
 @Component({
   selector: 'app-atracciones',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MatDialogModule],
+  imports: [CommonModule, MatDialogModule, CopCurrencyPipe],
   template: `
     <div class="w-full space-y-5 font-sans">
       <!-- Encabezado y acciones -->
@@ -201,7 +202,7 @@ import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.
                             <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-amber-200 text-[11px] font-bold text-slate-700 shadow-2xs">
                               <span class="text-amber-700">{{ te.intentos }} caídas</span>
                               <span class="text-slate-300">·</span>
-                              <span>\${{ te.precio.toLocaleString('es-CO') }}</span>
+                              <span>{{ te.precio | cop }}</span>
                             </span>
                           }
                         </div>
@@ -211,16 +212,16 @@ import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.
                             <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-blue-200 text-[11px] font-bold text-slate-700 shadow-2xs">
                               <span class="text-blue-700">{{ tt.duracionMinutos }} min</span>
                               <span class="text-slate-300">·</span>
-                              <span>\${{ tt.precio.toLocaleString('es-CO') }}</span>
+                              <span>{{ tt.precio | cop }}</span>
                             </span>
                           }
                         </div>
                       } @else {
                         <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-600">
                           @if (a.tipo === 'EVENTOS_CAIDAS') {
-                            {{ a.caidasLimite || 3 }} caídas · \${{ (a.precio || a.tarifaMinuto || 0).toLocaleString('es-CO') }}
+                            {{ a.caidasLimite || 3 }} caídas · {{ obtenerPrecioBase(a) | cop }}
                           } @else {
-                            {{ a.duracionMinutosBase || a.duracion || 15 }} min · \${{ ((a.precio || a.tarifaMinuto || 0) * (a.duracionMinutosBase || 15)).toLocaleString('es-CO') }}
+                            {{ a.duracionMinutosBase || a.duracion || 15 }} min · {{ obtenerPrecioBase(a) | cop }}
                           }
                         </span>
                       }
@@ -305,12 +306,18 @@ import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.
                             </div>
                             <div>
                               <span class="font-semibold text-slate-800 block">{{ a.nombre }}</span>
-                              @if ((a.ocupacionActiva ?? 0) > 0 || (a.reportesAbiertos ?? 0) > 0) {
-                                <span class="text-[10px] text-slate-500">
-                                  @if ((a.ocupacionActiva ?? 0) > 0) { {{ a.ocupacionActiva }} jugando }
-                                  @if ((a.ocupacionActiva ?? 0) > 0 && (a.reportesAbiertos ?? 0) > 0) { · }
-                                  @if ((a.reportesAbiertos ?? 0) > 0) { {{ a.reportesAbiertos }} reporte(s) }
-                                </span>
+                              @if ((a.ocupacionActiva ?? 0) > 0 || a.tieneOperarioAsignado || (a.reportesAbiertos ?? 0) > 0) {
+                                <div class="flex flex-wrap items-center gap-1 mt-0.5 text-[10px]">
+                                  @if ((a.ocupacionActiva ?? 0) > 0) {
+                                    <span class="px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">{{ a.ocupacionActiva }} jugando</span>
+                                  }
+                                  @if (a.tieneOperarioAsignado) {
+                                    <span class="px-1.5 py-0.5 rounded-full bg-violet-50 text-violet-700 font-semibold">Operario asignado</span>
+                                  }
+                                  @if ((a.reportesAbiertos ?? 0) > 0) {
+                                    <span class="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold">{{ a.reportesAbiertos }} reporte(s)</span>
+                                  }
+                                </div>
                               }
                             </div>
                           </div>
@@ -320,18 +327,22 @@ import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.
                             @if (a.tipo === 'EVENTOS_CAIDAS' && a.tarifasEvento && a.tarifasEvento.length > 0) {
                               @for (te of a.tarifasEvento; track te.id) {
                                 <span class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-xs font-bold text-slate-700">
-                                  {{ te.intentos }} caídas · \${{ te.precio.toLocaleString('es-CO') }}
+                                  {{ te.intentos }} caídas · {{ te.precio | cop }}
                                 </span>
                               }
                             } @else if (a.tarifasTiempo && a.tarifasTiempo.length > 0) {
                               @for (tt of a.tarifasTiempo; track tt.id) {
                                 <span class="px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-xs font-bold text-slate-700">
-                                  {{ tt.duracionMinutos }} min · \${{ tt.precio.toLocaleString('es-CO') }}
+                                  {{ tt.duracionMinutos }} min · {{ tt.precio | cop }}
                                 </span>
                               }
                             } @else {
-                              <span class="text-xs font-semibold text-slate-600">
-                                \${{ (a.precio || a.tarifaMinuto || 0).toLocaleString('es-CO') }}
+                              <span data-testid="tabla-precio-base" class="text-xs font-semibold text-slate-600">
+                                @if (a.tipo === 'EVENTOS_CAIDAS') {
+                                  {{ a.caidasLimite || 3 }} caídas · {{ obtenerPrecioBase(a) | cop }}
+                                } @else {
+                                  {{ a.duracionMinutosBase || a.duracion || 15 }} min · {{ obtenerPrecioBase(a) | cop }}
+                                }
                               </span>
                             }
                           </div>
@@ -414,15 +425,19 @@ import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.
       @if (confirmacionPendiente(); as conf) {
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-2xs p-4"
           data-testid="modal-confirmar-estado">
-          <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+          <div class="bg-white rounded-2xl shadow-2xl border max-w-md w-full p-5 space-y-4"
+            [ngClass]="esDesactivacionAltoImpacto(conf) ? 'border-rose-200' : 'border-slate-200'">
             <div class="flex items-start gap-3">
-              <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                [ngClass]="esDesactivacionAltoImpacto(conf) ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"/>
                 </svg>
               </div>
               <div>
-                <h3 class="text-base font-bold text-slate-800">Confirmar cambio de estado</h3>
+                <h3 class="text-base font-bold text-slate-800">
+                  {{ esDesactivacionAltoImpacto(conf) ? 'Atención: estación con operación activa' : 'Confirmar cambio de estado' }}
+                </h3>
                 <p class="text-xs text-slate-500 mt-0.5">
                   {{ conf.atraccion.nombre }}:
                   <strong>{{ getEstadoLabel(conf.atraccion.estado) }}</strong> → <strong>{{ getEstadoLabel(conf.nuevoEstado) }}</strong>
@@ -430,10 +445,13 @@ import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.
               </div>
             </div>
 
-            <ul class="space-y-2 bg-amber-50/70 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+            <ul class="space-y-2 border rounded-xl p-3 text-xs"
+              [ngClass]="esDesactivacionAltoImpacto(conf)
+                ? 'bg-rose-50/80 border-rose-200 text-rose-900'
+                : 'bg-amber-50/70 border-amber-200 text-amber-900'">
               @for (adv of conf.advertencias; track adv) {
                 <li class="flex items-start gap-2">
-                  <span class="font-bold text-amber-600">•</span>
+                  <span class="font-bold" [ngClass]="esDesactivacionAltoImpacto(conf) ? 'text-rose-600' : 'text-amber-600'">•</span>
                   <span>{{ adv }}</span>
                 </li>
               }
@@ -452,8 +470,10 @@ import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.
                 data-testid="btn-confirmar-estado"
                 (click)="confirmarCambioEstado()"
                 class="px-4 py-2 rounded-xl text-xs font-bold text-white transition cursor-pointer"
-                [ngClass]="conf.nuevoEstado === 'ACTIVO' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-600 hover:bg-amber-700'">
-                Confirmar cambio
+                [ngClass]="conf.nuevoEstado === 'ACTIVO'
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : (esDesactivacionAltoImpacto(conf) ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700')">
+                {{ esDesactivacionAltoImpacto(conf) ? 'Confirmar y bloquear ingresos' : 'Confirmar cambio' }}
               </button>
             </div>
           </div>
@@ -535,6 +555,21 @@ export class AtraccionesComponent implements OnInit {
   getFiltroActualLabel(): string {
     const filtro = this.filtroEstado();
     return filtro === 'TODAS' ? 'Todas' : this.getEstadoLabel(filtro);
+  }
+
+  obtenerPrecioBase(atraccion: Atraccion): number {
+    const tarifaBase = atraccion.precio || atraccion.tarifaMinuto || 0;
+    if (atraccion.tipo === 'EVENTOS_CAIDAS') {
+      return tarifaBase;
+    }
+    return tarifaBase * (atraccion.duracionMinutosBase || 15);
+  }
+
+  esDesactivacionAltoImpacto(conf: { atraccion: Atraccion; nuevoEstado: EstadoAtraccion }): boolean {
+    return (
+      conf.nuevoEstado !== 'ACTIVO' &&
+      (Boolean(conf.atraccion.tieneOperarioAsignado) || (conf.atraccion.ocupacionActiva ?? 0) > 0)
+    );
   }
 
   getEstadoLabel(estado?: EstadoAtraccion): string {
