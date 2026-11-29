@@ -1,5 +1,5 @@
 # Contratos de API REST, Seguridad y WebSocket
-> Fuente de verdad: `src/main/java/com/software/territoriodeninos/controller/*Controller.java`, `*Api.java`, `dto/*.java`, `config/SecurityConfig.java`, `config/WebSocketConfig.java`, `exception/GlobalExceptionHandler.java`. Última sincronización: 2026-11-23 (commit be65dc2).
+> Fuente de verdad: `src/main/java/com/software/territoriodeninos/controller/*Controller.java`, `*Api.java`, `dto/*.java`, `config/SecurityConfig.java`, `config/WebSocketConfig.java`, `exception/GlobalExceptionHandler.java`. Última sincronización: 2026-11-29 (commit 7d2740b).
 
 ## 1. Configuración Global, Seguridad y Errores
 - **Context Path del Servidor:** `/territorioninos` (`server.port=8080`). Todas las rutas de controladores empiezan con `/api/...`, por lo que la URL completa en local es `http://localhost:8080/territorioninos/api/...`.
@@ -75,11 +75,11 @@
 | Método | Ruta (incluye alias) | Rol | Request | Response | Notas |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/atracciones` | `ADMIN` | `AtraccionRequestDTO` | `201 AtraccionResponseDTO` | `409` si nombre duplicado. |
-| `GET` | `/api/atracciones` | `ADMIN, TAQ, COORD` | — | `200 List<AtraccionResponseDTO>` | Excluye `INACTIVO`. Incluye `ocupacionActiva` calculada en tiempo real. |
+| `GET` | `/api/atracciones` | `ADMIN, TAQ, COORD` | Query `?incluirInactivas=false` | `200 List<AtraccionResponseDTO>` | Por defecto excluye `INACTIVO`; con `?incluirInactivas=true` (solo `ADMIN`, `403` otros roles) incluye todos los estados. Incluye `ocupacionActiva`, `tieneOperarioAsignado` y `reportesAbiertos`. |
 | `GET` | `/api/atracciones/activas` | `TODOS` | — | `200 List<AtraccionResponseDTO>` | Solo `estado == ACTIVO`. |
 | `GET` | `/api/atracciones/{id}` | `TODOS` | Path `id` | `200 AtraccionResponseDTO` | |
 | `PUT` | `/api/atracciones/{id}` | `ADMIN` | `AtraccionRequestDTO` | `200 AtraccionResponseDTO` | |
-| `PATCH` | `/api/atracciones/{id}/estado` | `ADMIN, COORD` | Query `?estado=` | `200 AtraccionResponseDTO` | `ACTIVO`, `INACTIVO`, `MANTENIMIENTO`, `FUERA_DE_SERVICIO`. `COORD` solo puede alternar `ACTIVO` <-> `FUERA_DE_SERVICIO` (`403` en `INACTIVO`/`MANTENIMIENTO`). Difunde WS `ESTADO_ATRACCION_CAMBIADO` tras commit. |
+| `PATCH` | `/api/atracciones/{id}/estado` | `ADMIN, COORD` | Query `?estado=` | `200 AtraccionResponseDTO` | `ACTIVO`, `INACTIVO`, `MANTENIMIENTO`, `FUERA_DE_SERVICIO`. `ADMIN` puede cambiar entre los 4 estados de inmediato (aun con operarios o sesiones activas); `COORD` solo `ACTIVO` <-> `FUERA_DE_SERVICIO` (`403` en `INACTIVO`/`MANTENIMIENTO`). Difunde WS `ESTADO_ATRACCION_CAMBIADO` tras commit. |
 | `DELETE` | `/api/atracciones/{id}` | `ADMIN` | Path `id` | `204 No Content` | Bloquea si tiene ventas/sesiones históricas. |
 | `POST` | `/api/tarifas-tiempo` (o `/api/rates`) | `ADMIN` | `TarifaTiempoRequestDTO` | `201 TarifaTiempoResponseDTO` | `409` si `(atraccionId, duracionMinutos)` ya existe. |
 | `GET` | `/api/tarifas-tiempo/atraccion/{atraccionId}` (o `/attraction/{atraccionId}`) | `TODOS` | Path `atraccionId` | `200 List<TarifaTiempoResponseDTO>` | |
@@ -175,12 +175,26 @@
 | `GET` | `/api/reportes-atraccion/{id}` | `COORD, ADMIN` | Path `id` | `200 ReporteAtraccionResponseDTO` | |
 | `PATCH` | `/api/reportes-atraccion/{id}/estado` | `COORD, ADMIN` | `ReporteAtraccionEstadoDTO` | `200 ReporteAtraccionResponseDTO` | Actualiza a `EN_PROCESO`/`RESUELTO`; permite reactivar la atracción al resolver (`409` si `reactivarAtraccion=true` y existen otros reportes sin resolver en la atracción). |
 
-### 2.13 Tienda Pública Online (`TiendaPublicaController` — `/api/tienda`)
+### 2.13 Tienda Pública Online (`TiendaPublicaController` y `AlquilerPublicoController` — `/api/tienda`)
 | Método | Ruta | Rol | Request | Response | Notas / Errores |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/tienda/catalogo` | PÚBLICO | — | `200 List<CatalogoAtraccionOnlineDTO>` | Retorna solo atracciones `ACTIVO` (queries batch sin N+1) con tarifas vigentes, cupos libres, ocupación, próximo ingreso estimado y `porcentajeImpuesto` configurado. |
-| `POST` | `/api/tienda/comprar` | PÚBLICO | `CompraOnlineRequestDTO` | `201 CompraOnlineResponseDTO` | Checkout invitado con honeypot, política unificada de **IVA incluido**, validación estricta de pertenencia/vigencia de tarifa, métodos online permitidos y límites de cantidad; no sobrescribe PII de clientes existentes; emite boletas `PAGADO` y envía correo asíncrono tras commit. |
+| `GET` | `/api/tienda/catalogo` | PÚBLICO | — | `200 List<CatalogoAtraccionOnlineDTO>` | Delegado a `TiendaCatalogoService`; retorna solo atracciones `ACTIVO` (queries batch sin N+1) con tarifas vigentes, cupos libres, ocupación, próximo ingreso estimado y `porcentajeImpuesto` configurado. |
+| `POST` | `/api/tienda/comprar` | PÚBLICO | `CompraOnlineRequestDTO` + header `Idempotency-Key` (opc.) | `201 CompraOnlineResponseDTO` | Checkout invitado con honeypot, política unificada de **IVA incluido**, validación estricta de pertenencia/vigencia de tarifa, `MetodoPago.esHabilitadoOnline`, rate limit `429` y límites de cantidad. Con `pagoSimuladoHabilitado=false` queda `PENDIENTE` hasta webhook HMAC. |
 | `GET` | `/api/tienda/mis-boletos` | PÚBLICO | Query `?documento=` (`identificador`) + `?correo=` o `?codigoOrden=` | `200 List<TicketOnlineDTO>` | Exige verificación en dos factores (documento + correo o código de orden) y retorna boletas activas (`PAGADO`, `EN_USO`, `PAUSADO`) del día con modalidad real resuelta en batch. |
+| `GET` | `/api/tienda/configuracion` | PÚBLICO | — | `200 TiendaConfigPublicaDTO` | Atendido por `AlquilerPublicoController`; devuelve información comercial pública (horarios, Estadio Centenario, teléfono, redes, promo Miércoles 2x1 y % de anticipo). |
+| `GET` | `/api/tienda/alquileres/catalogo` | PÚBLICO | — | `200 List<PaqueteAlquilerDTO>` | Atendido por `AlquilerPublicoController`; lista paquetes activos de Alquiler para Fiestas ordenados por `ordenVisual`. |
+| `POST` | `/api/tienda/alquileres/reservar` | PÚBLICO | `ReservaAlquilerRequestDTO` + header `Idempotency-Key` (opc., ≤100) | `201 ReservaAlquilerResponseDTO` | Atendido por `AlquilerPublicoController`; valida `horaInicio` (`HH:mm`), rate limit `429`, idempotencia por `Idempotency-Key`, cálculo en servidor (`pagoSimuladoHabilitado=false` en prod → `montoPagado=0.00`, `estado=PENDIENTE`), `horasAdicionales > 0` marca `requiereCotizacionItems`, transporte y correo tras commit. |
+| `GET` | `/api/tienda/alquileres/consultar` | PÚBLICO | `?codigoReserva=&documento=` | `200 ReservaAlquilerResponseDTO` | Atendido por `AlquilerPublicoController` con rate limit `429`; valida parámetros obligatorios (`400 ReglaNegocioException`) y retorna desglose de reserva. |
+
+### 2.14 Administración Tienda y Alquileres (`AlquilerAdminController` — `/api/admin/alquileres`)
+| Método | Ruta | Rol | Request | Response | Notas |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/api/admin/alquileres/paquetes` | `ADMIN` | Query `?page=&size=` (opc.) | `200 List<PaqueteAlquilerDTO>` | Lista paquetes de alquiler (activos e inactivos) con cabecera `X-Total-Count` y paginación compatible vía `PaginacionUtil`. |
+| `POST` | `/api/admin/alquileres/paquetes` | `ADMIN` | `PaqueteAlquilerRequestDTO` | `201 PaqueteAlquilerDTO` | Crea un nuevo paquete (`ImagenUrlValidator` en `imagenUrl`, `409` si código duplicado). |
+| `PUT` | `/api/admin/alquileres/paquetes/{id}` | `ADMIN` | `PaqueteAlquilerRequestDTO` | `200 PaqueteAlquilerDTO` | Edita un paquete existente validando `imagenUrl` con `ImagenUrlValidator`. |
+| `PATCH` | `/api/admin/alquileres/paquetes/{id}/activo` | `ADMIN` | Query `?activo=` | `200 PaqueteAlquilerDTO` | Activa o desactiva un paquete en el catálogo público. |
+| `GET` | `/api/admin/alquileres/reservas` | `ADMIN` | Query `?estado=&page=&size=` (opc.) | `200 List<ReservaAlquilerResponseDTO>` | Lista reservas de fiestas ordenadas por fecha descendente con cabecera `X-Total-Count` y paginación compatible vía `PaginacionUtil`. |
+| `PATCH` | `/api/admin/alquileres/reservas/{id}` | `ADMIN` | `ReservaAlquilerAdminUpdateDTO` | `200 ReservaAlquilerResponseDTO` | Actualiza estado, total estimado/pagado (recalculando saldo) y notas internas; bloquea (`409 ConflictoException`) reservas terminales `CANCELADA` o `FINALIZADA`. |
 
 ---
 
@@ -191,7 +205,7 @@
   - `CompraOnlineRequestDTO`: `{ documentoAdulto, nombreAdulto, telefonoAdulto, correoAdulto, metodoPago, codigoReferenciaPago, items: List<ItemCompraOnlineDTO>, website: String (honeypot) }`
   - `ItemCompraOnlineDTO`: `{ atraccionId, tipoTarifa, tarifaTiempoId, tarifaEventoId, duracionMinutos, cantidad, nombreMenor, edadMenor, documentoMenor }`
   - `TicketOnlineDTO`: `{ uuidCodigo, codigoCorto, nombreAtraccion, tipoAtraccion, tipoTarifa, duracionMinutos, intentosTotales, intentosRestantes, nombreMenor, estadoTicket, fechaEmision, horaIngresoEstimada, ingresoTexto }`
-  - `CompraOnlineResponseDTO`: `{ ventaId, codigoOrden, fechaVenta, montoTotal, subtotal, impuestos, metodoPago, canalVenta, clienteNombre, clienteDocumento, boletas: List<TicketOnlineDTO>, mensaje }`
+  - `CompraOnlineResponseDTO`: `{ ventaId, codigoOrden, fechaCompra, montoTotal, subtotal, impuestos, metodoPago, canalVenta, clienteNombreCompleto, clienteDocumento, estadoVenta, tickets: List<TicketOnlineDTO>, boletas, mensaje }`
 
 > Los alias (`@JsonAlias` en entrada y `@JsonProperty` adicionales en salida) existen para compatibilidad directa con `territorio-front`. **No eliminarlos.**
 
@@ -209,7 +223,7 @@
   - `ClienteResponseDTO`: `{ id, idCliente (alias), numeroDocumento, documento (alias), nombres, apellidos, nombreCompleto (calculado), telefono, correo, email (alias), fechaRegistro, menores: List<MenorDTO> }`
   - `MenorDTO`: `{ id (@JsonAlias("idMenor","id_menor")), idMenor (alias), numeroDocumento (@JsonAlias("documento","doc")), nombreCompleto (@JsonAlias("nombre")), fechaNacimiento (@JsonAlias("fechaNac")), edad (1..17) }`
 - **Atracciones, Tarifas y Asignaciones:**
-  - `AtraccionRequestDTO` / `AtraccionResponseDTO`: `{ id, nombre, descripcion, tarifaMinuto, estado, tipo (TipoAtraccion), capacidadMaxima, duracionMinutosBase, toleranciaMinutos, caidasLimite, edadMinima, edadMaxima, ocupacionActiva, fechaCreacion }`
+  - `AtraccionRequestDTO` / `AtraccionResponseDTO`: `{ id, nombre, descripcion, tarifaMinuto, estado, tipo (TipoAtraccion), capacidadMaxima, duracionMinutosBase, toleranciaMinutos, caidasLimite, edadMinima, edadMaxima, ocupacionActiva, tieneOperarioAsignado, reportesAbiertos, fechaCreacion }`
   - `CatalogoAtraccionVentaDTO`: `{ id, nombre, descripcion, tipo, estado, tarifaMinuto, duracionMinutosBase, toleranciaMinutos, caidasLimite, capacidadMaxima, ocupacionActual, ninosActivos (alias), aforoDisponible, tieneCupo (calculado), tieneOperarioAsignado, tarifasTiempo, tarifasEvento, horaProximoIngreso, ingresoTexto }`
   - `TarifaTiempoRequestDTO` / `ResponseDTO`: `{ id, atraccionId, nombreAtraccion, duracionMinutos (@JsonAlias("minutos")), precio, activo (@JsonAlias("vigente")), fechaCreacion }`
   - `TarifaEventoRequestDTO` / `ResponseDTO`: `{ id, atraccionId, nombreAtraccion, intentos, precio, activo (@JsonAlias("vigente")), fechaCreacion }`
@@ -236,3 +250,11 @@
   - `SesionJuegoResponseDTO`: `{ sesionId, ticketUuid, atraccionId, atraccionNombre, menorId, menorNombre, menorEdad, acudienteNombre, acudienteTelefono, acudienteDocumento, operarioNombre, operarioCorreo, horaInicio, horaFin, duracionSegundos, segundosRestantes, tiempoRestantePausa, fechaPausa, estadoSesion, segundosExceso, intentosTotales, intentosRestantes, alertaPreExpiracion, tiempoExpirado }`
   - `RotacionAtraccionDTO`: `{ atraccionId, nombreAtraccion, nombre (alias), tipoAtraccion, tipo (alias), capacidadMaxima, cantidadTotalUsos, volumenVisitas (alias), ingresosBrutos, tiempoPromedioMinutos, porcentajeOcupacion, ocupacionPromedioPorcentaje (alias), horaMayorAfluencia }`
   - `ReporteGraficosDTO`: `{ ventasPorHora: List<VentaPorHoraDTO>, evolucionSemanal: List<EvolucionSemanalDTO>, evolucionMensual: List<EvolucionMensualDTO> }` (`EvolucionMensualDTO = { etiquetaSemana, ingresosCop }`)
+
+## 4. Remediación Fases 1–5 (2026-11-26)
+- **Paginación opcional (compatible):** `page` (≥0) y `size` (1–200) en `GET /api/tickets/buscar`, `GET /api/turnos`, `GET /api/reportes/turnos`, `GET /api/reportes/rotacion-atracciones`, `GET /api/usuarios`, `GET /api/usuarios/rol/{rol}`, `GET /api/reportes-atraccion`, `GET /api/asignaciones/activas`, `/atraccion/{id}/activas`, `/operario/{id}/historial`. Sin parámetros → lista completa. Siempre responde cabecera `X-Total-Count`; con paginación además `X-Page-Number`, `X-Page-Size` (`util/PaginacionUtil`).
+- **Búsqueda por documento** (`/api/tickets/buscar`, `/api/auditoria/tickets/{criterio}`) acotada a los 200 tickets más recientes.
+- **Tienda pública:** cabecera `Idempotency-Key` (≤100), rate limit → HTTP `429`; con `app.tienda.pago-simulado-habilitado=false` la compra queda `PENDIENTE` y se confirma por `POST /api/tienda/pagos/webhook` con firma HMAC-SHA256.
+- **Seguridad:** CORS/WS centralizado (`CorsOriginsResolver`), cabeceras expuestas en CORS (`X-Total-Count`, `X-Page-Number`, `X-Page-Size`), Swagger desactivado salvo `SWAGGER_ENABLED`/perfil `dev`, STOMP deny-by-default.
+- **Tienda pública configuración y alquileres:** `GET /api/tienda/configuracion` (`TiendaConfigPublicaDTO`), `GET /api/tienda/alquileres/catalogo`, `POST /api/tienda/alquileres/reservar`, `GET /api/tienda/alquileres/consultar`.
+- **Administración de alquileres (`AlquilerAdminController`, `ADMINISTRADOR`):** `GET/POST/PUT /api/admin/alquileres/paquetes`, `PATCH /api/admin/alquileres/paquetes/{id}/activo`, `GET /api/admin/alquileres/reservas`, `PATCH /api/admin/alquileres/reservas/{id}`.
