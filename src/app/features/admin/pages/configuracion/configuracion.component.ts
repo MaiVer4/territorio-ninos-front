@@ -7,29 +7,51 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { PrintService } from '../../../../core/services/print.service';
 import { ConfiguracionParque } from '../../../../core/models/configuracion.model';
 import { TicketPreviewComponent } from './ticket-preview.component';
+import { TiendaAdminPanelComponent } from './tienda-admin-panel.component';
 
 @Component({
   selector: 'app-configuracion',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, ReactiveFormsModule, TicketPreviewComponent],
+  imports: [CommonModule, ReactiveFormsModule, TicketPreviewComponent, TiendaAdminPanelComponent],
   template: `
     <div class="w-full space-y-5 font-sans">
-      <!-- Encabezado -->
+      <!-- Encabezado con Pestañas Unificadas -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="font-bold text-slate-800 text-lg">Parámetros del Parque y Boletas Térmicas</h2>
-          <p class="text-xs text-slate-400 mt-0.5">Configuración institucional e impresión de boletas para taquilla</p>
+          <h2 class="font-bold text-slate-800 text-lg">Parámetros del Parque, Boletas y Tienda Online</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Gestiona la información institucional del parque y los paquetes/reservas de la tienda online</p>
         </div>
 
-        <button (click)="onSubmit()" [disabled]="form.invalid || saving()"
-          class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer self-start sm:self-auto">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-          </svg>
-          {{ saving() ? 'Guardando cambios...' : 'Guardar Configuración' }}
-        </button>
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <div class="inline-flex rounded-xl bg-slate-100 p-1">
+            <button type="button" (click)="tabActivo.set('parque')"
+              [class]="tabActivo() === 'parque' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
+              Información del Parque
+            </button>
+            <button type="button" (click)="tabActivo.set('tienda')"
+              [class]="tabActivo() === 'tienda' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">
+              Tienda Online y Alquileres
+            </button>
+          </div>
+
+          @if (tabActivo() === 'parque') {
+            <button (click)="onSubmit()" [disabled]="form.invalid || saving()"
+              class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow-xs disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+              </svg>
+              {{ saving() ? 'Guardando cambios...' : 'Guardar Configuración' }}
+            </button>
+          }
+        </div>
       </div>
+
+      @if (tabActivo() === 'tienda') {
+        <app-tienda-admin-panel />
+      } @else {
 
       <!-- Layout 2 Columnas: Formulario + Live Preview -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -87,7 +109,7 @@ import { TicketPreviewComponent } from './ticket-preview.component';
                   <label class="block text-xs font-semibold text-slate-700 mb-1">
                     Teléfono de contacto <span class="text-red-500">*</span>
                   </label>
-                  <input type="text" formControlName="telefono" placeholder="+57 310 456 7890"
+                  <input type="text" formControlName="telefono" placeholder="+57 318 822 3667"
                     class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
                   @if (form.get('telefono')?.touched && form.get('telefono')?.invalid) {
                     <p class="text-[10px] text-red-500 mt-1">El teléfono de contacto es obligatorio.</p>
@@ -101,7 +123,7 @@ import { TicketPreviewComponent } from './ticket-preview.component';
                   <label class="block text-xs font-semibold text-slate-700 mb-1">
                     Dirección física <span class="text-red-500">*</span>
                   </label>
-                  <input type="text" formControlName="direccion" placeholder="Av. Bolívar # 14N-55"
+                  <input type="text" formControlName="direccion" placeholder="Frente al Estadio Centenario"
                     class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
                   @if (form.get('direccion')?.touched && form.get('direccion')?.invalid) {
                     <p class="text-[10px] text-red-500 mt-1">La dirección es obligatoria.</p>
@@ -272,6 +294,67 @@ import { TicketPreviewComponent } from './ticket-preview.component';
                 }
               </div>
             </div>
+
+            <!-- Tarjeta 4: Identidad Pública, Redes y Tienda Online -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 space-y-4">
+              <div class="border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-slate-800 text-sm">Identidad Pública, Promociones y Alquiler Online</h3>
+                <p class="text-[11px] text-slate-400">Datos visibles en la landing pública "/" y reglas de anticipo para reservas</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Eslogan oficial</label>
+                  <input type="text" formControlName="eslogan"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Horario de atención público</label>
+                  <input type="text" formControlName="horarioAtencion"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Instagram</label>
+                  <input type="text" formControlName="instagramHandle"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Facebook</label>
+                  <input type="text" formControlName="facebookHandle"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">URL Google Maps</label>
+                  <input type="text" formControlName="googleMapsUrl"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">% Anticipo Alquiler Online (10–100%)</label>
+                  <input type="number" min="10" max="100" formControlName="porcentajeAnticipoAlquiler"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800" />
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input type="checkbox" formControlName="promoMiercolesActiva" class="w-4 h-4 rounded border-slate-300 text-blue-600" />
+                  <span>Mostrar Banner Promocional Miércoles 2x1 en la landing "/"</span>
+                </label>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Título promoción</label>
+                  <input type="text" formControlName="promoMiercolesTitulo"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Detalle y restricciones</label>
+                  <textarea rows="2" formControlName="promoMiercolesDetalle"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800"></textarea>
+                </div>
+              </div>
+            </div>
           </form>
         </div>
 
@@ -288,6 +371,7 @@ import { TicketPreviewComponent } from './ticket-preview.component';
         </div>
 
       </div>
+      }
     </div>
   `
 })
@@ -299,6 +383,7 @@ export class ConfiguracionComponent implements OnInit {
 
   private destroyRef = inject(DestroyRef);
 
+  tabActivo = signal<'parque' | 'tienda'>('parque');
   saving = signal(false);
   private pieTicketLegalActual?: string;
 
@@ -307,8 +392,8 @@ export class ConfiguracionComponent implements OnInit {
     nombreComercial: ['Territorio de Niños', Validators.required],
     razonSocial: ['Territorio de Niños S.A.S.', Validators.required],
     nit: ['901.458.789-2', Validators.required],
-    direccion: ['Av. Bolívar # 14N-55', Validators.required],
-    telefono: ['+57 310 456 7890', Validators.required],
+    direccion: ['Frente al Estadio Centenario', Validators.required],
+    telefono: ['+57 318 822 3667', Validators.required],
     ciudad: ['Armenia, Quindío', Validators.required],
     politicasSeguridad: [
       'Uso obligatorio de medias antideslizantes.\nProhibido el ingreso de alimentos y bebidas.\nEl parque no se hace responsable por objetos olvidados.',
@@ -318,7 +403,18 @@ export class ConfiguracionComponent implements OnInit {
     mensajePie: ['¡Gracias por su visita a Territorio de Niños!', Validators.required],
     tiempoGraciaGeneralSegundos: [60, [Validators.required, Validators.min(0)]],
     aplicaImpuesto: [true],
-    porcentajeImpuesto: [0, [Validators.required, Validators.min(0), Validators.max(100)]]
+    porcentajeImpuesto: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
+    eslogan: ['Inflamos tu Diversión'],
+    horarioAtencion: ['Lunes a Domingo · 2:00 PM a 9:00 PM'],
+    instagramHandle: ['@_territorio.de.ninos_'],
+    facebookHandle: ['territorio.de.ninos_'],
+    googleMapsUrl: ['https://maps.google.com/?q=Estadio+Centenario+Armenia+Quindio'],
+    promoMiercolesActiva: [true],
+    promoMiercolesTitulo: ['¡Miércoles 2x1 en todas nuestras atracciones!'],
+    promoMiercolesDetalle: [
+      'Los miércoles te diviertes el doble en atracciones disponibles y disfrutas súper descuentos en todo nuestro Mall de Comidas. Aplica únicamente para consumo en punto físico. Sujeto a condiciones climáticas.'
+    ],
+    porcentajeAnticipoAlquiler: [50, [Validators.min(10), Validators.max(100)]]
   });
 
   previewConfig = signal<ConfiguracionParque>(this.form.getRawValue());

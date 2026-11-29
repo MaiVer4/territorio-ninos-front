@@ -20,6 +20,7 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { Atraccion, TarifaEventoCatalogo, TarifaTiempoCatalogo } from '../../../../core/models/atraccion.model';
 import { TarifaBloque, TarifaEvento } from '../../../../core/models/tarifa.model';
 import { TipoAtraccion } from '../../../../core/models/enums';
+import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.util';
 
 @Component({
   selector: 'app-atraccion-form',
@@ -250,6 +251,36 @@ import { TipoAtraccion } from '../../../../core/models/enums';
           </p>
         </div>
 
+        <!-- Imagen de la Atracción (Opcional) -->
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold text-slate-700">Imagen pública en tienda</label>
+            @if (imagenUrl()) {
+              <button type="button" (click)="imagenUrl.set('')" class="text-[10px] font-bold text-red-500 hover:underline cursor-pointer">
+                Quitar imagen
+              </button>
+            }
+          </div>
+          <input
+            type="text"
+            [value]="imagenUrl()"
+            (input)="imagenUrl.set($any($event.target).value)"
+            placeholder="/images/piscina-pelotas.webp"
+            class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white text-slate-800 text-xs focus:outline-none focus:border-blue-500" />
+          <div class="grid grid-cols-5 gap-1.5 max-h-28 overflow-y-auto">
+            @for (img of galeriaImagenes; track img.url) {
+              <button
+                type="button"
+                (click)="imagenUrl.set(img.url)"
+                [class]="imagenUrl() === img.url ? 'ring-2 ring-blue-600 border-blue-600' : 'border-slate-200'"
+                class="rounded-lg border bg-white p-0.5 overflow-hidden cursor-pointer"
+                [title]="img.label">
+                <img [src]="img.url" [alt]="img.label" class="w-full h-10 object-cover rounded-md" />
+              </button>
+            }
+          </div>
+        </div>
+
         <!-- Botones de Acción -->
         <div class="pt-2 grid grid-cols-2 gap-3">
           <button type="button" (click)="close()"
@@ -282,6 +313,8 @@ export class AtraccionFormComponent implements OnInit {
   loading = signal(false);
   cargandoTarifas = signal(false);
   tarifasVersion = signal(0);
+  imagenUrl = signal<string>('');
+  readonly galeriaImagenes = GALERIA_IMAGENES_PARQUE;
 
   private tarifasModificadasManualmente = false;
   private bloquesOriginales: TarifaBloque[] = [];
@@ -302,6 +335,7 @@ export class AtraccionFormComponent implements OnInit {
 
   constructor(@Inject(MAT_DIALOG_DATA) public data: Atraccion | null) {
     this.isEdit.set(!!data && !!data.id);
+    this.imagenUrl.set(data?.imagenUrl || '');
 
     const tipoVal: TipoAtraccion = (data?.tipo === 'EVENTOS_CAIDAS' || (data?.tipo as unknown) === 'falls')
       ? 'EVENTOS_CAIDAS'
@@ -567,6 +601,7 @@ export class AtraccionFormComponent implements OnInit {
       caidasLimite,
       tipo: tipoVal,
       estado: val.estado || 'ACTIVO',
+      imagenUrl: this.imagenUrl().trim() || undefined,
       precio: tarifaMinuto,
       maxCapacity: capacidadMaxima,
       duracion: duracionMinutosBase,

@@ -9,6 +9,7 @@ import { TarifaService } from '../../../../core/services/tarifa.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { Atraccion } from '../../../../core/models/atraccion.model';
 import { AtraccionFormComponent } from './atraccion-form.component';
+import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.util';
 
 @Component({
   selector: 'app-atracciones',
@@ -64,23 +65,38 @@ import { AtraccionFormComponent } from './atraccion-form.component';
             @for (a of atracciones(); track a.id) {
               <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 hover:shadow-md transition flex flex-col justify-between">
                 <div>
-                  <!-- Header de la tarjeta -->
-                  <div class="flex items-start justify-between mb-3">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-                      [style.background-color]="a.lightBg || '#DBEAFE'">
-                      <span class="text-base font-bold" [style.color]="a.color || '#2563EB'">★</span>
+                  @if (obtenerImagen(a); as imgUrl) {
+                    <div class="relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-slate-900 mb-3">
+                      <img [src]="imgUrl" [alt]="a.nombre" loading="lazy" class="w-full h-full object-cover" />
+                      <span class="absolute top-2 right-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold backdrop-blur-xs"
+                        [ngClass]="a.estado === 'ACTIVO' ? 'bg-emerald-50/95 text-emerald-700 border border-emerald-200' : 'bg-slate-100/95 text-slate-600 border border-slate-200'">
+                        @if (a.estado === 'ACTIVO') {
+                          <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block"></span>
+                          Activa
+                        } @else {
+                          Inactiva
+                        }
+                      </span>
                     </div>
+                  } @else {
+                    <!-- Header de la tarjeta -->
+                    <div class="flex items-start justify-between mb-3">
+                      <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                        [style.background-color]="a.lightBg || '#DBEAFE'">
+                        <span class="text-base font-bold" [style.color]="a.color || '#2563EB'">★</span>
+                      </div>
 
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                      [ngClass]="a.estado === 'ACTIVO' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'">
-                      @if (a.estado === 'ACTIVO') {
-                        <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block"></span>
-                        Activa
-                      } @else {
-                        Inactiva
-                      }
-                    </span>
-                  </div>
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                        [ngClass]="a.estado === 'ACTIVO' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'">
+                        @if (a.estado === 'ACTIVO') {
+                          <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block"></span>
+                          Activa
+                        } @else {
+                          Inactiva
+                        }
+                      </span>
+                    </div>
+                  }
 
                   <!-- Nombre y Resumen -->
                   <p class="font-bold text-slate-800 text-base mb-0.5 truncate">{{ a.nombre }}</p>
@@ -274,6 +290,10 @@ export class AtraccionesComponent implements OnInit {
 
   ngOnInit() {
     this.loadAtracciones();
+  }
+
+  obtenerImagen(a: Atraccion): string | null {
+    return resolverImagenAtraccion(a.nombre, a.imagenUrl);
   }
 
   loadAtracciones() {
