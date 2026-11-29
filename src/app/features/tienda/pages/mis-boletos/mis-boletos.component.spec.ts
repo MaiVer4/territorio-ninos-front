@@ -164,4 +164,35 @@ describe('MisBoletosComponent', () => {
     const modalIngreso = el.querySelector('[data-testid="modal-qr-ingreso"]');
     expect(modalIngreso?.textContent).toContain('15:30 (aprox.)');
   });
+
+  it('debe mostrar banner de pago pendiente y no de compra exitosa cuando la orden está PENDIENTE sin tickets', async () => {
+    tiendaService.boletosLocales.set([]);
+    tiendaService.ordenReciente.set({
+      ventaId: 43,
+      codigoOrden: 'ORD-6MAJL2YE8IJ7',
+      fechaCompra: '2026-11-29T04:45:46',
+      subtotal: 15000,
+      impuestos: 0,
+      total: 15000,
+      metodoPago: 'NEQUI',
+      clienteNombreCompleto: 'Carlos Mendoza',
+      clienteDocumento: '1098765432',
+      estadoVenta: 'PENDIENTE',
+      tickets: []
+    });
+
+    fixture = TestBed.createComponent(MisBoletosComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const bannerPendiente = el.querySelector('[data-testid="banner-orden-pendiente"]');
+    const bannerExito = el.querySelector('[data-testid="banner-compra-exitosa"]');
+    expect(bannerPendiente).toBeTruthy();
+    expect(bannerExito).toBeNull();
+    expect(bannerPendiente?.textContent).toContain('Pago pendiente de confirmación');
+    expect(el.textContent).not.toContain('¡Compra Exitosa!');
+    expect(el.textContent).toContain('Total Orden:');
+  });
 });

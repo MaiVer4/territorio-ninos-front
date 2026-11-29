@@ -49,19 +49,35 @@ interface TicketConQr extends TicketOnline {
 
         <!-- Banner de Confirmación si hay una orden recién generada -->
         @if (tiendaService.ordenReciente(); as orden) {
-          <div class="p-5 rounded-3xl bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 space-y-2 no-print">
-            <div class="flex items-center gap-2">
-              <span class="w-6 h-6 rounded-full bg-white text-emerald-700 font-black text-xs flex items-center justify-center">
-                ✓
-              </span>
-              <h2 class="text-base sm:text-lg font-black tracking-tight">
-                ¡Compra Exitosa! Orden #{{ orden.codigoOrden }}
-              </h2>
+          @if (ordenPendiente()) {
+            <div data-testid="banner-orden-pendiente" class="p-5 rounded-3xl bg-amber-50 border-2 border-amber-300 text-amber-950 shadow-sm space-y-2 no-print">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-amber-500 text-white font-black text-xs flex items-center justify-center">
+                  !
+                </span>
+                <h2 class="text-base sm:text-lg font-black tracking-tight">
+                  Pago pendiente de confirmación · Orden #{{ orden.codigoOrden }}
+                </h2>
+              </div>
+              <p class="text-xs text-amber-900 leading-relaxed">
+                Tu orden fue registrada en estado pendiente, pero el pago aún no ha sido confirmado por la pasarela. Tus boletas y códigos QR se emitirán automáticamente en cuanto se confirme el pago.
+              </p>
             </div>
-            <p class="text-xs text-emerald-100 leading-relaxed">
-              Tus boletas ya están activadas en el sistema del parque. Puedes mostrarlas directamente desde esta pantalla al llegar a cada atracción.
-            </p>
-          </div>
+          } @else {
+            <div data-testid="banner-compra-exitosa" class="p-5 rounded-3xl bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 space-y-2 no-print">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-white text-emerald-700 font-black text-xs flex items-center justify-center">
+                  ✓
+                </span>
+                <h2 class="text-base sm:text-lg font-black tracking-tight">
+                  ¡Compra Exitosa! Orden #{{ orden.codigoOrden }}
+                </h2>
+              </div>
+              <p class="text-xs text-emerald-100 leading-relaxed">
+                Tus boletas ya están activadas en el sistema del parque. Puedes mostrarlas directamente desde esta pantalla al llegar a cada atracción.
+              </p>
+            </div>
+          }
 
           <!-- Factura / Comprobante de Compra Online -->
           <section
@@ -122,6 +138,12 @@ interface TicketConQr extends TicketOnline {
                         \${{ (t.precioUnitario ?? 0) | number }}
                       </td>
                     </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="4" class="py-4 text-center text-xs text-amber-800 font-semibold">
+                        Las boletas y códigos QR aparecerán aquí cuando la pasarela confirme el pago de esta orden.
+                      </td>
+                    </tr>
                   }
                 </tbody>
               </table>
@@ -141,8 +163,8 @@ interface TicketConQr extends TicketOnline {
                 <span>IVA: <strong class="font-mono text-slate-800">\${{ orden.impuestos | number }} COP</strong></span>
               </div>
               <div class="text-sm font-black text-slate-900">
-                Total Pagado:
-                <span class="text-emerald-700 font-mono">\${{ (orden.total ?? orden.montoTotal ?? 0) | number }} COP</span>
+                {{ ordenPendiente() ? 'Total Orden:' : 'Total Pagado:' }}
+                <span [class]="ordenPendiente() ? 'text-amber-700 font-mono' : 'text-emerald-700 font-mono'">\${{ (orden.total ?? orden.montoTotal ?? 0) | number }} COP</span>
               </div>
             </div>
           </section>
@@ -394,6 +416,15 @@ export class MisBoletosComponent implements OnInit {
 
   readonly boletosConQr = signal<TicketConQr[]>([]);
   readonly ticketAmpliado = signal<TicketConQr | null>(null);
+
+  readonly ordenPendiente = computed<boolean>(() => {
+    const orden = this.tiendaService.ordenReciente();
+    if (!orden) return false;
+    const estado = (orden.estadoVenta || '').toUpperCase();
+    if (estado === 'PENDIENTE') return true;
+    const boletasOrden = orden.tickets || orden.boletas || [];
+    return boletasOrden.length === 0 && this.boletosConQr().length === 0;
+  });
 
   readonly tieneBoletosDiferidos = computed<boolean>(() => {
     const orden = this.tiendaService.ordenReciente();

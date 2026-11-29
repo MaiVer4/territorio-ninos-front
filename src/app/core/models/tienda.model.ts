@@ -126,6 +126,7 @@ export interface CompraOnlineResponse {
   clienteCorreo?: string;
   boletas?: TicketOnline[];
   tickets?: TicketOnline[];
+  estadoVenta?: 'PAGADO' | 'PENDIENTE' | 'ANULADO' | string;
   mensaje?: string;
 }
 
