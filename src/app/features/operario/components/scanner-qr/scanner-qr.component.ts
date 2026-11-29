@@ -18,6 +18,7 @@ import { FormsModule } from '@angular/forms';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { OperacionService } from '../../../../core/services/operacion.service';
 import { SoundNotificationService } from '../../../../core/services/sound-notification.service';
+import { LoggerService } from '../../../../core/services/logger.service';
 
 @Component({
   selector: 'app-scanner-qr',
@@ -440,6 +441,7 @@ import { SoundNotificationService } from '../../../../core/services/sound-notifi
 export class ScannerQrComponent implements OnInit, OnDestroy {
   operacionService = inject(OperacionService);
   soundService = inject(SoundNotificationService);
+  private logger = inject(LoggerService);
   private destroyRef = inject(DestroyRef);
 
   codigoDetectado = output<string>();
@@ -576,7 +578,7 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
             }
           }
         } catch (errEnumerate) {
-          console.warn('Aviso enumerando dispositivos de cámara:', errEnumerate);
+          this.logger.warn('Aviso enumerando dispositivos de cámara:', errEnumerate);
         }
       }
 
@@ -592,7 +594,7 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
         video.playsInline = true;
         video.setAttribute('playsinline', 'true');
         video.setAttribute('webkit-playsinline', 'true');
-        await video.play().catch(e => console.warn('Autoplay video aviso:', e));
+        await video.play().catch(e => this.logger.warn('Autoplay video aviso:', e));
       }
 
       if (this.destruido) {
@@ -746,7 +748,7 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
         }
       });
     } catch (e) {
-      console.warn('Decodificación continua detenida:', e);
+      this.logger.warn('Decodificación continua detenida:', e);
     }
   }
 

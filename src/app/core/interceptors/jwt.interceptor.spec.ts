@@ -86,4 +86,24 @@ describe('jwtInterceptor', () => {
     reqForgot.flush({});
     reqReset.flush({});
   });
+
+  it('should not attach Authorization header to public tienda endpoints even when token exists', () => {
+    localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: 'mock-jwt-token' }));
+
+    httpClient.get('/api/tienda/catalogo').subscribe();
+    httpClient.post('/api/tienda/comprar', {}).subscribe();
+    httpClient.post('/api/tienda/alquileres/reservar', {}).subscribe();
+
+    const reqCatalogo = httpTesting.expectOne('/api/tienda/catalogo');
+    const reqComprar = httpTesting.expectOne('/api/tienda/comprar');
+    const reqAlquiler = httpTesting.expectOne('/api/tienda/alquileres/reservar');
+
+    expect(reqCatalogo.request.headers.has('Authorization')).toBe(false);
+    expect(reqComprar.request.headers.has('Authorization')).toBe(false);
+    expect(reqAlquiler.request.headers.has('Authorization')).toBe(false);
+
+    reqCatalogo.flush([]);
+    reqComprar.flush({});
+    reqAlquiler.flush({});
+  });
 });

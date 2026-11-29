@@ -1,7 +1,10 @@
 import { HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
+import { LoggerService } from '../services/logger.service';
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
+  const logger = inject(LoggerService);
   // Evitar inyección en solicitudes hacia dominios externos o assets locales no confiables (OWASP A07)
   const isInternalUrl = (url: string, prefix: string) => url === prefix || url.startsWith(`${prefix}/`);
   const isApiUrl =
@@ -16,10 +19,11 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
-  // No adjuntar token en endpoints públicos de autenticación
+  // No adjuntar token en endpoints públicos de autenticación ni en el portal público de tienda
   if (req.url.includes('/api/auth/login') ||
       req.url.includes('/api/auth/forgot-password') ||
-      req.url.includes('/api/auth/reset-password')) {
+      req.url.includes('/api/auth/reset-password') ||
+      req.url.includes('/api/tienda/')) {
     return next(req);
   }
 
@@ -30,7 +34,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   try {
     token = localStorage.getItem('tdn_jwt_token');
   } catch (err) {
-    console.error('Error accediendo a localStorage en interceptor', err);
+    logger.error('Error accediendo a localStorage en interceptor', err);
   }
 
   if (token) {
@@ -45,7 +49,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
         return next(clonedReq);
       }
     } catch (e) {
-      console.error('Error parseando token en interceptor', e);
+      logger.error('Error parseando token en interceptor', e);
     }
   }
 

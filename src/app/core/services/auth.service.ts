@@ -10,6 +10,7 @@ import { jwtDecode } from 'jwt-decode';
 
 import { NotificationService } from './notification.service';
 import { CajaService } from './caja.service';
+import { LoggerService } from './logger.service';
 import { extractInitials } from '../utils/initials.util';
 
 export interface JwtPayload {
@@ -27,6 +28,7 @@ export class AuthService {
   private router = inject(Router);
   private notificationService = inject(NotificationService);
   private cajaService = inject(CajaService, { optional: true });
+  private logger = inject(LoggerService);
   
   private readonly apiUrl = `${environment.apiUrl}/auth`;
   private readonly TOKEN_KEY = 'tdn_jwt_token';
@@ -80,13 +82,13 @@ export class AuthService {
           try {
             localStorage.setItem(this.TOKEN_KEY, JSON.stringify(response));
           } catch (e) {
-            console.error('Error guardando en localStorage', e);
+            this.logger.error('Error guardando en localStorage', e);
           }
           this.currentUser.set(response);
         }
       }),
       catchError(error => {
-        console.error('Error de autenticación', error);
+        this.logger.error('Error de autenticación', error);
         return throwError(() => error);
       })
     );
@@ -123,7 +125,7 @@ export class AuthService {
     try {
       localStorage.removeItem(this.TOKEN_KEY);
     } catch (e) {
-      console.error('Error limpiando localStorage', e);
+      this.logger.error('Error limpiando localStorage', e);
     }
     this.currentUser.set(null);
     this.cajaService?.limpiarEstado();
@@ -138,7 +140,7 @@ export class AuthService {
         return response.token;
       }
     } catch (e) {
-      console.error('Error leyendo localStorage', e);
+      this.logger.error('Error leyendo localStorage', e);
     }
     return null;
   }
@@ -155,14 +157,14 @@ export class AuthService {
         try {
           localStorage.removeItem(this.TOKEN_KEY);
         } catch (e) {
-          console.error('Error limpiando token expirado', e);
+          this.logger.error('Error limpiando token expirado', e);
         }
         this.currentUser.set(null);
         return false;
       }
       return true;
     } catch (error) {
-      console.error('Token inválido', error);
+      this.logger.error('Token inválido', error);
       return false; // Si el token está mal formado
     }
   }
@@ -196,7 +198,7 @@ export class AuthService {
         return (response.rol as RolUsuario) || null;
       }
     } catch (e) {
-      console.error('Error leyendo rol de localStorage', e);
+      this.logger.error('Error leyendo rol de localStorage', e);
     }
     return null;
   }
@@ -208,7 +210,7 @@ export class AuthService {
         this.currentUser.set(JSON.parse(authData));
       }
     } catch(e) { 
-      console.error("Error parsing token", e); 
+      this.logger.error("Error parsing token", e); 
       localStorage.removeItem(this.TOKEN_KEY); 
     }
   }
