@@ -54,15 +54,15 @@ export function obtenerTarifaSeleccionadaAtraccion(
 }
 
 /**
- * Devuelve las clases Tailwind de color para las tarjetas de atracciones en la vitrina.
+ * Devuelve las clases Tailwind WCAG AA de la cinta superior para las tarjetas de atracciones estilo boleto.
  */
 export function cardColorClass(idx: number): string {
   const colors = [
-    'bg-[#ff6b47] text-white',
-    'bg-[#28b5a5] text-white',
-    'bg-[#f5c94f] text-slate-950',
-    'bg-[#5266c6] text-white',
-    'bg-[#e05638] text-white'
+    'bg-[#0F4C97] text-white',
+    'bg-[#C9381E] text-white',
+    'bg-[#FFD23F] text-[#102542]',
+    'bg-[#0E7A56] text-white',
+    'bg-[#9E1B5E] text-white'
   ];
   return colors[idx % colors.length];
 }

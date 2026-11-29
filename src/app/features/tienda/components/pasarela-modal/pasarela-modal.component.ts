@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { DialogA11yDirective } from '../../../../shared/directives/dialog-a11y.directive';
 
 export interface ResultadoPagoSimulado {
   metodo: string;
@@ -20,32 +21,38 @@ export interface ResultadoPagoSimulado {
   selector: 'app-pasarela-modal',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DialogA11yDirective],
   template: `
     <!-- Backdrop oscuro -->
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs overscroll-contain motion-safe:transition-opacity duration-150"
+      class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#102542]/75 overscroll-contain op-backdrop-enter"
       (click)="intentarCancelar()">
 
-      <!-- Modal Card con Radio Concéntrico -->
+      <!-- Bottom Sheet Móvil / Modal Card Boletería -->
       <div
-        class="relative w-full max-w-md bg-white rounded-[32px] sm:rounded-[40px] p-6 shadow-2xl border border-transparent overscroll-contain flex flex-col max-h-[90vh] overflow-y-auto"
+        appDialogA11y
+        [canClose]="!procesando()"
+        (escapeClose)="intentarCancelar()"
+        class="tdn-card-ticket relative w-full max-w-md bg-[#FFF9EE] rounded-t-[28px] sm:rounded-[32px] overscroll-contain flex flex-col max-h-[92dvh] sm:max-h-[90dvh] overflow-hidden op-sheet-enter"
         (click)="$event.stopPropagation()"
         role="dialog"
         aria-modal="true"
-        aria-label="Pasarela de pago segura">
+        aria-labelledby="pasarela-titulo">
+
+        <!-- Grab Handle Móvil -->
+        <div class="mx-auto mt-2.5 mb-1 h-1.5 w-10 rounded-full bg-[#102542]/20 sm:hidden shrink-0" aria-hidden="true"></div>
 
         <!-- Header -->
-        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+        <div class="flex items-center justify-between gap-3 px-5 pt-3 pb-3 sm:px-6 sm:pt-5 sm:pb-3.5 border-b-2 border-[#102542] bg-white shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 shrink-0 rounded-xl border-2 border-[#102542] bg-[#FFD23F] text-[#102542] flex items-center justify-center" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h3m-7-9h18v12H3V6z" />
               </svg>
             </div>
-            <div>
-              <h3 class="text-base font-extrabold text-slate-900 leading-tight">Pasarela de Pagos</h3>
-              <p class="text-[11px] text-slate-500">Transacción Segura 256-bit SSL</p>
+            <div class="min-w-0">
+              <h3 id="pasarela-titulo" class="font-display text-lg font-bold text-[#102542] leading-tight truncate">Pasarela de Pagos</h3>
+              <p class="text-xs text-[#435773] font-semibold">Simulador de pago en línea · Entorno de prueba</p>
             </div>
           </div>
 
@@ -53,154 +60,170 @@ export interface ResultadoPagoSimulado {
             type="button"
             (click)="intentarCancelar()"
             [disabled]="procesando()"
-            class="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition-[background-color,color] duration-150 disabled:opacity-40">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            aria-label="Cerrar pasarela de pagos"
+            class="h-11 w-11 shrink-0 grid place-items-center text-[#102542] rounded-xl border-2 border-[#102542] bg-white hover:bg-[#FFD23F] disabled:opacity-40">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
-        <!-- Monto a debitar -->
-        <div class="my-4 p-4 rounded-2xl bg-slate-900 text-white text-center">
-          <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold block mb-0.5">Total a pagar</span>
-          <span class="text-2xl sm:text-3xl font-black font-mono tracking-tight text-emerald-400">
-            \${{ _totalPagar() | number }} COP
-          </span>
-        </div>
+        <!-- Cuerpo desplazable -->
+        <div class="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5 space-y-4 text-sm">
 
-        <!-- Selector de Métodos de Pago -->
-        <div class="space-y-4 text-sm">
-          <div class="grid grid-cols-3 gap-2">
+          <!-- Monto a debitar -->
+          <div class="p-4 rounded-2xl border-2 border-[#102542] bg-[#0C3A75] text-white text-center">
+            <span class="text-xs uppercase tracking-wider text-[#CBE0FF] font-bold block mb-0.5">Total a pagar</span>
+            <span class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#FFD23F] tabular-nums">
+              \${{ _totalPagar() | number }} COP
+            </span>
+          </div>
+
+          <!-- Selector de Métodos de Pago -->
+          <div class="grid grid-cols-3 gap-2" role="group" aria-label="Método de pago">
             <button
               type="button"
-              (click)="metodoSeleccionado.set('NEQUI')"
+              (click)="seleccionarMetodo('NEQUI')"
+              [attr.aria-pressed]="metodoSeleccionado() === 'NEQUI'"
               [class]="metodoSeleccionado() === 'NEQUI'
-                ? 'border-purple-600 bg-purple-50 text-purple-950 font-bold ring-2 ring-purple-500/20'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'"
-              class="p-2.5 rounded-2xl border text-center transition-[border-color,background-color,box-shadow] duration-150 enabled:active:scale-[0.96]">
-              <span class="block text-xs font-black uppercase">Nequi</span>
-              <span class="text-[10px] text-slate-500 font-normal">Push móvil</span>
+                ? 'border-[#102542] bg-[#9E1B5E] text-white'
+                : 'border-[#102542]/25 bg-white text-[#102542] hover:border-[#102542]'"
+              class="min-h-[56px] p-2.5 rounded-xl border-2 text-center transition-colors">
+              <span class="block text-xs font-extrabold uppercase">Nequi</span>
+              <span [class]="metodoSeleccionado() === 'NEQUI' ? 'text-white/90' : 'text-[#435773]'" class="text-[11px] font-medium">Push móvil</span>
             </button>
 
             <button
               type="button"
-              (click)="metodoSeleccionado.set('PSE')"
+              (click)="seleccionarMetodo('PSE')"
+              [attr.aria-pressed]="metodoSeleccionado() === 'PSE'"
               [class]="metodoSeleccionado() === 'PSE'
-                ? 'border-blue-600 bg-blue-50 text-blue-950 font-bold ring-2 ring-blue-500/20'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'"
-              class="p-2.5 rounded-2xl border text-center transition-[border-color,background-color,box-shadow] duration-150 enabled:active:scale-[0.96]">
-              <span class="block text-xs font-black uppercase">PSE</span>
-              <span class="text-[10px] text-slate-500 font-normal">Cta. Ahorros</span>
+                ? 'border-[#102542] bg-[#0F4C97] text-white'
+                : 'border-[#102542]/25 bg-white text-[#102542] hover:border-[#102542]'"
+              class="min-h-[56px] p-2.5 rounded-xl border-2 text-center transition-colors">
+              <span class="block text-xs font-extrabold uppercase">PSE</span>
+              <span [class]="metodoSeleccionado() === 'PSE' ? 'text-[#CBE0FF]' : 'text-[#435773]'" class="text-[11px] font-medium">Cta. Ahorros</span>
             </button>
 
             <button
               type="button"
-              (click)="metodoSeleccionado.set('TARJETA')"
+              (click)="seleccionarMetodo('TARJETA')"
+              [attr.aria-pressed]="metodoSeleccionado() === 'TARJETA'"
               [class]="metodoSeleccionado() === 'TARJETA'
-                ? 'border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-2 ring-emerald-500/20'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'"
-              class="p-2.5 rounded-2xl border text-center transition-[border-color,background-color,box-shadow] duration-150 enabled:active:scale-[0.96]">
-              <span class="block text-xs font-black uppercase">Tarjeta</span>
-              <span class="text-[10px] text-slate-500 font-normal">Crédito/Débito</span>
+                ? 'border-[#102542] bg-[#0E7A56] text-white'
+                : 'border-[#102542]/25 bg-white text-[#102542] hover:border-[#102542]'"
+              class="min-h-[56px] p-2.5 rounded-xl border-2 text-center transition-colors">
+              <span class="block text-xs font-extrabold uppercase">Tarjeta</span>
+              <span [class]="metodoSeleccionado() === 'TARJETA' ? 'text-[#E3F6EE]' : 'text-[#435773]'" class="text-[11px] font-medium">Crédito/Débito</span>
             </button>
           </div>
 
           <!-- Formulario específico según método -->
           @if (metodoSeleccionado() === 'NEQUI') {
-            <div class="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200/80 space-y-2">
-              <label for="nequi-cel-input" class="block text-xs font-semibold text-purple-950">Número de celular Nequi</label>
+            <div class="p-4 rounded-2xl bg-white border-2 border-[#102542]/25 space-y-2">
+              <label for="nequi-cel-input" class="block text-xs font-bold text-[#102542]">Número de celular Nequi</label>
               <input
                 id="nequi-cel-input"
                 type="tel"
+                inputmode="tel"
                 [ngModel]="telefonoNequi()"
-                (ngModelChange)="telefonoNequi.set($event)"
+                (ngModelChange)="telefonoNequi.set($event); errorPago.set(null)"
                 placeholder="3001234567"
                 maxlength="10"
-                class="w-full px-3 py-2 rounded-xl border border-purple-200 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
-              <p class="text-[11px] text-purple-800">
+                class="w-full min-h-[44px] px-3 py-2.5 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-sm tabular-nums" />
+              <p class="text-xs text-[#435773]">
                 Al continuar se simulará la solicitud de aprobación push en tu dispositivo móvil.
               </p>
             </div>
           } @else if (metodoSeleccionado() === 'PSE') {
-            <div class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 space-y-2">
-              <label for="pse-banco-select" class="block text-xs font-semibold text-blue-950">Entidad bancaria</label>
+            <div class="p-4 rounded-2xl bg-white border-2 border-[#102542]/25 space-y-2">
+              <label for="pse-banco-select" class="block text-xs font-bold text-[#102542]">Entidad bancaria</label>
               <select
                 id="pse-banco-select"
                 [ngModel]="bancoPse()"
-                (ngModelChange)="bancoPse.set($event)"
-                class="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                (ngModelChange)="bancoPse.set($event); errorPago.set(null)"
+                class="w-full min-h-[44px] px-3 py-2.5 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-sm">
                 <option value="BANCOLOMBIA">Bancolombia</option>
                 <option value="DAVIVIENDA">Davivienda</option>
                 <option value="NEQUI">Nequi / Daviplata</option>
                 <option value="BOGOTA">Banco de Bogotá</option>
                 <option value="BBVA">BBVA Colombia</option>
               </select>
-              <p class="text-[11px] text-blue-800">
+              <p class="text-xs text-[#435773]">
                 Se simulará la confirmación directa del débito en cuenta bancaria.
               </p>
             </div>
           } @else {
-            <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-2.5">
+            <div class="p-4 rounded-2xl bg-white border-2 border-[#102542]/25 space-y-2.5">
               <div>
-                <label for="tarjeta-num-input" class="block text-xs font-semibold text-emerald-950 mb-1">Número de tarjeta</label>
+                <label for="tarjeta-num-input" class="block text-xs font-bold text-[#102542] mb-1">Número de tarjeta</label>
                 <input
                   id="tarjeta-num-input"
                   type="text"
+                  inputmode="numeric"
                   [ngModel]="numeroTarjeta()"
-                  (ngModelChange)="numeroTarjeta.set($event)"
-                  placeholder="•••• •••• •••• 4242"
+                  (ngModelChange)="numeroTarjeta.set($event); errorPago.set(null)"
+                  placeholder="4532 8901 2345 4242"
                   maxlength="19"
-                  class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-slate-900 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                  class="w-full min-h-[44px] px-3 py-2.5 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-sm font-mono tabular-nums" />
               </div>
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label for="tarjeta-exp-input" class="block text-[11px] font-semibold text-emerald-950 mb-0.5">Vencimiento</label>
+                  <label for="tarjeta-exp-input" class="block text-xs font-bold text-[#102542] mb-1">Vencimiento</label>
                   <input
                     id="tarjeta-exp-input"
                     type="text"
+                    inputmode="numeric"
                     [ngModel]="expTarjeta()"
-                    (ngModelChange)="expTarjeta.set($event)"
+                    (ngModelChange)="expTarjeta.set($event); errorPago.set(null)"
                     placeholder="MM/AA"
                     maxlength="5"
-                    class="w-full px-3 py-1.5 rounded-xl border border-emerald-200 bg-white text-slate-900 text-xs font-mono" />
+                    class="w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-xs font-mono tabular-nums" />
                 </div>
                 <div>
-                  <label for="tarjeta-cvv-input" class="block text-[11px] font-semibold text-emerald-950 mb-0.5">CVV</label>
+                  <label for="tarjeta-cvv-input" class="block text-xs font-bold text-[#102542] mb-1">CVV</label>
                   <input
                     id="tarjeta-cvv-input"
                     type="password"
+                    inputmode="numeric"
                     [ngModel]="cvvTarjeta()"
-                    (ngModelChange)="cvvTarjeta.set($event)"
-                    placeholder="•••"
+                    (ngModelChange)="cvvTarjeta.set($event); errorPago.set(null)"
+                    placeholder="888"
                     maxlength="4"
-                    class="w-full px-3 py-1.5 rounded-xl border border-emerald-200 bg-white text-slate-900 text-xs font-mono" />
+                    class="w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-xs font-mono tabular-nums" />
                 </div>
               </div>
             </div>
           }
+
+          @if (errorPago()) {
+            <p role="alert" class="rounded-xl border-2 border-[#B91C1C] bg-[#FEF2F2] p-3 text-xs font-bold text-[#B91C1C]">
+              {{ errorPago() }}
+            </p>
+          }
         </div>
 
-        <!-- Footer / Botón de Acción -->
-        <div class="mt-6 pt-3 border-t border-slate-100">
+        <!-- Footer / Botón de Acción fijo con safe area -->
+        <div class="px-5 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-5 border-t-2 border-[#102542] bg-white shrink-0">
           <button
             type="button"
             (click)="simularPago()"
-            [disabled]="procesando() || !datosPagoValidos()"
-            class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg shadow-emerald-600/30 disabled:opacity-50 transition-[transform,background-color,box-shadow] duration-150 enabled:active:scale-[0.96] flex items-center justify-center gap-2">
+            [disabled]="procesando()"
+            class="tdn-btn-tactile w-full min-h-[52px] px-5 py-3.5 rounded-2xl bg-[#0E7A56] hover:bg-[#0B6647] text-white font-extrabold text-sm disabled:opacity-50 flex items-center justify-center gap-2 tabular-nums">
             @if (procesando()) {
-              <svg class="w-5 h-5 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none">
+              <svg class="w-5 h-5 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
-              <span>Verificando transacción...</span>
+              <span role="status">Verificando transacción…</span>
             } @else {
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
               </svg>
               <span>Pagar \${{ _totalPagar() | number }} COP</span>
             }
           </button>
-          <p class="text-[10px] text-center text-slate-400 mt-2">
+          <p class="text-xs text-center text-[#435773] font-semibold mt-2">
             Modo Simulador de Pruebas: no se debitará dinero real.
           </p>
         </div>
@@ -225,6 +248,7 @@ export class PasarelaModalComponent implements OnDestroy {
 
   readonly metodoSeleccionado = signal<'NEQUI' | 'PSE' | 'TARJETA'>('NEQUI');
   readonly procesando = signal<boolean>(false);
+  readonly errorPago = signal<string | null>(null);
 
   readonly telefonoNequi = signal<string>('3001234567');
   readonly bancoPse = signal<string>('BANCOLOMBIA');
@@ -256,6 +280,11 @@ export class PasarelaModalComponent implements OnDestroy {
 
   private pagoTimer: ReturnType<typeof setTimeout> | null = null;
 
+  seleccionarMetodo(metodo: 'NEQUI' | 'PSE' | 'TARJETA'): void {
+    this.metodoSeleccionado.set(metodo);
+    this.errorPago.set(null);
+  }
+
   intentarCancelar(): void {
     if (!this.procesando()) {
       this.cancelar.emit();
@@ -263,10 +292,14 @@ export class PasarelaModalComponent implements OnDestroy {
   }
 
   simularPago(): void {
-    if (this.procesando() || !this.datosPagoValidos()) return;
+    if (this.procesando()) return;
+    if (!this.datosPagoValidos()) {
+      this.errorPago.set('Revisa los datos del método de pago seleccionado antes de continuar.');
+      return;
+    }
+    this.errorPago.set(null);
     this.procesando.set(true);
 
-    // Simulación de latencia bancaria (1.2s) con limpieza segura al destruir
     this.pagoTimer = setTimeout(() => {
       this.pagoTimer = null;
       this.procesando.set(false);

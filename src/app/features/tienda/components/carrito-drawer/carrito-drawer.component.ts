@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   EventEmitter,
   Output,
   computed,
@@ -21,6 +22,7 @@ import {
   ItemCarritoOnline,
   ItemCompraOnlineDTO
 } from '../../../../core/models/tienda.model';
+import { DialogA11yDirective } from '../../../../shared/directives/dialog-a11y.directive';
 import {
   PasarelaModalComponent,
   ResultadoPagoSimulado
@@ -30,33 +32,36 @@ import {
   selector: 'app-carrito-drawer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, PasarelaModalComponent],
+  imports: [CommonModule, FormsModule, DialogA11yDirective, PasarelaModalComponent],
   template: `
     <!-- Overlay Backdrop -->
     <div
-      class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex justify-end overscroll-contain motion-safe:transition-opacity duration-150"
+      class="fixed inset-0 z-50 bg-[#102542]/70 flex justify-end overscroll-contain op-backdrop-enter"
       (click)="cerrar()">
 
-      <!-- Drawer Panel -->
+      <!-- Drawer Panel Boletera -->
       <div
-        class="w-full max-w-md bg-white h-full shadow-2xl flex flex-col overscroll-contain relative border-l border-slate-200"
+        appDialogA11y
+        [canClose]="!guardandoCompra()"
+        (escapeClose)="cerrar()"
+        class="w-full max-w-md bg-[#FFF9EE] h-[100dvh] shadow-2xl flex flex-col overscroll-contain relative border-l-2 border-[#102542] op-drawer-enter"
         (click)="$event.stopPropagation()"
         role="dialog"
         aria-modal="true"
-        aria-label="Cesta de boletas">
+        aria-labelledby="boletera-drawer-titulo">
 
         <!-- Header -->
-        <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <div class="px-4 pt-[calc(1rem+env(safe-area-inset-top,0px))] pb-4 sm:p-5 border-b-2 border-[#102542] flex items-center justify-between bg-white shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-2 border-[#102542] bg-[#FFD23F] text-[#102542] flex items-center justify-center font-bold" aria-hidden="true">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
               </svg>
             </div>
-            <div>
-              <h2 class="text-lg font-black text-slate-900 tracking-tight">Tu Cesta de Boletas</h2>
-              <span class="text-xs text-slate-500 font-medium">
-                {{ tiendaService.totalItems() }} boleta(s) seleccionada(s)
+            <div class="min-w-0">
+              <h2 id="boletera-drawer-titulo" class="font-display text-xl font-bold text-[#102542] tracking-tight truncate">Tu Boletera</h2>
+              <span class="text-xs text-[#435773] font-bold tabular-nums">
+                {{ tiendaService.totalItems() }} {{ tiendaService.totalItems() === 1 ? 'boleta seleccionada' : 'boletas seleccionadas' }}
               </span>
             </div>
           </div>
@@ -65,61 +70,61 @@ import {
             type="button"
             (click)="cerrar()"
             [disabled]="guardandoCompra()"
-            class="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200/60 transition-[background-color,color] duration-150 enabled:active:scale-[0.96] disabled:opacity-40 disabled:cursor-wait"
-            aria-label="Cerrar cesta">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            class="h-11 w-11 shrink-0 grid place-items-center text-[#102542] rounded-xl border-2 border-[#102542] bg-white hover:bg-[#FFD23F] disabled:opacity-40"
+            aria-label="Cerrar Tu Boletera">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
         <!-- Contenido desplazable -->
-        <div class="flex-1 overflow-y-auto p-5 space-y-6 overscroll-contain">
+        <div class="flex-1 overflow-y-auto px-4 py-4 sm:p-5 space-y-5 overscroll-contain">
 
-          <!-- Carrito Vacío -->
+          <!-- Boletera Vacía -->
           @if (tiendaService.carrito().length === 0) {
             <div class="py-12 text-center space-y-3">
-              <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+              <div class="w-16 h-16 rounded-2xl border-2 border-[#102542] bg-[#E6F0FF] text-[#0F4C97] flex items-center justify-center mx-auto" aria-hidden="true">
+                <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
               </div>
-              <h3 class="text-base font-extrabold text-slate-800">Tu cesta está vacía</h3>
-              <p class="text-xs text-slate-500 max-w-xs mx-auto">
-                Elige atracciones en el catálogo para generar tus boletas y ahorrar tiempo en la entrada del parque.
+              <h3 class="font-display text-lg font-bold text-[#102542]">Tu boletera está vacía</h3>
+              <p class="text-xs text-[#435773] max-w-xs mx-auto leading-relaxed">
+                Elige atracciones en el mapa del parque para generar tus boletas con código QR e ingresar directo.
               </p>
               <button
                 type="button"
                 (click)="cerrar()"
-                class="mt-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold transition-[background-color,transform] duration-150 enabled:active:scale-[0.96]">
-                Explorar Atracciones
+                class="tdn-btn-tactile mt-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#FFD23F] text-[#102542] text-xs font-extrabold">
+                Ver atracciones disponibles
               </button>
             </div>
           } @else {
 
-            <!-- Lista de Boletas en la Cesta -->
+            <!-- Lista de Boletas -->
             <div class="space-y-3">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Boletas a emitir</span>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-[#435773]">Boletas a emitir</span>
                 <button
                   type="button"
                   (click)="tiendaService.limpiarCarrito()"
-                  class="text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors">
-                  Vaciar cesta
+                  class="min-h-[40px] px-2 -mr-2 inline-flex items-center text-xs font-extrabold text-[#B91C1C] hover:underline">
+                  Vaciar boletera
                 </button>
               </div>
 
               @for (item of tiendaService.carrito(); track item.id) {
-                <div class="p-3.5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-2.5">
-                  <div class="flex items-start justify-between">
-                    <div>
-                      <h4 class="text-sm font-extrabold text-slate-900">{{ item.nombreAtraccion }}</h4>
-                      <p class="text-[11px] text-slate-500 mt-0.5">
+                <div class="p-3.5 rounded-2xl border-2 border-[#102542] bg-white shadow-[0_3px_0_#102542] space-y-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <h4 class="font-display text-base font-bold text-[#102542] truncate">{{ item.nombreAtraccion }}</h4>
+                      <p class="text-xs font-semibold text-[#435773] mt-0.5">
                         {{ item.tipoTarifa === 'TIEMPO' ? (item.duracionMinutos + ' minutos de juego') : (item.intentos + ' caídas / intentos') }}
                       </p>
                       @if (item.ingresoTexto && item.ingresoTexto.toUpperCase() !== 'AHORA') {
-                        <p class="inline-flex items-center gap-1 px-2 py-0.5 mt-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
-                          ⏰ Ingreso aprox.: {{ item.ingresoTexto }}
+                        <p class="inline-flex items-center gap-1 px-2 py-0.5 mt-1 rounded-md bg-[#FFF3D1] text-[#8A4B00] border border-[#8A4B00]/30 text-[11px] font-extrabold">
+                          Ingreso aprox.: {{ item.ingresoTexto }}
                         </p>
                       }
                     </div>
@@ -127,68 +132,74 @@ import {
                     <button
                       type="button"
                       (click)="tiendaService.eliminarDelCarrito(item.id)"
-                      class="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-slate-50 transition-colors"
-                      title="Eliminar boleto">
-                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      class="h-10 w-10 shrink-0 grid place-items-center text-[#435773] hover:text-[#B91C1C] rounded-xl border border-[#102542]/20 hover:bg-[#FEF2F2]"
+                      aria-label="Eliminar boleta"
+                      title="Eliminar boleta">
+                      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
                     </button>
                   </div>
 
-                  <!-- Datos obligatorios del menor para este ítem -->
-                  <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
-                    <div class="col-span-2">
-                      <label [for]="'menor-nombre-' + item.id" class="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                        Nombre del menor <span class="text-rose-600">*</span>
+                  <!-- Datos obligatorios del menor -->
+                  <div class="grid grid-cols-12 gap-2 bg-[#F5ECDA] p-2.5 rounded-xl border border-[#102542]/15">
+                    <div class="col-span-8">
+                      <label [for]="'menor-nombre-' + item.id" class="block text-xs font-bold text-[#102542] mb-1">
+                        Nombre del menor <span class="text-[#B91C1C]">*</span>
                       </label>
                       <input
                         [id]="'menor-nombre-' + item.id"
                         type="text"
+                        [attr.aria-invalid]="intentoEnvio() && (item.nombreMenor || '').trim().length < 2"
                         [ngModel]="item.nombreMenor"
                         (ngModelChange)="actualizarNombreMenor(item.id, $event)"
                         placeholder="Ej. Sofía Martínez"
-                        class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600" />
+                        class="w-full min-h-[44px] px-3 py-2 rounded-lg border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-xs" />
                     </div>
-                    <div>
-                      <label [for]="'menor-edad-' + item.id" class="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                        Edad <span class="text-rose-600">*</span>
+                    <div class="col-span-4">
+                      <label [for]="'menor-edad-' + item.id" class="block text-xs font-bold text-[#102542] mb-1">
+                        Edad <span class="text-[#B91C1C]">*</span>
                       </label>
                       <input
                         [id]="'menor-edad-' + item.id"
                         type="number"
+                        inputmode="numeric"
                         [min]="rangoEdadItem(item.atraccionId).min"
                         [max]="rangoEdadItem(item.atraccionId).max"
+                        [attr.aria-invalid]="intentoEnvio() && !edadMenorValida(item)"
                         [ngModel]="item.edadMenor >= 0 ? item.edadMenor : null"
                         (ngModelChange)="actualizarEdadMenor(item.id, $event)"
                         placeholder="Años"
-                        class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600" />
+                        class="w-full min-h-[44px] px-2.5 py-2 rounded-lg border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-xs tabular-nums" />
                     </div>
                     @if (!itemMenorValido(item)) {
-                      <p class="col-span-3 text-[10px] font-semibold text-amber-800">
+                      <p class="col-span-12 text-xs font-bold text-[#8A4B00]">
                         Ingresa el nombre del menor y una edad entre {{ rangoEdadItem(item.atraccionId).min }} y {{ rangoEdadItem(item.atraccionId).max }} años.
                       </p>
                     }
                   </div>
 
-                  <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <div class="pt-2 border-t border-[#102542]/10 flex items-center justify-between text-xs">
                     <div class="flex items-center gap-1.5">
                       <button
                         type="button"
                         (click)="tiendaService.actualizarCantidad(item.id, -1)"
-                        class="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 font-bold flex items-center justify-center hover:bg-slate-200 enabled:active:scale-[0.96]">
+                        aria-label="Restar una boleta"
+                        class="w-10 h-10 rounded-xl border-2 border-[#102542] bg-white text-[#102542] font-black text-base flex items-center justify-center hover:bg-[#FFD23F]">
                         -
                       </button>
-                      <span class="w-5 text-center font-mono font-bold">{{ item.cantidad }}</span>
+                      <span class="w-7 text-center font-display font-bold text-sm text-[#102542] tabular-nums">{{ item.cantidad }}</span>
                       <button
                         type="button"
                         (click)="tiendaService.actualizarCantidad(item.id, 1)"
                         [disabled]="item.cantidad >= 10"
-                        class="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 font-bold flex items-center justify-center hover:bg-slate-200 enabled:active:scale-[0.96] disabled:opacity-40 disabled:cursor-not-allowed">
+                        aria-label="Sumar una boleta"
+                        class="w-10 h-10 rounded-xl border-2 border-[#102542] bg-[#0F4C97] text-white font-black text-base flex items-center justify-center hover:bg-[#0C3A75] disabled:opacity-40">
                         +
                       </button>
                     </div>
 
-                    <span class="font-extrabold text-slate-900 text-sm">
+                    <span class="font-display font-bold text-[#102542] text-base tabular-nums">
                       \${{ item.subtotal | number }} COP
                     </span>
                   </div>
@@ -196,25 +207,24 @@ import {
               }
             </div>
 
-            <!-- Sugerencias de Venta Cruzada (Cross-Selling) -->
+            <!-- Sugerencias de Venta Cruzada -->
             @if (atraccionesSugeridas().length > 0) {
-              <div class="p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50/60 border border-amber-200/60 space-y-2">
-                <div class="flex items-center gap-1.5 text-amber-950 font-black text-xs">
-                  <span>✨</span>
-                  <span>Otros padres también combinaron con:</span>
-                </div>
+              <div class="p-3.5 rounded-2xl bg-[#FFF3D1] border-2 border-[#102542]/25 space-y-2">
+                <p class="text-[#102542] font-extrabold text-xs">
+                  Otras atracciones recomendadas hoy:
+                </p>
                 <div class="space-y-1.5">
                   @for (sug of atraccionesSugeridas(); track sug.id) {
-                    <div class="flex items-center justify-between p-2 rounded-xl bg-white/95 border border-amber-200/60 text-xs shadow-2xs">
-                      <div class="truncate mr-2">
-                        <span class="font-extrabold text-slate-900 block truncate">{{ sug.nombre }}</span>
-                        <span class="text-[10px] text-slate-500 font-medium">Desde \${{ calcularPrecioDesde(sug) | number }} COP</span>
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-[#102542]/20 text-xs">
+                      <div class="truncate min-w-0">
+                        <span class="font-extrabold text-[#102542] block truncate">{{ sug.nombre }}</span>
+                        <span class="text-xs text-[#435773] font-semibold tabular-nums">Desde \${{ calcularPrecioDesde(sug) | number }} COP</span>
                       </div>
                       <button
                         type="button"
                         (click)="configurarAtraccion.emit(sug)"
-                        class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[11px] shrink-0 transition-colors enabled:active:scale-[0.96]">
-                        + Agregar
+                        class="tdn-btn-tactile min-h-[40px] px-3.5 rounded-xl bg-[#FFD23F] hover:bg-[#F5BE18] text-[#102542] font-extrabold text-xs shrink-0">
+                        Agregar
                       </button>
                     </div>
                   }
@@ -223,68 +233,73 @@ import {
             }
 
             <!-- Formulario de Checkout Invitado (Acudiente) -->
-            <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200 space-y-3.5">
-              <div class="flex items-center gap-2">
-                <span class="w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center">
-                  👤
-                </span>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">
-                  Datos del adulto responsable
-                </h3>
-              </div>
+            <div class="bg-white p-4 rounded-2xl border-2 border-[#102542] space-y-3.5">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#0F4C97]">
+                Datos del adulto responsable
+              </h3>
 
               <div>
-                <label for="adulto-doc-input" class="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Número de Cédula / Documento <span class="text-rose-600">*</span>
+                <label for="adulto-doc-input" class="block text-xs font-bold text-[#102542] mb-1">
+                  Número de cédula o documento <span class="text-[#B91C1C]">*</span>
                 </label>
                 <input
                   id="adulto-doc-input"
                   type="text"
+                  inputmode="numeric"
+                  [attr.aria-invalid]="intentoEnvio() && documentoAdulto().trim().length < 4"
                   [(ngModel)]="documentoAdulto"
                   placeholder="Ej. 1098765432"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600" />
+                  class="w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-sm" />
               </div>
 
               <div>
-                <label for="adulto-nombre-input" class="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Nombre completo <span class="text-rose-600">*</span>
+                <label for="adulto-nombre-input" class="block text-xs font-bold text-[#102542] mb-1">
+                  Nombre completo <span class="text-[#B91C1C]">*</span>
                 </label>
                 <input
                   id="adulto-nombre-input"
                   type="text"
+                  autocomplete="name"
+                  [attr.aria-invalid]="intentoEnvio() && nombreAdulto().trim().length < 3"
                   [(ngModel)]="nombreAdulto"
                   placeholder="Ej. Carlos Mendoza"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600" />
+                  class="w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-sm" />
               </div>
 
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label for="adulto-cel-input" class="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Celular <span class="text-rose-600">*</span>
+                  <label for="adulto-cel-input" class="block text-xs font-bold text-[#102542] mb-1">
+                    Celular <span class="text-[#B91C1C]">*</span>
                   </label>
                   <input
                     id="adulto-cel-input"
                     type="tel"
+                    inputmode="tel"
+                    autocomplete="tel"
+                    [attr.aria-invalid]="intentoEnvio() && telefonoAdulto().trim().length < 7"
                     [(ngModel)]="telefonoAdulto"
                     placeholder="3001234567"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs" />
+                    class="w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-sm" />
                 </div>
 
                 <div>
-                  <label for="adulto-email-input" class="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Correo electrónico <span class="text-rose-600">*</span>
+                  <label for="adulto-email-input" class="block text-xs font-bold text-[#102542] mb-1">
+                    Correo electrónico <span class="text-[#B91C1C]">*</span>
                   </label>
                   <input
                     id="adulto-email-input"
                     type="email"
+                    inputmode="email"
+                    autocomplete="email"
+                    [attr.aria-invalid]="intentoEnvio() && !emailValido()"
                     [(ngModel)]="correoAdulto"
                     placeholder="tucorreo@ejemplo.com"
-                    class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs" />
+                    class="w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-sm" />
                 </div>
               </div>
 
-              <p class="text-[11px] text-slate-500">
-                🔒 Te enviaremos el comprobante y los boletos con código QR a este correo para que los tengas a mano.
+              <p class="text-xs text-[#435773] font-medium">
+                Enviaremos tus boletas con código QR a este correo para tenerlas disponibles en la entrada.
               </p>
 
               <!-- Trampa Anti-Spam (Honeypot) oculta a humanos -->
@@ -300,22 +315,28 @@ import {
             </div>
 
             <!-- Desglose de Pago -->
-            <div class="p-4 rounded-2xl bg-slate-100/70 border border-slate-200/80 space-y-1.5 text-xs">
-              <div class="flex justify-between text-slate-600">
+            <div class="p-4 rounded-2xl bg-[#F5ECDA] border-2 border-[#102542]/20 space-y-1.5 text-xs">
+              <div class="flex justify-between text-[#435773] font-semibold">
                 <span>Subtotal boletas:</span>
-                <span class="font-mono font-medium">\${{ tiendaService.subtotal() | number }} COP</span>
+                <span class="font-bold text-[#102542] tabular-nums">\${{ tiendaService.subtotal() | number }} COP</span>
               </div>
-              <div class="flex justify-between text-slate-600">
+              <div class="flex justify-between text-[#435773] font-semibold">
                 <span>Impuesto (IVA {{ tiendaService.porcentajeImpuesto() }}%):</span>
-                <span class="font-mono font-medium">\${{ tiendaService.impuestosEstimados() | number }} COP</span>
+                <span class="font-bold text-[#102542] tabular-nums">\${{ tiendaService.impuestosEstimados() | number }} COP</span>
               </div>
-              <div class="pt-2 border-t border-slate-200 flex justify-between items-baseline font-extrabold text-slate-900 text-sm">
+              <div class="pt-2 border-t border-[#102542]/15 flex justify-between items-baseline font-extrabold text-[#102542] text-sm">
                 <span>Total a pagar:</span>
-                <span class="text-base text-emerald-700 font-mono font-black">
+                <span class="font-display text-lg text-[#0F4C97] font-bold tabular-nums">
                   \${{ tiendaService.totalPagar() | number }} COP
                 </span>
               </div>
             </div>
+
+            @if (errorValidacion()) {
+              <div role="alert" class="rounded-xl border-2 border-[#B91C1C] bg-[#FEF2F2] p-3 text-xs font-bold text-[#B91C1C]">
+                {{ errorValidacion() }}
+              </div>
+            }
 
           }
 
@@ -323,20 +344,17 @@ import {
 
         <!-- Botón de Pago en el Footer -->
         @if (tiendaService.carrito().length > 0) {
-          <div class="p-4 border-t border-slate-100 bg-white">
+          <div class="p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t-2 border-[#102542] bg-white shrink-0">
             <button
               type="button"
               (click)="abrirPasarela()"
-              [disabled]="!formularioValido() || guardandoCompra()"
-              class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow-lg shadow-emerald-600/25 disabled:opacity-50 transition-[transform,background-color,box-shadow] duration-150 enabled:active:scale-[0.96] flex items-center justify-center gap-2">
+              [disabled]="guardandoCompra()"
+              class="tdn-btn-tactile w-full min-h-[52px] px-5 py-3.5 rounded-2xl bg-[#0E7A56] hover:bg-[#0B6647] text-white font-extrabold text-sm disabled:opacity-50 flex items-center justify-center gap-2 tabular-nums">
               @if (guardandoCompra()) {
-                <span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin"></span>
-                <span>Emitiendo boletas...</span>
+                <span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                <span>Emitiendo boletas…</span>
               } @else {
                 <span>Continuar al Pago (\${{ tiendaService.totalPagar() | number }} COP)</span>
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                </svg>
               }
             </button>
           </div>
@@ -359,12 +377,15 @@ export class CarritoDrawerComponent {
   private readonly router = inject(Router);
   private readonly notificationService = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly el = inject(ElementRef<HTMLElement>);
 
   @Output() close = new EventEmitter<void>();
   @Output() configurarAtraccion = new EventEmitter<CatalogoAtraccionOnline>();
 
   readonly mostrarPasarela = signal<boolean>(false);
   readonly guardandoCompra = signal<boolean>(false);
+  readonly intentoEnvio = signal<boolean>(false);
+  readonly errorValidacion = signal<string | null>(null);
 
   readonly mapaCatalogo = computed(() => {
     const mapa = new Map<number, CatalogoAtraccionOnline>();
@@ -393,13 +414,17 @@ export class CarritoDrawerComponent {
 
   private readonly emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+  emailValido(): boolean {
+    return this.emailRegex.test(this.correoAdulto().trim());
+  }
+
   readonly formularioValido = computed(() => {
     const carrito = this.tiendaService.carrito();
     return (
       this.documentoAdulto().trim().length >= 4 &&
       this.nombreAdulto().trim().length >= 3 &&
       this.telefonoAdulto().trim().length >= 7 &&
-      this.emailRegex.test(this.correoAdulto().trim()) &&
+      this.emailValido() &&
       carrito.length > 0 &&
       carrito.every((it) => this.itemMenorValido(it))
     );
@@ -413,22 +438,23 @@ export class CarritoDrawerComponent {
     };
   }
 
-  itemMenorValido(item: ItemCarritoOnline): boolean {
+  edadMenorValida(item: ItemCarritoOnline): boolean {
     const { min, max } = this.rangoEdadItem(item.atraccionId);
     const edad = Number(item.edadMenor);
-    return (
-      (item.nombreMenor || '').trim().length >= 2 &&
-      Number.isFinite(edad) &&
-      edad >= min &&
-      edad <= max
-    );
+    return Number.isFinite(edad) && edad >= min && edad <= max;
+  }
+
+  itemMenorValido(item: ItemCarritoOnline): boolean {
+    return (item.nombreMenor || '').trim().length >= 2 && this.edadMenorValida(item);
   }
 
   actualizarNombreMenor(id: string, nombre: string): void {
+    this.errorValidacion.set(null);
     this.tiendaService.actualizarDatosMenor(id, { nombreMenor: nombre });
   }
 
   actualizarEdadMenor(id: string, edadRaw: number | string | null): void {
+    this.errorValidacion.set(null);
     const edad = edadRaw === null || edadRaw === '' ? NaN : Number(edadRaw);
     this.tiendaService.actualizarDatosMenor(id, { edadMenor: edad });
   }
@@ -442,8 +468,45 @@ export class CarritoDrawerComponent {
   }
 
   abrirPasarela(): void {
-    if (!this.formularioValido()) return;
+    this.intentoEnvio.set(true);
+    if (!this.formularioValido()) {
+      const carrito = this.tiendaService.carrito();
+      const itemInvalido = carrito.find((it) => !this.itemMenorValido(it));
+      if (itemInvalido) {
+        this.errorValidacion.set(`Completa el nombre y la edad permitida del menor para "${itemInvalido.nombreAtraccion}".`);
+        const selector = (itemInvalido.nombreMenor || '').trim().length < 2
+          ? `#menor-nombre-${itemInvalido.id}`
+          : `#menor-edad-${itemInvalido.id}`;
+        this.enfocarCampo(selector);
+        return;
+      }
+      if (this.documentoAdulto().trim().length < 4) {
+        this.errorValidacion.set('Ingresa un número de documento válido del adulto responsable.');
+        this.enfocarCampo('#adulto-doc-input');
+        return;
+      }
+      if (this.nombreAdulto().trim().length < 3) {
+        this.errorValidacion.set('Ingresa el nombre completo del adulto responsable.');
+        this.enfocarCampo('#adulto-nombre-input');
+        return;
+      }
+      if (this.telefonoAdulto().trim().length < 7) {
+        this.errorValidacion.set('Ingresa un número de celular de contacto válido.');
+        this.enfocarCampo('#adulto-cel-input');
+        return;
+      }
+      this.errorValidacion.set('Ingresa un correo electrónico válido para enviarte las boletas QR.');
+      this.enfocarCampo('#adulto-email-input');
+      return;
+    }
+
+    this.errorValidacion.set(null);
     this.mostrarPasarela.set(true);
+  }
+
+  private enfocarCampo(selector: string): void {
+    const el = this.el.nativeElement.querySelector(selector) as HTMLElement | null;
+    el?.focus();
   }
 
   onPagoExitoso(resultado: ResultadoPagoSimulado): void {
@@ -486,7 +549,6 @@ export class CarritoDrawerComponent {
         next: () => {
           this.guardandoCompra.set(false);
           this.cerrar();
-          // Redirigir inmediatamente a la pantalla de presentación de boletas con QR
           this.router.navigate(['/mis-boletos']);
         },
         error: (err) => {
@@ -494,7 +556,7 @@ export class CarritoDrawerComponent {
           this.notificationService.error(
             err.error?.detalles ||
             err.error?.mensaje ||
-            'Ocurrió un error al procesar la compra online. Por favor intenta nuevamente.',
+            'Ocurrió un error al procesar la compra en línea. Intenta nuevamente.',
             'Error en la compra'
           );
         }

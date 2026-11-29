@@ -12,6 +12,10 @@
 
 html {
   height: 100%;
+  scroll-behavior: auto;
+  scroll-padding-block-start: 84px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   @include mat.theme(
     (
       color: (
@@ -24,6 +28,12 @@ html {
   );
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
   // Default the application to a light color theme.
   color-scheme: light;
@@ -34,29 +44,52 @@ body {
   height: 100%;
 }
 
-/* Tipografías de Experiencia Comercial E-Commerce */
+/* Tipografías de Experiencia Comercial Boletería de Carnaval */
 .font-display {
-  font-family: 'Nunito Sans', 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 .font-body,
-.font-sans,
-body {
-  font-family: 'Manrope', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+.font-sans {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 ::selection {
-  background: #f7c94a;
-  color: #193c72;
+  background: var(--tdn-yellow);
+  color: var(--tdn-ink);
 }
 
-// Reset tap highlight color on mobile touch screens
+/* Accesibilidad global de foco y puntero (R-32, R-39) */
+a[href],
+button:not(:disabled),
+summary,
+select:not(:disabled),
+label[for],
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--tdn-blue);
+  outline-offset: 2px;
+}
+
+// Reset tap highlight color and double-tap zoom delay on mobile touch screens
 button,
 a,
 input,
 select,
 [role="button"] {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 /* Estilos para Toasts de Notificación (MatSnackBar) */
 .mat-mdc-snack-bar-container.toast-success:not(.toast-custom-pane) .mdc-snackbar__surface {
@@ -101,6 +134,26 @@ select,
    Primitivas UI / Tactile Polish (Operario Mobile-First / better-ui)
    ========================================================================== */
 :root {
+  --tdn-paper: #FFF9EE;
+  --tdn-sand: #F5ECDA;
+  --tdn-surface: #FFFFFF;
+  --tdn-ink: #102542;
+  --tdn-ink-muted: #435773;
+  --tdn-coral: #C9381E;
+  --tdn-coral-hover: #A82B14;
+  --tdn-coral-text: #B83118;
+  --tdn-blue: #0F4C97;
+  --tdn-blue-deep: #0C3A75;
+  --tdn-blue-tint: #E6F0FF;
+  --tdn-sky-light: #CBE0FF;
+  --tdn-yellow: #FFD23F;
+  --tdn-yellow-hover: #F5BE18;
+  --tdn-green: #0E7A56;
+  --tdn-green-text: #0B6647;
+  --tdn-green-tint: #E3F6EE;
+  --tdn-berry: #9E1B5E;
+  --tdn-amber-bg: #FFF3D1;
+  --tdn-amber-text: #8A4B00;
   --shadow-border:
     0px 0px 0px 1px oklch(0 0 0 / 0.06),
     0px 1px 2px -1px oklch(0 0 0 / 0.06),
@@ -116,6 +169,119 @@ select,
     border: 1px solid transparent;
     box-shadow: var(--shadow-border);
   }
+
+  /* Primitivas Boletería de Carnaval Tropical & Sticker-Book */
+  .tdn-btn-tactile {
+    border: 2px solid var(--tdn-ink);
+    box-shadow: 0 4px 0 var(--tdn-ink);
+    transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+  }
+
+  .tdn-btn-tactile:disabled {
+    box-shadow: 0 2px 0 var(--tdn-ink);
+  }
+
+  .tdn-card-ticket {
+    position: relative;
+    border: 2px solid var(--tdn-ink);
+    box-shadow: 0 6px 0 var(--tdn-ink);
+  }
+
+  .tdn-ticket-perforation {
+    position: relative;
+    border-top: 2px dashed rgba(16, 37, 66, 0.22);
+  }
+
+  .tdn-ticket-perforation::before,
+  .tdn-ticket-perforation::after {
+    content: '';
+    position: absolute;
+    top: -11px;
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background-color: var(--notch-bg, var(--tdn-paper));
+    border: 2px solid var(--tdn-ink);
+    z-index: 2;
+  }
+
+  .tdn-ticket-perforation::before {
+    left: -12px;
+  }
+
+  .tdn-ticket-perforation::after {
+    right: -12px;
+  }
+}
+
+.tdn-reveal {
+  opacity: 1;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .tdn-btn-tactile:not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 var(--tdn-ink);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tdn-btn-tactile {
+    transition:
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms ease-out,
+      color 150ms ease-out;
+  }
+
+  .tdn-btn-tactile:not(:disabled):active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--tdn-ink);
+  }
+
+  .tdn-reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--tdn-reveal-delay, 0ms),
+      transform 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--tdn-reveal-delay, 0ms);
+  }
+
+  .tdn-reveal.tdn-revealed {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @keyframes tdn-pop {
+    0% {
+      transform: scale(0.92);
+    }
+    55% {
+      transform: scale(1.06);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes tdn-bunting-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .tdn-pop {
+    animation: tdn-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .tdn-bunting-drop {
+    animation: tdn-bunting-drop 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 .op-icon path,
@@ -123,8 +289,18 @@ select,
 .op-icon rect,
 .op-icon line,
 .op-icon polyline,
-.op-icon polygon {
+.op-icon polygon,
+.ui-icon path,
+.ui-icon circle,
+.ui-icon rect,
+.ui-icon line,
+.ui-icon polyline,
+.ui-icon polygon {
   vector-effect: non-scaling-stroke;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .pb-safe {
@@ -133,6 +309,16 @@ select,
 
 .pb-sheet-safe {
   padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes op-fade-in {
@@ -149,6 +335,13 @@ select,
   }
 }
 
+@keyframes op-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
 .op-backdrop-enter {
   animation: op-fade-in 150ms ease-out both;
 }
@@ -157,9 +350,17 @@ select,
   animation: op-fade-in 200ms ease-out both;
 }
 
+.op-drawer-enter {
+  animation: op-fade-in 180ms ease-out both;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .op-sheet-enter {
     animation: op-sheet-in 300ms ease-out both;
+  }
+
+  .op-drawer-enter {
+    animation: op-drawer-in 260ms ease-out both;
   }
 }
 
