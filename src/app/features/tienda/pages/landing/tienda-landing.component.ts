@@ -65,16 +65,12 @@ export type FiltroCategoria = FiltroCategoriaTienda;
         Saltar al contenido principal
       </a>
 
-      <!-- 1. Franja Única de Horario y Aforo en Vivo -->
-      <aside aria-label="Horario y estado del parque" class="w-full bg-[#0F4C97] text-white border-b-2 border-[#102542]">
+      <!-- 1. Franja Única de Horario y Ubicación -->
+      <aside aria-label="Horario y ubicación del parque" class="w-full bg-[#0F4C97] text-white border-b-2 border-[#102542]">
         <div class="pt-safe mx-auto flex max-w-[1360px] flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-center text-xs font-bold">
           <span>{{ tiendaService.configPublica().horarioAtencion }}</span>
           <span class="hidden sm:inline text-[#CBE0FF]" aria-hidden="true">•</span>
           <span class="hidden sm:inline text-[#CBE0FF]">{{ tiendaService.configPublica().direccion }}</span>
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FFD23F] px-2.5 py-0.5 text-[11px] font-extrabold text-[#102542] tabular-nums">
-            <span class="h-1.5 w-1.5 rounded-full bg-[#0B6647]" aria-hidden="true"></span>
-            <span>{{ cuposTotalesLibres() }} cupos libres hoy</span>
-          </span>
         </div>
       </aside>
 
