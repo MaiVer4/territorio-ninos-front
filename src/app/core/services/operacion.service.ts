@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, computed, effect, untracked, OnDestroy } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, forkJoin } from 'rxjs';
+import { Observable, Subject, Subscription, of, forkJoin } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
@@ -15,6 +15,7 @@ import { NotificationService } from './notification.service';
 import { SoundNotificationService } from './sound-notification.service';
 import { WebSocketService } from './websocket.service';
 import { OfflineQueueService } from './offline-queue.service';
+import { OperacionOfflineSyncService } from './operacion-offline-sync.service';
 import { AsignacionService } from './asignacion.service';
 import { AtraccionService } from './atraccion.service';
 
@@ -54,11 +55,13 @@ export class OperacionService implements OnDestroy {
   private soundService = inject(SoundNotificationService);
   private wsService = inject(WebSocketService);
   private offlineQueue = inject(OfflineQueueService);
+  private offlineSync = inject(OperacionOfflineSyncService);
 
   private readonly apiUrl = `${environment.apiUrl}/operacion`;
   private readonly STORAGE_ESTACION_KEY = 'tdn_operario_estacion_activa_v1';
   private readonly salidasTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  private sincronizandoOffline = false;
+  private readonly subscriptions = new Subscription();
+  private readonly sincronizarColaTrigger$ = new Subject<number | string>();
   private ultimoMensajeWsProcesado: unknown = null;
 
   // Signals Principales
@@ -140,6 +143,25 @@ export class OperacionService implements OnDestroy {
   });
 
   constructor() {
+    this.subscriptions.add(
+      this.sincronizarColaTrigger$
+        .pipe(
+          switchMap(atraccionId =>
+            this.http.get<ColaServidorDTO>(`${this.apiUrl}/cola/${atraccionId}`).pipe(
+              map(cola => ({ atraccionId, cola })),
+              catchError(() => of({ atraccionId, cola: null }))
+            )
+          )
+        )
+        .subscribe(({ atraccionId, cola }) => {
+          if (String(this.estacionActiva()?.atraccionId) !== String(atraccionId)) {
+            return;
+          }
+          if (cola && Array.isArray(cola.sesionesActivas)) {
+            this.aplicarColaServidor(cola);
+          }
+        })
+    );
     this.restaurarEstacionDesdeStorage();
     this.iniciarSincronizadorOffline();
     this.iniciarSincronizadorColaServidor();
@@ -197,16 +219,7 @@ export class OperacionService implements OnDestroy {
    * Carga la cola real de la atracción desde el backend (GET /operacion/cola/{id}).
    */
   sincronizarColaDesdeServidor(atraccionId: number | string): void {
-    this.http.get<ColaServidorDTO>(`${this.apiUrl}/cola/${atraccionId}`).pipe(
-      catchError(() => of(null))
-    ).subscribe(cola => {
-      if (String(this.estacionActiva()?.atraccionId) !== String(atraccionId)) {
-        return;
-      }
-      if (cola && Array.isArray(cola.sesionesActivas)) {
-        this.aplicarColaServidor(cola);
-      }
-    });
+    this.sincronizarColaTrigger$.next(atraccionId);
   }
 
   private aplicarColaServidor(cola: ColaServidorDTO): void {
@@ -220,7 +233,7 @@ export class OperacionService implements OnDestroy {
       const ticketsServidor = new Set(servidor.map(s => s.ticketUuid));
       // Conservar inicios locales aún no confirmados por el backend
       const pendientesLocales = actual.filter(
-        s => this.accionesPendientesPorSesionLocal.has(s.idSesion) && !ticketsServidor.has(s.ticketUuid)
+        s => this.offlineSync.tienePendienteLocal(s.idSesion) && !ticketsServidor.has(s.ticketUuid)
       );
       this.colaActiva.set([...pendientesLocales, ...servidor]);
     });
@@ -266,7 +279,7 @@ export class OperacionService implements OnDestroy {
     effect(() => {
       if (this.wsService.estadoConexion() === 'CONECTADO' && this.offlineQueue.hayAccionesPendientes()) {
         untracked(() => {
-          this.sincronizarColaOffline().subscribe();
+          this.subscriptions.add(this.sincronizarColaOffline().subscribe());
         });
       }
     });
@@ -276,41 +289,12 @@ export class OperacionService implements OnDestroy {
    * Sincroniza secuencialmente las acciones operativas encoladas en modo offline con el backend.
    */
   sincronizarColaOffline(): Observable<{ procesadas: number; fallidas: number }> {
-    if (this.sincronizandoOffline) {
-      return of({ procesadas: 0, fallidas: 0 });
-    }
-    this.sincronizandoOffline = true;
-
-    return this.offlineQueue
-      .sincronizarColaPendiente(accion =>
-        this.http.post(`${this.apiUrl}/sincronizar-evento`, accion)
-      )
-      .pipe(
-        tap(({ procesadas }) => {
-          this.sincronizandoOffline = false;
-          if (procesadas > 0) {
-            this.notificationService.info(
-              `Se sincronizaron ${procesadas} evento(s) operativos con el servidor.`,
-              'Sincronización Exitosa'
-            );
-          }
-        }),
-        catchError(() => {
-          this.sincronizandoOffline = false;
-          return of({ procesadas: 0, fallidas: 0 });
-        })
-      );
+    return this.offlineSync.sincronizarColaOffline();
   }
 
   /**
    * Despacha un evento operativo al backend por HTTP o lo encola en modo contingencia (HU-26, HU-29, HU-32, HU-35).
    */
-  private readonly accionesPendientesPorSesionLocal = new Map<string, Array<(idServidor: string) => void>>();
-
-  private esIdSesionLocal(idSesion: string): boolean {
-    return idSesion.startsWith('ses_');
-  }
-
   private despacharEventoOperativo(
     tipo: TipoAccionOffline,
     endpoint: string,
@@ -319,62 +303,19 @@ export class OperacionService implements OnDestroy {
     ticketUuid?: string
   ): void {
     const atraccionId = this.estacionActiva()?.atraccionId || 1;
-    if (this.wsService.estadoConexion() !== 'CONECTADO') {
-      this.offlineQueue.encolarAccion(tipo, atraccionId, payload, idSesion, ticketUuid);
-      return;
-    }
-
-    // Si la sesión aún tiene id local (inicio pendiente de respuesta), diferir hasta conocer el id del servidor
-    if (tipo !== 'INICIAR_SESION' && idSesion && this.accionesPendientesPorSesionLocal.has(idSesion)) {
-      const pendientes = this.accionesPendientesPorSesionLocal.get(idSesion)!;
-      pendientes.push(idServidor =>
-        this.despacharEventoOperativo(
-          tipo,
-          endpoint.replace(idSesion, idServidor),
-          { ...payload, idSesion: idServidor },
-          idServidor,
-          ticketUuid
-        )
-      );
-      this.accionesPendientesPorSesionLocal.set(idSesion, pendientes);
-      return;
-    }
-
-    if (tipo === 'INICIAR_SESION' && idSesion && this.esIdSesionLocal(idSesion)) {
-      this.accionesPendientesPorSesionLocal.set(idSesion, []);
-    }
-
-    this.http.post<{ id?: number | string; sesionId?: number | string }>(`${this.apiUrl}/${endpoint}`, { atraccionId, idSesion, ticketUuid, ...payload }).pipe(
-      tap(res => {
-        const idRemoto = res?.sesionId ?? res?.id;
-        if (tipo === 'INICIAR_SESION' && idSesion) {
-          const idServidor = idRemoto != null ? String(idRemoto) : idSesion;
-          if (idServidor !== idSesion) {
-            this.colaActiva.update(cola =>
-              cola.map(s => (s.idSesion === idSesion ? { ...s, idSesion: idServidor } : s))
-            );
-          }
-          const pendientes = this.accionesPendientesPorSesionLocal.get(idSesion) ?? [];
-          this.accionesPendientesPorSesionLocal.delete(idSesion);
-          pendientes.forEach(accion => accion(idServidor));
-        }
-      }),
-      catchError((err: unknown) => {
-        if (tipo === 'INICIAR_SESION' && idSesion) {
-          this.accionesPendientesPorSesionLocal.delete(idSesion);
-        }
-        if (err instanceof HttpErrorResponse && err.status === 0) {
-          this.offlineQueue.encolarAccion(tipo, atraccionId, payload, idSesion, ticketUuid);
-        } else {
-          const detalle = err instanceof HttpErrorResponse ? (err.error?.message ?? err.message) : '';
-          this.notificationService.error(
-            `El servidor rechazó la acción ${tipo}. ${detalle}`.trim(),
-            'Error de sincronización'
-          );
-        }
-        return of(null);
-      })
-    ).subscribe();
+    this.offlineSync.despacharEventoOperativo(
+      atraccionId,
+      tipo,
+      endpoint,
+      payload,
+      idSesion,
+      ticketUuid,
+      (idLocal, idServidor) => {
+        this.colaActiva.update(cola =>
+          cola.map(s => (s.idSesion === idLocal ? { ...s, idSesion: idServidor } : s))
+        );
+      }
+    );
   }
 
   /**
@@ -610,7 +551,7 @@ export class OperacionService implements OnDestroy {
         const detalle = err.error?.detalles || err.error?.mensaje || err.error?.message ||
           `No se pudo vincular la estación ${estacion.atraccionNombre}.`;
         this.notificationService.error(detalle, 'Estación no disponible');
-        this.consultarEstacionAsignada().subscribe();
+        this.subscriptions.add(this.consultarEstacionAsignada().subscribe());
         return of(false);
       })
     );
@@ -646,6 +587,7 @@ export class OperacionService implements OnDestroy {
     this.paradaEmergenciaActiva.set(false);
     this.soundService.silenciarTodasLasAlarmas();
     this.wsService.desconectar();
+    this.offlineSync.limpiarPendientesLocales();
     this.ultimoMensajeWsProcesado = null;
 
     if (typeof sessionStorage !== 'undefined') {
@@ -1081,6 +1023,8 @@ export class OperacionService implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+    this.sincronizarColaTrigger$.complete();
     this.salidasTimers.forEach(timer => clearTimeout(timer));
     this.salidasTimers.clear();
   }
