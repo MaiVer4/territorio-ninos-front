@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   EventEmitter,
   Input,
@@ -9,6 +10,7 @@ import {
   inject,
   signal
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -122,6 +124,12 @@ export interface ItemSeleccionadoFiesta {
                   <span class="font-extrabold tabular-nums">\${{ res.saldoPendiente | number }} COP</span>
                 </div>
               </div>
+
+              @if (res.montoPagado === 0 && res.modalidadPago !== 'POR_COTIZAR') {
+                <div data-testid="aviso-pago-pendiente-reserva" class="rounded-xl bg-[#FFF3D1] border border-[#8A4B00]/40 p-3 text-[#8A4B00] font-bold">
+                  Pago pendiente de confirmación: tu reserva quedó registrada y será confirmada una vez se valide el pago en línea.
+                </div>
+              }
 
               @if (res.requiereCotizacionTransporte || res.requiereCotizacionItems) {
                 <div class="rounded-xl bg-[#FFF3D1] border border-[#8A4B00]/30 p-3 text-[#8A4B00] font-semibold">
@@ -414,6 +422,7 @@ export class AlquilerReservaModalComponent {
   private readonly tiendaService = inject(TiendaService);
   private readonly notificationService = inject(NotificationService);
   private readonly el = inject(ElementRef<HTMLElement>);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly _items = signal<ItemSeleccionadoFiesta[]>([]);
   private readonly _configPublica = signal<TiendaConfigPublica | null>(null);
@@ -580,6 +589,7 @@ export class AlquilerReservaModalComponent {
         items: this.items.map((it) => ({ paqueteId: it.paquete.id, cantidad: it.cantidad })),
         website: this.website() || null
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.enviando.set(false);

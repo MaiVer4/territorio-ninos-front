@@ -189,6 +189,7 @@ describe('TiendaService', () => {
 
     const req = httpTesting.expectOne((r) => r.url.endsWith('/tienda/comprar'));
     expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Idempotency-Key')).toBeTruthy();
     req.flush(mockResponse);
 
     expect(service.carrito().length).toBe(0);
@@ -251,5 +252,30 @@ describe('TiendaService', () => {
     });
     expect(service.impuestosEstimados()).toBe(0);
     expect(service.totalPagar()).toBe(10000);
+  });
+
+  it('debe adjuntar cabecera Idempotency-Key al crear reserva de alquiler', () => {
+    service.crearReservaAlquiler({
+      nombreCliente: 'Laura',
+      documentoCliente: '1094999111',
+      telefonoCliente: '3188223667',
+      correoCliente: 'laura@test.com',
+      fechaEvento: '2026-12-10',
+      horaInicio: '14:00',
+      horasAdicionales: 0,
+      municipio: 'Armenia',
+      direccionEvento: 'Cra 14',
+      observaciones: null,
+      modalidadPago: 'ANTICIPO',
+      metodoPago: 'NEQUI',
+      codigoReferenciaPago: 'TX-1',
+      items: [{ paqueteId: 8, cantidad: 1 }],
+      website: null
+    }, 'idem-fija-123').subscribe();
+
+    const req = httpTesting.expectOne((r) => r.url.endsWith('/tienda/alquileres/reservar'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Idempotency-Key')).toBe('idem-fija-123');
+    req.flush({});
   });
 });

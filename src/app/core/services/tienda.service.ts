@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable, map, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
@@ -237,11 +237,22 @@ export class TiendaService {
     this.carritoAbierto.set(false);
   }
 
+  private generarIdempotencyKey(explicitKey?: string): string {
+    if (explicitKey && explicitKey.trim().length > 0) {
+      return explicitKey.trim();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return `tdn-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
   /**
    * Envía la solicitud de compra al backend público
    */
-  procesarCompra(req: CompraOnlineRequest): Observable<CompraOnlineResponse> {
-    return this.http.post<CompraOnlineResponse>(`${this.baseUrl}/comprar`, req).pipe(
+  procesarCompra(req: CompraOnlineRequest, idempotencyKey?: string): Observable<CompraOnlineResponse> {
+    const headers = new HttpHeaders({ 'Idempotency-Key': this.generarIdempotencyKey(idempotencyKey) });
+    return this.http.post<CompraOnlineResponse>(`${this.baseUrl}/comprar`, req, { headers }).pipe(
       tap((res) => {
         this.ordenReciente.set(res);
         const boletas = res.tickets || res.boletas || [];
@@ -317,8 +328,9 @@ export class TiendaService {
   /**
    * Envía una reserva o solicitud de cotización de alquiler para fiestas
    */
-  crearReservaAlquiler(req: ReservaAlquilerRequest): Observable<ReservaAlquilerResponse> {
-    return this.http.post<ReservaAlquilerResponse>(`${this.baseUrl}/alquileres/reservar`, req);
+  crearReservaAlquiler(req: ReservaAlquilerRequest, idempotencyKey?: string): Observable<ReservaAlquilerResponse> {
+    const headers = new HttpHeaders({ 'Idempotency-Key': this.generarIdempotencyKey(idempotencyKey) });
+    return this.http.post<ReservaAlquilerResponse>(`${this.baseUrl}/alquileres/reservar`, req, { headers });
   }
 
   /**

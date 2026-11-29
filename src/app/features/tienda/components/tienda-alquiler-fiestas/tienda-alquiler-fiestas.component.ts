@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Input,
   computed,
   inject,
   signal
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -14,6 +16,7 @@ import {
   TiendaConfigPublica
 } from '../../../../core/models/tienda.model';
 import { TiendaService } from '../../../../core/services/tienda.service';
+import { NotificationService } from '../../../../core/services/notification.service';
 import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.util';
 import { DialogA11yDirective } from '../../../../shared/directives/dialog-a11y.directive';
 import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on-scroll.directive';
@@ -343,10 +346,15 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
 
           @if (reservaEncontrada(); as r) {
             <div role="status" class="rounded-2xl border-2 border-[#102542] bg-white p-4 space-y-2 text-xs text-[#102542]">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="font-extrabold text-[#0F4C97]">{{ r.codigoReserva }}</span>
                 <span class="rounded-lg border border-[#102542] bg-[#FFD23F] px-2.5 py-0.5 text-[11px] font-extrabold text-[#102542]">{{ r.estado }}</span>
               </div>
+              @if (r.montoPagado === 0 && r.modalidadPago !== 'POR_COTIZAR') {
+                <p data-testid="badge-pago-pendiente-consulta" class="rounded-lg border border-[#8A4B00]/40 bg-[#FFF3D1] px-2.5 py-1.5 text-[11px] font-extrabold text-[#8A4B00]">
+                  Pago pendiente de confirmación
+                </p>
+              }
               <p><strong>Evento:</strong> {{ r.fechaEvento }} · {{ r.horaInicio }} ({{ r.municipio }})</p>
               <p><strong>Dirección:</strong> {{ r.direccionEvento }}</p>
               <p class="tabular-nums"><strong>Total estimado:</strong> \${{ r.totalEstimado | number }} COP</p>
@@ -360,6 +368,8 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
 })
 export class TiendaAlquilerFiestasComponent {
   readonly tiendaService = inject(TiendaService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly _paquetes = signal<PaqueteAlquiler[]>([]);
   private readonly _configPublica = signal<TiendaConfigPublica | null>(null);
@@ -446,7 +456,16 @@ export class TiendaAlquilerFiestasComponent {
   });
 
   reintentarCarga(): void {
-    this.tiendaService.obtenerCatalogoAlquileres().subscribe({ error: () => {} });
+    this.tiendaService
+      .obtenerCatalogoAlquileres()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        error: (err) => {
+          this.notificationService.error(
+            err?.error?.detalles || err?.error?.mensaje || 'No se pudo cargar el catálogo de alquileres.'
+          );
+        }
+      });
   }
 
   obtenerImagen(paq: PaqueteAlquiler): string | null {
@@ -501,6 +520,7 @@ export class TiendaAlquilerFiestasComponent {
 
     this.tiendaService
       .consultarReservaAlquiler(this.consultaCodigo(), this.consultaDocumento())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.consultando.set(false);
