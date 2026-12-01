@@ -948,7 +948,7 @@ export class OperacionService implements OnDestroy {
     );
   }
 
-  autorizarIngresoForzadoSupervisor(clave?: string): Observable<boolean> {
+  autorizarIngresoForzadoSupervisor(clave?: string, correoSupervisor?: string): Observable<boolean> {
     const pin = (clave || '').trim();
     if (!pin) {
       this.notificationService.error('Se requiere ingresar el PIN de supervisor.');
@@ -961,9 +961,11 @@ export class OperacionService implements OnDestroy {
       return of(false);
     }
 
+    const correo = (correoSupervisor || '').trim();
     return this.http.post<void>(`${this.apiUrl}/autorizar-sobreaforo`, {
       atraccionId,
       claveSupervisor: pin,
+      ...(correo ? { correoSupervisor: correo } : {}),
       motivo: 'Override de capacidad máxima autorizado por supervisor'
     }).pipe(
       map(() => {

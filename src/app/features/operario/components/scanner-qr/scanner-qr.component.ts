@@ -312,17 +312,31 @@ import { LoggerService } from '../../../../core/services/logger.service';
               </p>
             </div>
 
-            <div class="text-left">
-              <label for="inputPinSupervisor" class="block text-xs font-bold text-slate-700 mb-1.5">
-                PIN de Supervisor / Administrador
-              </label>
-              <input
-                id="inputPinSupervisor"
-                type="password"
-                [(ngModel)]="pinSupervisor"
-                autocomplete="off"
-                placeholder="Ingresa PIN de autorización"
-                class="w-full min-h-[48px] px-3.5 text-center text-base font-mono tracking-widest border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <div class="text-left space-y-2.5">
+              <div>
+                <label for="inputCorreoSupervisor" class="block text-xs font-bold text-slate-700 mb-1">
+                  Correo Supervisor / Administrador <span class="font-normal text-slate-400">(opcional si usa PIN maestro)</span>
+                </label>
+                <input
+                  id="inputCorreoSupervisor"
+                  type="email"
+                  [(ngModel)]="supervisorCorreo"
+                  autocomplete="off"
+                  placeholder="supervisor@territorio.com"
+                  class="w-full min-h-[44px] px-3.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              </div>
+              <div>
+                <label for="inputPinSupervisor" class="block text-xs font-bold text-slate-700 mb-1">
+                  PIN o Contraseña de Supervisor
+                </label>
+                <input
+                  id="inputPinSupervisor"
+                  type="password"
+                  [(ngModel)]="pinSupervisor"
+                  autocomplete="off"
+                  placeholder="Ingresa PIN de autorización"
+                  class="w-full min-h-[48px] px-3.5 text-center text-base font-mono tracking-widest border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2.5">
@@ -450,6 +464,7 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
 
   codigoManual = '';
   pinSupervisor = '';
+  supervisorCorreo = '';
   camaraActiva = signal<boolean>(false);
   iniciandoCamara = signal<boolean>(false);
   procesandoFoto = signal<boolean>(false);
@@ -828,8 +843,11 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
   autorizarSupervisor(): void {
     if (this.autorizandoSupervisor()) return;
     this.autorizandoSupervisor.set(true);
-    this.operacionService
-      .autorizarIngresoForzadoSupervisor(this.pinSupervisor)
+    const correo = this.supervisorCorreo.trim();
+    const auth$ = correo
+      ? this.operacionService.autorizarIngresoForzadoSupervisor(this.pinSupervisor, correo)
+      : this.operacionService.autorizarIngresoForzadoSupervisor(this.pinSupervisor);
+    auth$
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.autorizandoSupervisor.set(false))
@@ -837,6 +855,7 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
       .subscribe(ok => {
         if (ok) {
           this.pinSupervisor = '';
+          this.supervisorCorreo = '';
         }
       });
   }

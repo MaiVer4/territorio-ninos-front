@@ -1,12 +1,19 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription, of } from 'rxjs';
-import { catchError, tap } from 'rxjs/operators';
+import { catchError, finalize, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { TipoAccionOffline } from '../models/operador.model';
 import { NotificationService } from './notification.service';
 import { OfflineQueueService } from './offline-queue.service';
 import { WebSocketService } from './websocket.service';
+
+interface AccionDiferidaSesionLocal {
+  tipo: TipoAccionOffline;
+  payload: Record<string, unknown>;
+  ticketUuid?: string;
+  ejecutarConIdServidor: (idServidor: string) => void;
+}
 
 /**
  * Servicio cohesivo para despacho de eventos operativos hacia el backend,
@@ -23,7 +30,7 @@ export class OperacionOfflineSyncService implements OnDestroy {
 
   private readonly apiUrl = `${environment.apiUrl}/operacion`;
   private readonly subscriptions = new Subscription();
-  private readonly accionesPendientesPorSesionLocal = new Map<string, Array<(idServidor: string) => void>>();
+  private readonly accionesPendientesPorSesionLocal = new Map<string, AccionDiferidaSesionLocal[]>();
   private sincronizandoOffline = false;
 
   private esIdSesionLocal(idSesion: string): boolean {
@@ -53,7 +60,6 @@ export class OperacionOfflineSyncService implements OnDestroy {
       )
       .pipe(
         tap(({ procesadas }) => {
-          this.sincronizandoOffline = false;
           if (procesadas > 0) {
             this.notificationService.info(
               `Se sincronizaron ${procesadas} evento(s) operativos con el servidor.`,
@@ -61,9 +67,9 @@ export class OperacionOfflineSyncService implements OnDestroy {
             );
           }
         }),
-        catchError(() => {
+        catchError(() => of({ procesadas: 0, fallidas: 0 })),
+        finalize(() => {
           this.sincronizandoOffline = false;
-          return of({ procesadas: 0, fallidas: 0 });
         })
       );
   }
@@ -88,17 +94,21 @@ export class OperacionOfflineSyncService implements OnDestroy {
     // Si la sesión aún tiene id local (inicio pendiente de respuesta), diferir hasta conocer el id del servidor
     if (tipo !== 'INICIAR_SESION' && idSesion && this.accionesPendientesPorSesionLocal.has(idSesion)) {
       const pendientes = this.accionesPendientesPorSesionLocal.get(idSesion)!;
-      pendientes.push(idServidor =>
-        this.despacharEventoOperativo(
-          atraccionId,
-          tipo,
-          endpoint.replace(idSesion, idServidor),
-          { ...payload, idSesion: idServidor },
-          idServidor,
-          ticketUuid,
-          onIdServidorResuelto
-        )
-      );
+      pendientes.push({
+        tipo,
+        payload,
+        ticketUuid,
+        ejecutarConIdServidor: idServidor =>
+          this.despacharEventoOperativo(
+            atraccionId,
+            tipo,
+            endpoint.replace(idSesion, idServidor),
+            { ...payload, idSesion: idServidor },
+            idServidor,
+            ticketUuid,
+            onIdServidorResuelto
+          )
+      });
       this.accionesPendientesPorSesionLocal.set(idSesion, pendientes);
       return;
     }
@@ -124,15 +134,28 @@ export class OperacionOfflineSyncService implements OnDestroy {
             }
             const pendientes = this.accionesPendientesPorSesionLocal.get(idSesion) ?? [];
             this.accionesPendientesPorSesionLocal.delete(idSesion);
-            pendientes.forEach(accion => accion(idServidor));
+            pendientes.forEach(accion => accion.ejecutarConIdServidor(idServidor));
           }
         }),
         catchError((err: unknown) => {
+          const pendientes =
+            tipo === 'INICIAR_SESION' && idSesion
+              ? (this.accionesPendientesPorSesionLocal.get(idSesion) ?? [])
+              : [];
           if (tipo === 'INICIAR_SESION' && idSesion) {
             this.accionesPendientesPorSesionLocal.delete(idSesion);
           }
           if (err instanceof HttpErrorResponse && err.status === 0) {
             this.offlineQueue.encolarAccion(tipo, atraccionId, payload, idSesion, ticketUuid);
+            for (const pendiente of pendientes) {
+              this.offlineQueue.encolarAccion(
+                pendiente.tipo,
+                atraccionId,
+                pendiente.payload,
+                idSesion,
+                pendiente.ticketUuid
+              );
+            }
           } else {
             const detalle = err instanceof HttpErrorResponse ? (err.error?.message ?? err.message) : '';
             this.notificationService.error(
