@@ -13,7 +13,7 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } fr
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin, Observable, of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { map, switchMap } from 'rxjs/operators';
 import { AtraccionService } from '../../../../core/services/atraccion.service';
 import { TarifaService } from '../../../../core/services/tarifa.service';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -614,25 +614,27 @@ export class AtraccionFormComponent implements OnInit {
         : this.atraccionService.create(payload);
 
     guardarAtraccion$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (resAtraccion) => {
+      .pipe(
+        switchMap((resAtraccion) => {
           const atraccionId = resAtraccion?.id ?? this.data?.id;
           const tarifasLocales = this.construirResumenTarifasLocales(atraccionId, tipoVal);
-          const resultadoCerrado: Atraccion = {
+          const baseResultado: Atraccion = {
             ...payload,
             ...resAtraccion,
             ...tarifasLocales
           };
-          this.sincronizarTarifasEnServidor(atraccionId, tipoVal).subscribe((tarifasServidor) => {
-            if (tarifasServidor.tarifasTiempo) {
-              resultadoCerrado.tarifasTiempo = tarifasServidor.tarifasTiempo;
-            }
-            if (tarifasServidor.tarifasEvento) {
-              resultadoCerrado.tarifasEvento = tarifasServidor.tarifasEvento;
-            }
-          });
-
+          return this.sincronizarTarifasEnServidor(atraccionId, tipoVal).pipe(
+            map((tarifasServidor) => ({
+              ...baseResultado,
+              ...(tarifasServidor.tarifasTiempo ? { tarifasTiempo: tarifasServidor.tarifasTiempo } : {}),
+              ...(tarifasServidor.tarifasEvento ? { tarifasEvento: tarifasServidor.tarifasEvento } : {})
+            }))
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: (resultadoCerrado) => {
           this.loading.set(false);
           const accion = this.isEdit() ? 'actualizada' : 'creada';
           this.notificationService.success(
@@ -647,7 +649,7 @@ export class AtraccionFormComponent implements OnInit {
           const defaultMsg = this.isEdit()
             ? 'Error al actualizar la atracción en el servidor.'
             : 'Error al crear la atracción en el servidor.';
-          const msg = err.error?.detalles || err.error?.mensaje || defaultMsg;
+          const msg = err?.error?.detalles || err?.error?.mensaje || defaultMsg;
           this.notificationService.error(msg);
         }
       });
@@ -715,14 +717,12 @@ export class AtraccionFormComponent implements OnInit {
         typeof this.tarifaService.deleteTarifaBloque === 'function'
           ? this.bloquesOriginales
               .filter(o => o.id != null && !idsConservados.has(o.id))
-              .map(o => this.tarifaService!.deleteTarifaBloque(o.id!).pipe(catchError(() => of(null))))
+              .map(o => this.tarifaService!.deleteTarifaBloque(o.id!))
           : [];
 
       const ejecutarGuardados$ = () => {
         if (bloquesActuales.length === 0) return of({ tarifasTiempo: [] });
-        const guardados$ = bloquesActuales.map(b =>
-          this.tarifaService!.saveTarifaBloque(b).pipe(catchError(() => of(b)))
-        );
+        const guardados$ = bloquesActuales.map(b => this.tarifaService!.saveTarifaBloque(b));
         return forkJoin(guardados$).pipe(
           switchMap((bloquesGuardados) => {
             const tarifasTiempo: TarifaTiempoCatalogo[] = bloquesGuardados.map((b, idx) => ({
@@ -767,14 +767,12 @@ export class AtraccionFormComponent implements OnInit {
         typeof this.tarifaService.deleteTarifaEvento === 'function'
           ? this.eventosOriginales
               .filter(o => o.id != null && !idsConservados.has(o.id))
-              .map(o => this.tarifaService!.deleteTarifaEvento(o.id!).pipe(catchError(() => of(null))))
+              .map(o => this.tarifaService!.deleteTarifaEvento(o.id!))
           : [];
 
       const ejecutarGuardados$ = () => {
         if (eventosActuales.length === 0) return of({ tarifasEvento: [] });
-        const guardados$ = eventosActuales.map(e =>
-          this.tarifaService!.saveTarifaEvento(e).pipe(catchError(() => of(e)))
-        );
+        const guardados$ = eventosActuales.map(e => this.tarifaService!.saveTarifaEvento(e));
         return forkJoin(guardados$).pipe(
           switchMap((eventosGuardados) => {
             const tarifasEvento: TarifaEventoCatalogo[] = eventosGuardados.map((e, idx) => ({

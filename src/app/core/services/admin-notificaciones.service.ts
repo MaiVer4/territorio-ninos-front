@@ -1,5 +1,6 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { catchError, forkJoin, of } from 'rxjs';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Subject, catchError, forkJoin, map, of, switchMap, takeUntil } from 'rxjs';
 import { AlquilerAdminService } from './alquiler-admin.service';
 import { ReporteAtraccionService } from './reporte-atraccion.service';
 import { ReporteAtraccion, SeveridadReporte, TipoReporteAtraccion } from '../models/reporte-atraccion.model';
@@ -28,6 +29,10 @@ const MAX_IDS_LEIDAS = 200;
 export class AdminNotificacionesService {
   private readonly reporteAtraccionService = inject(ReporteAtraccionService);
   private readonly alquilerAdminService = inject(AlquilerAdminService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly cargarTrigger$ = new Subject<void>();
+  private readonly cancelar$ = new Subject<void>();
 
   private readonly _notificaciones = signal<AdminNotificacionItem[]>([]);
   private readonly _cargando = signal<boolean>(false);
@@ -56,28 +61,42 @@ export class AdminNotificacionesService {
     ).length
   );
 
-  cargar(): void {
-    this._cargando.set(true);
-    this._error.set(null);
+  constructor() {
+    this.cargarTrigger$
+      .pipe(
+        switchMap(() => {
+          this._cargando.set(true);
+          this._error.set(null);
 
-    let falloNovedades = false;
-    let falloReservas = false;
+          let falloNovedades = false;
+          let falloReservas = false;
 
-    forkJoin({
-      novedades: this.reporteAtraccionService.listar().pipe(
-        catchError(() => {
-          falloNovedades = true;
-          return of([] as ReporteAtraccion[]);
-        })
-      ),
-      reservas: this.alquilerAdminService.listarReservas('PENDIENTE').pipe(
-        catchError(() => {
-          falloReservas = true;
-          return of([] as ReservaAlquilerResponse[]);
-        })
+          return forkJoin({
+            novedades: this.reporteAtraccionService.listar().pipe(
+              catchError(() => {
+                falloNovedades = true;
+                return of([] as ReporteAtraccion[]);
+              })
+            ),
+            reservas: this.alquilerAdminService.listarReservas('PENDIENTE').pipe(
+              catchError(() => {
+                falloReservas = true;
+                return of([] as ReservaAlquilerResponse[]);
+              })
+            )
+          }).pipe(
+            takeUntil(this.cancelar$),
+            map(({ novedades, reservas }) => ({ novedades, reservas, falloNovedades, falloReservas })),
+            catchError(() => {
+              this._error.set('No se pudieron cargar las notificaciones del sistema.');
+              this._cargando.set(false);
+              return EMPTY;
+            })
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
       )
-    }).subscribe({
-      next: ({ novedades, reservas }) => {
+      .subscribe(({ novedades, reservas, falloNovedades, falloReservas }) => {
         if (falloNovedades && falloReservas) {
           this._error.set('No se pudieron cargar las notificaciones del sistema.');
           this._cargando.set(false);
@@ -105,12 +124,18 @@ export class AdminNotificacionesService {
           );
         }
         this._cargando.set(false);
-      },
-      error: () => {
-        this._error.set('No se pudieron cargar las notificaciones del sistema.');
-        this._cargando.set(false);
-      }
-    });
+      });
+  }
+
+  cargar(): void {
+    this.cargarTrigger$.next();
+  }
+
+  limpiarEstado(): void {
+    this.cancelar$.next();
+    this._notificaciones.set([]);
+    this._error.set(null);
+    this._cargando.set(false);
   }
 
   marcarLeida(id: string): void {

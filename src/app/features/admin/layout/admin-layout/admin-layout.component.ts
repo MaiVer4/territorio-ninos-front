@@ -438,10 +438,17 @@ export class AdminLayoutComponent implements OnInit {
     interval(60_000)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        if (this.authService.isAuthenticated()) {
+        if ((typeof document === 'undefined' || !document.hidden) && this.authService.isAuthenticated()) {
           this.notificacionesService.cargar();
         }
       });
+  }
+
+  @HostListener('document:visibilitychange')
+  onVisibilityChange(): void {
+    if (typeof document !== 'undefined' && !document.hidden && this.authService.isAuthenticated()) {
+      this.notificacionesService.cargar();
+    }
   }
 
   toggleSidebar() {

@@ -16,6 +16,7 @@ import { getLocalDateIso } from '../../../../core/utils/date.util';
 import { AuditoriaService } from '../../../../core/services/auditoria.service';
 import { ReporteAtraccionService } from '../../../../core/services/reporte-atraccion.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { LoggerService } from '../../../../core/services/logger.service';
 import {
   AuditoriaTicket,
   IncidenteOperativo,
@@ -488,6 +489,7 @@ export class AuditoriaComponent implements OnInit {
   readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly notificationService = inject(NotificationService, { optional: true });
+  private readonly logger = inject(LoggerService);
 
   readonly activeTab = signal<'expediente' | 'incidentes' | 'logs' | 'novedades'>('expediente');
   readonly novedadesPendientes = signal<number>(0);
@@ -561,7 +563,7 @@ export class AuditoriaComponent implements OnInit {
           const count = (reportes || []).filter(r => r.estado !== 'RESUELTO').length;
           this.novedadesPendientes.set(count);
         },
-        error: err => console.warn('No se pudo cargar el conteo de novedades pendientes:', err)
+        error: err => this.logger.warn('No se pudo cargar el conteo de novedades pendientes:', err)
       });
   }
 

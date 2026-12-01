@@ -1,6 +1,27 @@
 import { Component, OnInit, inject, signal, DestroyRef, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+
+function googleMapsUrlValidator(control: AbstractControl): ValidationErrors | null {
+  const raw = (control.value ?? '').toString().trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') {
+      return { googleMapsUrl: true };
+    }
+    const host = parsed.hostname.toLowerCase();
+    const path = parsed.pathname.toLowerCase();
+    const valida =
+      host === 'maps.google.com' ||
+      host === 'maps.app.goo.gl' ||
+      ((host === 'www.google.com' || host === 'google.com') && path.startsWith('/maps')) ||
+      (host === 'goo.gl' && path.startsWith('/maps'));
+    return valida ? null : { googleMapsUrl: true };
+  } catch {
+    return { googleMapsUrl: true };
+  }
+}
 import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ConfiguracionService } from '../../../../core/services/configuracion.service';
@@ -331,6 +352,9 @@ import { TiendaAdminPanelComponent } from './tienda-admin-panel.component';
                   <label class="block text-xs font-semibold text-slate-700 mb-1">URL Google Maps</label>
                   <input type="text" formControlName="googleMapsUrl"
                     class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800" />
+                  @if (form.controls.googleMapsUrl.invalid && (form.controls.googleMapsUrl.touched || form.controls.googleMapsUrl.dirty)) {
+                    <p class="text-[11px] text-red-600 mt-1">Debe ser una URL HTTPS válida de Google Maps (ej. https://maps.google.com/...).</p>
+                  }
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-700 mb-1">% Anticipo Alquiler Online (10–100%)</label>
@@ -411,7 +435,7 @@ export class ConfiguracionComponent implements OnInit {
     horarioAtencion: ['Lunes a Domingo · 2:00 PM a 9:00 PM'],
     instagramHandle: ['@_territorio.de.ninos_'],
     facebookHandle: ['territorio.de.ninos_'],
-    googleMapsUrl: ['https://maps.google.com/?q=Estadio+Centenario+Armenia+Quindio'],
+    googleMapsUrl: ['https://maps.google.com/?q=Estadio+Centenario+Armenia+Quindio', [googleMapsUrlValidator]],
     promoMiercolesActiva: [true],
     promoMiercolesTitulo: ['¡Miércoles 2x1 en todas nuestras atracciones!'],
     promoMiercolesDetalle: [

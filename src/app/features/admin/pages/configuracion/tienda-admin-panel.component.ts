@@ -4,16 +4,18 @@ import {
   DestroyRef,
   Input,
   OnInit,
-  computed,
   inject,
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, Subject } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { AlquilerAdminService } from '../../../../core/services/alquiler-admin.service';
 import { AdminNotificacionesService } from '../../../../core/services/admin-notificaciones.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import { DialogA11yDirective } from '../../../../shared/directives/dialog-a11y.directive';
 import {
   CategoriaAlquiler,
   EstadoReservaAlquiler,
@@ -27,7 +29,7 @@ import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.
   selector: 'app-tienda-admin-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DialogA11yDirective],
   template: `
     <div class="space-y-5 font-sans">
       <!-- Sub-tabs: Paquetes vs Reservas -->
@@ -35,14 +37,14 @@ import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.
         <div class="flex items-center gap-2">
           <button
             type="button"
-            (click)="subTab.set('paquetes')"
+            (click)="cambiarSubTab('paquetes')"
             [class]="subTab() === 'paquetes' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
             class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
             Paquetes de Alquiler ({{ paquetes().length }})
           </button>
           <button
             type="button"
-            (click)="subTab.set('reservas')"
+            (click)="cambiarSubTab('reservas')"
             [class]="subTab() === 'reservas' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
             class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer">
             Reservas de Fiestas ({{ reservas().length }})
@@ -251,7 +253,13 @@ import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.
     <!-- Modal Crear / Editar Paquete -->
     @if (modalPaqueteAbierto()) {
       <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs" (click)="cerrarModalPaquete()">
-        <div class="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col" (click)="$event.stopPropagation()">
+        <div
+          appDialogA11y
+          (escapeClose)="cerrarModalPaquete()"
+          role="dialog"
+          aria-modal="true"
+          class="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+          (click)="$event.stopPropagation()">
           <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h3 class="font-bold text-slate-800 text-base">
               {{ editandoPaqueteId() ? 'Editar Paquete de Alquiler' : 'Nuevo Paquete de Alquiler' }}
@@ -285,7 +293,7 @@ import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Precio (COP)</label>
                 <input type="number" min="0" [disabled]="formPaq().bajoCotizacion" [ngModel]="formPaq().precio"
-                  (ngModelChange)="patchFormPaq('precio', $event ? +$event : null)"
+                  (ngModelChange)="patchFormPaq('precio', $event === '' || $event === null || $event === undefined ? null : +$event)"
                   class="w-full px-3 py-2 border border-slate-200 rounded-xl disabled:bg-slate-100" />
               </div>
               <div>
@@ -387,13 +395,41 @@ export class TiendaAdminPanelComponent implements OnInit {
   readonly formPaq = signal<PaqueteAlquilerRequest>(this.crearFormVacio());
 
   readonly guardandoReservaId = signal<number | null>(null);
+  private readonly recargarReservas$ = new Subject<EstadoReservaAlquiler | ''>();
   private readonly edicionesReserva = signal<
     Record<number, { estado: EstadoReservaAlquiler; totalEstimado: number; montoPagado: number; notasAdmin: string }>
   >({});
 
+  constructor() {
+    this.recargarReservas$
+      .pipe(
+        switchMap((estado) => {
+          this.cargandoReservas.set(true);
+          return this.adminService.listarReservas(estado).pipe(
+            catchError(() => {
+              this.cargandoReservas.set(false);
+              this.notificationService.error('No se pudieron cargar las reservas.');
+              return EMPTY;
+            })
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((data) => {
+        this.reservas.set(data || []);
+        this.edicionesReserva.set({});
+        this.cargandoReservas.set(false);
+      });
+  }
+
   ngOnInit(): void {
     this.cargarPaquetes();
     this.cargarReservas();
+  }
+
+  cambiarSubTab(tab: 'paquetes' | 'reservas'): void {
+    this.subTab.set(tab);
+    this.edicionesReserva.set({});
   }
 
   cargarPaquetes(): void {
@@ -414,20 +450,7 @@ export class TiendaAdminPanelComponent implements OnInit {
   }
 
   cargarReservas(): void {
-    this.cargandoReservas.set(true);
-    this.adminService
-      .listarReservas(this.filtroEstadoReserva())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (data) => {
-          this.reservas.set(data || []);
-          this.cargandoReservas.set(false);
-        },
-        error: () => {
-          this.cargandoReservas.set(false);
-          this.notificationService.error('No se pudieron cargar las reservas.');
-        }
-      });
+    this.recargarReservas$.next(this.filtroEstadoReserva());
   }
 
   cambiarFiltroReserva(estado: EstadoReservaAlquiler | ''): void {

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { AtraccionFormComponent } from './atraccion-form.component';
 import { AtraccionService } from '../../../../core/services/atraccion.service';
@@ -217,5 +217,41 @@ describe('AtraccionFormComponent', () => {
     expect(tarifaServiceSpy.saveTarifaBloque).toHaveBeenCalledWith(
       expect.objectContaining({ atraccionId: 4, minutos: 25, precio: 22000 })
     );
+  });
+
+  it('should wait for tariff synchronization before closing and keep modal open on tariff error', async () => {
+    const mockAtraccion: Atraccion = {
+      id: 9,
+      nombre: 'Saltarines Sync',
+      tarifaMinuto: 1200,
+      capacidadMaxima: 8,
+      duracionMinutosBase: 15,
+      toleranciaMinutos: 1,
+      tipo: 'TEMPORIZADA',
+      estado: 'ACTIVO'
+    };
+    await setupComponent(mockAtraccion, [
+      { id: 21, atraccionId: 9, minutos: 15, precio: 15000, vigente: true }
+    ]);
+
+    const tarifaSubject = new Subject<{ id: number; atraccionId: number; minutos: number; precio: number; vigente: boolean }>();
+    tarifaServiceSpy.saveTarifaBloque.mockReturnValueOnce(tarifaSubject.asObservable());
+    atraccionServiceSpy.update.mockReturnValue(of(mockAtraccion));
+
+    component.onSubmit();
+    expect(dialogRefSpy.close).not.toHaveBeenCalled();
+
+    tarifaSubject.next({ id: 21, atraccionId: 9, minutos: 15, precio: 15000, vigente: true });
+    tarifaSubject.complete();
+    expect(dialogRefSpy.close).toHaveBeenCalledTimes(1);
+
+    dialogRefSpy.close.mockClear();
+    tarifaServiceSpy.saveTarifaBloque.mockReturnValueOnce(
+      throwError(() => ({ error: { mensaje: 'Fallo al guardar tarifa' } }))
+    );
+    component.onSubmit();
+    expect(notificationSpy.error).toHaveBeenCalledWith('Fallo al guardar tarifa');
+    expect(dialogRefSpy.close).not.toHaveBeenCalled();
+    expect(component.loading()).toBe(false);
   });
 });
