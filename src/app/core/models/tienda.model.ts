@@ -1,3 +1,5 @@
+import { CONFIG_PARQUE_DEFAULT } from './configuracion.model';
+
 export interface TarifaTiempoItem {
   id: number;
   duracionMinutos: number;
@@ -146,6 +148,23 @@ export interface TiendaConfigPublica {
   porcentajeAnticipoAlquiler: number;
   politicasSeguridad?: string;
 }
+
+export const TIENDA_CONFIG_PUBLICA_DEFAULT: TiendaConfigPublica = {
+  nombreComercial: CONFIG_PARQUE_DEFAULT.nombreComercial,
+  eslogan: CONFIG_PARQUE_DEFAULT.eslogan || 'Inflamos tu Diversión',
+  direccion: CONFIG_PARQUE_DEFAULT.direccion,
+  ciudad: CONFIG_PARQUE_DEFAULT.ciudad,
+  telefono: CONFIG_PARQUE_DEFAULT.telefono,
+  horarioAtencion: CONFIG_PARQUE_DEFAULT.horarioAtencion || 'Lunes a Domingo · 2:00 PM a 9:00 PM',
+  instagramHandle: CONFIG_PARQUE_DEFAULT.instagramHandle || '@_territorio.de.ninos_',
+  facebookHandle: CONFIG_PARQUE_DEFAULT.facebookHandle || 'territorio.de.ninos_',
+  googleMapsUrl: CONFIG_PARQUE_DEFAULT.googleMapsUrl || 'https://maps.google.com/?q=Estadio+Centenario+Armenia+Quindio',
+  promoMiercolesActiva: CONFIG_PARQUE_DEFAULT.promoMiercolesActiva ?? true,
+  promoMiercolesTitulo: CONFIG_PARQUE_DEFAULT.promoMiercolesTitulo || '¡Miércoles 2x1 en todas nuestras atracciones!',
+  promoMiercolesDetalle: CONFIG_PARQUE_DEFAULT.promoMiercolesDetalle || '',
+  porcentajeAnticipoAlquiler: CONFIG_PARQUE_DEFAULT.porcentajeAnticipoAlquiler ?? 50,
+  politicasSeguridad: CONFIG_PARQUE_DEFAULT.politicasSeguridad
+};
 
 export type CategoriaAlquiler =
   | 'CAMA_ELASTICA'

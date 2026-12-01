@@ -178,7 +178,9 @@ describe('TiendaService', () => {
           duracionMinutos: 20,
           cantidad: 1,
           nombreMenor: 'Juanita',
-          edadMenor: 5
+          edadMenor: 5,
+          menorNombre: 'Juanita',
+          menorEdad: 5
         }
       ]
     };
@@ -277,5 +279,38 @@ describe('TiendaService', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.headers.get('Idempotency-Key')).toBe('idem-fija-123');
     req.flush({});
+  });
+
+  it('debe expirar caché local de boletos luego de 24h y limpiar explícitamente el dispositivo', () => {
+    const hace25Horas = Date.now() - 25 * 60 * 60 * 1000;
+    localStorage.setItem(
+      'tdn_boletos_recientes',
+      JSON.stringify({
+        savedAt: hace25Horas,
+        data: [{ uuidCodigo: 'old-1', tipoTarifa: 'TIEMPO', estadoTicket: 'PAGADO', fechaEmision: '2026-01-01' }]
+      })
+    );
+    localStorage.setItem(
+      'tdn_ultima_orden',
+      JSON.stringify({ savedAt: hace25Horas, data: { ventaId: 1, codigoOrden: 'ORD-OLD' } })
+    );
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [TiendaService, provideHttpClient(), provideHttpClientTesting()]
+    });
+    const freshService = TestBed.inject(TiendaService);
+    expect(freshService.boletosLocales().length).toBe(0);
+    expect(freshService.ordenReciente()).toBeNull();
+    expect(localStorage.getItem('tdn_boletos_recientes')).toBeNull();
+    expect(localStorage.getItem('tdn_ultima_orden')).toBeNull();
+
+    freshService.guardarBoletosEnStorage([
+      { uuidCodigo: 'new-1', tipoTarifa: 'TIEMPO', estadoTicket: 'PAGADO', fechaEmision: '2026-12-01' }
+    ]);
+    expect(freshService.boletosLocales().length).toBe(1);
+    freshService.limpiarBoletosLocales();
+    expect(freshService.boletosLocales().length).toBe(0);
+    expect(localStorage.getItem('tdn_boletos_recientes')).toBeNull();
   });
 });

@@ -10,12 +10,12 @@ import {
   PaqueteAlquiler,
   ReservaAlquilerRequest,
   ReservaAlquilerResponse,
+  TIENDA_CONFIG_PUBLICA_DEFAULT,
   TarifaEventoItem,
   TarifaTiempoItem,
   TicketOnline,
   TiendaConfigPublica
 } from '../models/tienda.model';
-import { CONFIG_PARQUE_DEFAULT } from '../models/configuracion.model';
 import { VentaCalculoService } from './venta-calculo.service';
 
 interface RawCatalogoAtraccionOnline {
@@ -44,6 +44,12 @@ interface RawCatalogoAtraccionOnline {
 
 const STORAGE_KEY_BOLETOS = 'tdn_boletos_recientes';
 const STORAGE_KEY_ORDEN = 'tdn_ultima_orden';
+const STORAGE_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface StoredWithTtl<T> {
+  data: T;
+  savedAt: number;
+}
 
 @Injectable({
   providedIn: 'root'
@@ -59,22 +65,7 @@ export class TiendaService {
   readonly errorCatalogo = signal<string | null>(null);
 
   // Signals para configuración pública y catálogo de alquiler para fiestas
-  readonly configPublica = signal<TiendaConfigPublica>({
-    nombreComercial: CONFIG_PARQUE_DEFAULT.nombreComercial,
-    eslogan: CONFIG_PARQUE_DEFAULT.eslogan || 'Inflamos tu Diversión',
-    direccion: CONFIG_PARQUE_DEFAULT.direccion,
-    ciudad: CONFIG_PARQUE_DEFAULT.ciudad,
-    telefono: CONFIG_PARQUE_DEFAULT.telefono,
-    horarioAtencion: CONFIG_PARQUE_DEFAULT.horarioAtencion || 'Lunes a Domingo · 2:00 PM a 9:00 PM',
-    instagramHandle: CONFIG_PARQUE_DEFAULT.instagramHandle || '@_territorio.de.ninos_',
-    facebookHandle: CONFIG_PARQUE_DEFAULT.facebookHandle || 'territorio.de.ninos_',
-    googleMapsUrl: CONFIG_PARQUE_DEFAULT.googleMapsUrl || 'https://maps.google.com/?q=Estadio+Centenario+Armenia+Quindio',
-    promoMiercolesActiva: CONFIG_PARQUE_DEFAULT.promoMiercolesActiva ?? true,
-    promoMiercolesTitulo: CONFIG_PARQUE_DEFAULT.promoMiercolesTitulo || '¡Miércoles 2x1 en todas nuestras atracciones!',
-    promoMiercolesDetalle: CONFIG_PARQUE_DEFAULT.promoMiercolesDetalle || '',
-    porcentajeAnticipoAlquiler: CONFIG_PARQUE_DEFAULT.porcentajeAnticipoAlquiler ?? 50,
-    politicasSeguridad: CONFIG_PARQUE_DEFAULT.politicasSeguridad
-  });
+  readonly configPublica = signal<TiendaConfigPublica>({ ...TIENDA_CONFIG_PUBLICA_DEFAULT });
   readonly paquetesAlquiler = signal<PaqueteAlquiler[]>([]);
   readonly cargandoAlquileres = signal<boolean>(false);
   readonly errorAlquileres = signal<string | null>(null);
@@ -344,40 +335,74 @@ export class TiendaService {
   }
 
   /**
-   * Carga boletos persistidos previamente en el navegador
+   * Carga boletos persistidos previamente en el navegador si no superan 24h de TTL
    */
   private cargarBoletosDesdeStorage(): void {
     if (typeof window === 'undefined' || !window.localStorage) return;
+    const ahora = Date.now();
     try {
       const guardados = localStorage.getItem(STORAGE_KEY_BOLETOS);
       if (guardados) {
-        const boletos = JSON.parse(guardados);
-        if (Array.isArray(boletos)) {
-          this.boletosLocales.set(boletos);
+        const parsed = this.extraerConTtl<TicketOnline[]>(JSON.parse(guardados), ahora);
+        if (parsed && Array.isArray(parsed)) {
+          this.boletosLocales.set(parsed);
+        } else {
+          localStorage.removeItem(STORAGE_KEY_BOLETOS);
         }
       }
       const ordenRaw = localStorage.getItem(STORAGE_KEY_ORDEN);
       if (ordenRaw) {
-        this.ordenReciente.set(JSON.parse(ordenRaw));
+        const parsedOrden = this.extraerConTtl<CompraOnlineResponse>(JSON.parse(ordenRaw), ahora);
+        if (parsedOrden && typeof parsedOrden === 'object') {
+          this.ordenReciente.set(parsedOrden);
+        } else {
+          localStorage.removeItem(STORAGE_KEY_ORDEN);
+        }
       }
     } catch {
       // Ignorar errores de parseo en almacenamiento local
     }
   }
 
+  private extraerConTtl<T>(valor: unknown, ahora: number): T | null {
+    if (!valor || typeof valor !== 'object') return null;
+    const envelope = valor as Partial<StoredWithTtl<T>>;
+    if (typeof envelope.savedAt === 'number' && Number.isFinite(envelope.savedAt) && 'data' in envelope) {
+      if (ahora - envelope.savedAt > STORAGE_TTL_MS) {
+        return null;
+      }
+      return envelope.data ?? null;
+    }
+    return null;
+  }
+
   /**
-   * Guarda boletos en localStorage para acceso inmediato sin red
+   * Guarda boletos en localStorage con TTL de 24h para acceso inmediato sin red
    */
   guardarBoletosEnStorage(boletos: TicketOnline[], orden?: CompraOnlineResponse): void {
     if (typeof window === 'undefined' || !window.localStorage) return;
+    const savedAt = Date.now();
     try {
-      localStorage.setItem(STORAGE_KEY_BOLETOS, JSON.stringify(boletos));
+      localStorage.setItem(STORAGE_KEY_BOLETOS, JSON.stringify({ data: boletos, savedAt }));
       if (orden) {
-        localStorage.setItem(STORAGE_KEY_ORDEN, JSON.stringify(orden));
+        localStorage.setItem(STORAGE_KEY_ORDEN, JSON.stringify({ data: orden, savedAt }));
       }
       this.boletosLocales.set(boletos);
     } catch {
       // Ignorar quota errors
     }
+  }
+
+  limpiarBoletosLocales(): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.removeItem(STORAGE_KEY_BOLETOS);
+        localStorage.removeItem(STORAGE_KEY_ORDEN);
+      } catch {
+        // Ignorar errores de almacenamiento
+      }
+    }
+    this.boletosLocales.set([]);
+    this.ordenReciente.set(null);
   }
 }

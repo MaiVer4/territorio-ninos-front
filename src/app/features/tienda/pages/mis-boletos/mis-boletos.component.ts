@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
@@ -9,6 +10,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import * as QRCode from 'qrcode';
 import { TiendaService } from '../../../../core/services/tienda.service';
 import { TicketOnline } from '../../../../core/models/tienda.model';
@@ -225,17 +227,28 @@ interface TicketConQr extends TicketOnline {
             <h3 class="text-base font-extrabold text-slate-900">
               Boletas disponibles ({{ boletosConQr().length }})
             </h3>
-            @if (boletosConQr().length > 0) {
-              <button
-                type="button"
-                (click)="imprimir()"
-                class="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                </svg>
-                <span>Imprimir / PDF</span>
-              </button>
-            }
+            <div class="flex items-center gap-3">
+              @if (boletosConQr().length > 0 || tiendaService.ordenReciente()) {
+                <button
+                  type="button"
+                  data-testid="btn-limpiar-boletos-dispositivo"
+                  (click)="limpiarDispositivo()"
+                  class="text-xs font-bold text-rose-700 hover:text-rose-900 px-2.5 py-1 rounded-lg hover:bg-rose-50 transition cursor-pointer">
+                  Limpiar este dispositivo
+                </button>
+              }
+              @if (boletosConQr().length > 0) {
+                <button
+                  type="button"
+                  (click)="imprimir()"
+                  class="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                  </svg>
+                  <span>Imprimir / PDF</span>
+                </button>
+              }
+            </div>
           </div>
 
           @if (boletosConQr().length === 0) {
@@ -408,6 +421,7 @@ interface TicketConQr extends TicketOnline {
 })
 export class MisBoletosComponent implements OnInit {
   readonly tiendaService = inject(TiendaService);
+  private readonly destroyRef = inject(DestroyRef);
 
   criterioBusqueda = '';
   verificacionBusqueda = '';
@@ -473,7 +487,10 @@ export class MisBoletosComponent implements OnInit {
     this.buscando.set(true);
     this.mensajeBusqueda.set(null);
 
-    this.tiendaService.consultarBoletos(doc, verif).subscribe({
+    this.tiendaService
+      .consultarBoletos(doc, verif)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
       next: (boletos) => {
         this.buscando.set(false);
         if (!boletos || boletos.length === 0) {
@@ -532,5 +549,12 @@ export class MisBoletosComponent implements OnInit {
     if (typeof window !== 'undefined') {
       window.print();
     }
+  }
+
+  limpiarDispositivo(): void {
+    this.tiendaService.limpiarBoletosLocales();
+    this.boletosConQr.set([]);
+    this.ticketAmpliado.set(null);
+    this.mensajeBusqueda.set(null);
   }
 }

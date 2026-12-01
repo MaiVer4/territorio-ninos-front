@@ -608,8 +608,13 @@ export class AlquilerReservaModalComponent {
 
   copiarCodigo(codigo: string): void {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(codigo);
-      this.notificationService.success('Código copiado al portapapeles.');
+      navigator.clipboard.writeText(codigo)
+        .then(() => {
+          this.notificationService.success('Código copiado al portapapeles.');
+        })
+        .catch(() => {
+          this.notificationService.warn('No se pudo copiar automáticamente el código.');
+        });
     }
   }
 

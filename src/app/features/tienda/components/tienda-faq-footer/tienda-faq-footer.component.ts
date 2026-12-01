@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { CONFIG_PARQUE_DEFAULT } from '../../../../core/models/configuracion.model';
-import { TiendaConfigPublica } from '../../../../core/models/tienda.model';
+import { TIENDA_CONFIG_PUBLICA_DEFAULT, TiendaConfigPublica } from '../../../../core/models/tienda.model';
 import { FaqItemTienda } from '../../../../core/utils/tienda.util';
 
 /**
@@ -208,21 +208,6 @@ export class TiendaFaqFooterComponent {
   readonly configParque = CONFIG_PARQUE_DEFAULT;
 
   get datosPublicos(): TiendaConfigPublica {
-    return this.configPublica || {
-      nombreComercial: CONFIG_PARQUE_DEFAULT.nombreComercial,
-      eslogan: CONFIG_PARQUE_DEFAULT.eslogan || 'Inflamos tu Diversión',
-      direccion: CONFIG_PARQUE_DEFAULT.direccion,
-      ciudad: CONFIG_PARQUE_DEFAULT.ciudad,
-      telefono: CONFIG_PARQUE_DEFAULT.telefono,
-      horarioAtencion: CONFIG_PARQUE_DEFAULT.horarioAtencion || 'Lunes a Domingo · 2:00 PM a 9:00 PM',
-      instagramHandle: CONFIG_PARQUE_DEFAULT.instagramHandle || '@_territorio.de.ninos_',
-      facebookHandle: CONFIG_PARQUE_DEFAULT.facebookHandle || 'territorio.de.ninos_',
-      googleMapsUrl: CONFIG_PARQUE_DEFAULT.googleMapsUrl || 'https://maps.google.com/?q=Estadio+Centenario+Armenia+Quindio',
-      promoMiercolesActiva: CONFIG_PARQUE_DEFAULT.promoMiercolesActiva ?? true,
-      promoMiercolesTitulo: CONFIG_PARQUE_DEFAULT.promoMiercolesTitulo || '¡Miércoles 2x1 en todas nuestras atracciones!',
-      promoMiercolesDetalle: CONFIG_PARQUE_DEFAULT.promoMiercolesDetalle || '',
-      porcentajeAnticipoAlquiler: CONFIG_PARQUE_DEFAULT.porcentajeAnticipoAlquiler ?? 50,
-      politicasSeguridad: CONFIG_PARQUE_DEFAULT.politicasSeguridad
-    };
+    return this.configPublica || TIENDA_CONFIG_PUBLICA_DEFAULT;
   }
 }
