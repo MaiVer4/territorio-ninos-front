@@ -23,7 +23,9 @@ import { AuditoriaTicket, TimelineEventoTicket } from '../../../../core/models/a
                 [ngClass]="{
                   'bg-emerald-100 text-emerald-800 border border-emerald-300': auditoria.estadoActual === 'PAGADO',
                   'bg-amber-100 text-amber-800 border border-amber-300': auditoria.estadoActual === 'EN_USO',
+                  'bg-blue-100 text-blue-800 border border-blue-300': auditoria.estadoActual === 'PAUSADO',
                   'bg-slate-200 text-slate-700': auditoria.estadoActual === 'CONSUMIDO',
+                  'bg-rose-100 text-rose-800 border border-rose-300': auditoria.estadoActual === 'VENCIDO',
                   'bg-red-100 text-red-800': auditoria.estadoActual === 'ANULADO'
                 }">
                 {{ auditoria.estadoActual }}

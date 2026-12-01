@@ -204,4 +204,76 @@ describe('AuditoriaService (HU-38.08, HU-41.05..08)', () => {
     reqErr.error(new ProgressEvent('error'));
     expect(failedOnError).toBe(true);
   });
+
+  it('should normalize backend TimelineTicketDTO[] array and ResumenIncidentesAuditoriaDTO object responses', () => {
+    let expediente: any = null;
+    service.buscarExpedienteTicket('1094857291').subscribe(res => {
+      expediente = res;
+    });
+
+    const reqExp = httpMock.expectOne(r => r.url.includes('/auditoria/tickets/1094857291'));
+    reqExp.flush([
+      {
+        ticketUuid: '12345678-1234-4234-8234-123456789abc',
+        atraccionNombre: 'TORO',
+        clienteNombre: 'Laura Castro',
+        clienteDocumento: '1094857291',
+        menorNombre: 'Mateo',
+        estadoActual: 'CONSUMIDO',
+        fechaEmision: '2026-12-01T14:00:00',
+        eventos: [
+          {
+            id: 91,
+            estadoOrigen: 'PAGADO',
+            estadoDestino: 'EN_USO',
+            motivo: 'Ingreso escaneado',
+            fechaEvento: '2026-12-01T14:05:00',
+            usuarioNombre: 'Operario 1',
+            dispositivoInfo: 'Escáner TORO'
+          }
+        ]
+      }
+    ]);
+
+    expect(expediente).toBeTruthy();
+    expect(expediente.codigoBoleta).toBe('BOL-123456');
+    expect(expediente.estadoActual).toBe('CONSUMIDO');
+    expect(expediente.eventos.length).toBe(1);
+    expect(expediente.eventos[0].idEvento).toBe('91');
+    expect(expediente.eventos[0].tipoHito).toBe('ESCANEO_ACCESO');
+    expect(expediente.eventos[0].metadatos.operarioValidador).toBe('Operario 1');
+
+    let incidentes: any[] = [];
+    service.obtenerIncidentesYPausas().subscribe(res => {
+      incidentes = res;
+    });
+
+    const reqInc = httpMock.expectOne(r => r.url.includes('/auditoria/incidentes'));
+    reqInc.flush({
+      totalIncidentes: 1,
+      tiempoTotalInactividadSegundos: 420,
+      tiempoTotalInactividadMinutos: 7,
+      inactividadOperativaSegundos: 420,
+      inactividadTecnicaSegundos: 0,
+      incidentes: [
+        {
+          incidenteId: 55,
+          atraccionId: 5,
+          atraccionNombre: 'TORO',
+          tipoPausa: 'OPERATIVA',
+          motivo: 'Limpieza de seguridad',
+          operarioNombre: 'Carlos Op',
+          fechaInicioPausa: '2026-12-01T14:10:00',
+          fechaFinPausa: '2026-12-01T14:17:00',
+          duracionSegundos: 420,
+          duracionMinutos: 7
+        }
+      ]
+    });
+
+    expect(incidentes.length).toBe(1);
+    expect(incidentes[0].idIncidente).toBe('55');
+    expect(incidentes[0].motivoJustificado).toBe('Limpieza de seguridad');
+    expect(incidentes[0].superaUmbralCincoMinutos).toBe(true);
+  });
 });
