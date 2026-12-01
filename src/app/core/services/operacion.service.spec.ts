@@ -539,15 +539,18 @@ describe('OperacionService (HU-24, HU-26, HU-28, HU-29, HU-32, HU-34)', () => {
 
   it('debe reconciliar cola desde WebSocket sin provocar bucle infinito en effect (RNF8)', () => {
     service.estacionActiva.set({
+      idAsignacion: 1,
       atraccionId: 1,
       atraccionNombre: 'Laberinto Láser',
       tipoAtraccion: 'TEMPORIZADA',
       capacidadMaxima: 10,
+      ocupacionActual: 0,
       duracionMinutosBase: 15,
       operarioId: 10,
       operarioNombre: 'Operador Test',
       confirmada: true,
-      fechaConfirmacion: new Date().toISOString()
+      fechaConfirmacion: new Date().toISOString(),
+      estadoEnlace: 'CONECTADO'
     });
 
     wsServiceSpy.ultimoMensajeRecibido.set({

@@ -158,8 +158,9 @@ describe('TicketPrintTemplateComponent (HU-21.05 / HU-21.07)', () => {
       metodoPago: 'EFECTIVO',
       montoRecibido: 20000,
       cambio: 5000,
-      fechaEmision: '2026-06-01T15:00:00',
+      fechaEmision: new Date('2026-06-01T15:00:00'),
       estado: 'PENDIENTE',
+      totalBoletas: 1,
       boletas: [boletaDiferida]
     };
     component.boletas = [boletaDiferida];

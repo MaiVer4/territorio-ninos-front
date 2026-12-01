@@ -458,7 +458,9 @@ describe('ColaEmisionService', () => {
         porcentajeIva: 19,
         impuestos: 1597,
         granTotal: 10000,
-        metodoPago: 'EFECTIVO'
+        metodoPago: 'EFECTIVO',
+        montoRecibido: 10000,
+        cambio: 0
       };
       const orden2 = service.encolarVenta(resumen2, 'Cliente Concurrente 2');
       const uuidOrden2Original = orden2.boletas[0].uuid;

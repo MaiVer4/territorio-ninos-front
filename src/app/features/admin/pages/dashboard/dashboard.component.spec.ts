@@ -101,11 +101,12 @@ describe('AdminDashboardComponent', () => {
       of({
         ventasPorHora: [{ hora: '10:00', ventasCop: 90000, afluencia: 7 }],
         evolucionSemanal: [],
+        distribucionMetodosPago: [],
         evolucionMensual: [
-          { etiquetaSemana: 'Sem 1', ingresosCop: 100000 },
-          { etiquetaSemana: 'Sem 2', ingresosCop: 150000 },
-          { etiquetaSemana: 'Sem 3', ingresosCop: 200000 },
-          { etiquetaSemana: 'Sem 4', ingresosCop: 50000 }
+          { etiquetaSemana: 'Sem 1', ingresosCop: 100000, afluencia: 0 },
+          { etiquetaSemana: 'Sem 2', ingresosCop: 150000, afluencia: 0 },
+          { etiquetaSemana: 'Sem 3', ingresosCop: 200000, afluencia: 0 },
+          { etiquetaSemana: 'Sem 4', ingresosCop: 50000, afluencia: 0 }
         ]
       })
     );
@@ -116,9 +117,16 @@ describe('AdminDashboardComponent', () => {
           id: 1,
           idUsuario: 10,
           cajero: 'Ana',
+          rol: 'TAQUILLERO',
           apertura: '2026-11-23T08:00:00',
           base: 50000,
+          efectivo: 90000,
+          electronico: 0,
           ventas: 90000,
+          esperado: 140000,
+          fisico: 140000,
+          diferencia: 0,
+          tieneDescuadre: false,
           tiquetes: 7,
           activo: true
         }
