@@ -1,5 +1,5 @@
 # Contratos de API REST, Seguridad y WebSocket
-> Fuente de verdad: `src/main/java/com/software/territoriodeninos/controller/*Controller.java`, `*Api.java`, `dto/*.java`, `config/SecurityConfig.java`, `config/WebSocketConfig.java`, `exception/GlobalExceptionHandler.java`. Última sincronización: 2026-12-01 (commit b02c6c0).
+> Fuente de verdad: `src/main/java/com/software/territoriodeninos/controller/*Controller.java`, `*Api.java`, `dto/*.java`, `config/SecurityConfig.java`, `config/WebSocketConfig.java`, `exception/GlobalExceptionHandler.java`. Última sincronización: 2026-12-01 (commit 4a0e5e6).
 
 ## 1. Configuración Global, Seguridad y Errores
 - **Context Path del Servidor:** `/territorioninos` (`server.port=8080`). Todas las rutas de controladores empiezan con `/api/...`, por lo que la URL completa en local es `http://localhost:8080/territorioninos/api/...`.
@@ -130,7 +130,7 @@
 | `GET` | `/api/tickets/{uuid}` | `TODOS` | Path `uuid` | `200 TicketConsultaDTO` | |
 | `GET` | `/api/tickets/{uuid}/qr` | `TAQ, ADMIN` | Path `uuid` | `200 image/png` (`byte[]`) | Imagen PNG del código QR generada con ZXing (`TAQUILLERO` acotado a ventas de su propio turno). |
 | `GET` | `/api/tickets/{uuid}/print-payload` | `TAQ, ADMIN` | Path `uuid` | `200 text/plain;charset=UTF-8` | Tirilla térmica formateada (58mm/80mm, requiere usuario activo vía `AuthenticatedUserProvider`). |
-| `POST` | `/api/tickets/{uuid}/reimprimir` | `TAQ, ADMIN` | `ReimpresionRequestDTO` | `200 text/plain;charset=UTF-8` | Solo tickets `PAGADO`. Registra `LogReimpresion` y `AuditoriaTicket`. |
+| `POST` | `/api/tickets/{uuid}/reimprimir` | `TAQ, ADMIN` | `ReimpresionRequestDTO` | `200 text/plain;charset=UTF-8` | Bloquea tickets `ANULADO`, `CONSUMIDO` o `VENCIDO` (`409`). Registra `LogReimpresion` y `AuditoriaTicket`. |
 
 ### 2.10 Operación de Atracciones (`OperacionController` — `/api/operacion` y `OperarioEstacionController` — `/api/operario`)
 | Método | Ruta | Rol | Request | Response | Notas |
@@ -239,8 +239,8 @@
   - `VentaProcesarRequestDTO`: `{ clienteId (@JsonAlias("idCliente"), 0 para Cliente de Mostrador), turnoCajaId? (@JsonAlias("idTurnoCaja")), metodoPago (@JsonAlias("formaPago","medioPago")), montoRecibido (@JsonAlias("efectivoRecibido","valorRecibido")), descuento?, observaciones?, items: List<DetalleVentaRequestDTO> (@JsonAlias("detalles","lineas")), clienteDocumento?, clienteNombre? }`
   - `DetalleVentaRequestDTO`: `{ atraccionId, menorId?, tipoTarifa, tarifaTiempoId?, tarifaEventoId?, cantidad, precioUnitario, subtotal?, uuid? (@JsonAlias("uuidCodigo","codigoQr")), codigoBoleta?, menorNombre?, menorEdad? }`
   - `VentaResponseDTO`: `{ id, ventaId (alias), clienteId, clienteDocumento, clienteNombreCompleto, clienteNombre (alias), turnoCajaId, subtotal, descuento, impuestos, montoTotal, montoRecibido, cambio, metodoPago, estadoVenta, fechaVenta, congelada, observaciones, detalles: List<DetalleVentaResponseDTO>, tickets: List<TicketResponseDTO> }`
-  - `TicketResponseDTO`: `{ uuidCodigo, id (alias), uuid (alias), codigoQr (alias), codigoBoleta (alias TDN-{atrId}-{uuidPrefix}-001), detalleVentaId, atraccionId, atraccionNombre, menorId, menorNombre, tipoTarifa, estadoTicket, fechaEmision, horaIngresoEstimada, ingresoTexto }`
-  - `TicketConsultaDTO`: `{ uuidCodigo, id (alias), uuid (alias), estadoTicket, estadoActual (alias), minutosContratados, fechaEmision, horaEmision (alias), menorId, menorNombre, menorDocumento, atraccionId, atraccionNombre, tipoTarifa, ventaId, detalleVentaId, clienteId, clienteDocumento, clienteNombre, horaIngresoEstimada, ingresoTexto }`
+  - `TicketResponseDTO`: `{ uuidCodigo, id (alias), uuid (alias), codigoQr (alias), codigoBoleta (alias TDN-{atrId}-{uuidPrefix}-001), detalleVentaId, atraccionId, atraccionNombre, menorId, menorNombre, tipoTarifa, estadoTicket, estado (alias), fechaEmision, horaIngresoEstimada, ingresoTexto }`
+  - `TicketConsultaDTO`: `{ uuidCodigo, id (alias), uuid (alias), estadoTicket, estadoActual (alias), estado (alias), minutosContratados, fechaEmision, horaEmision (alias), menorId, menorNombre, menorDocumento, atraccionId, atraccionNombre, tipoTarifa, ventaId, detalleVentaId, clienteId, clienteDocumento, clienteNombre, horaIngresoEstimada, ingresoTexto }`
 - **Operación, Reportes y Auditoría:**
   - `VincularEstacionRequestDTO`: `{ atraccionId: Long (@NotNull) }`
   - `AutorizarSobreaforoRequestDTO`: `{ atraccionId: Long (@NotNull), claveSupervisor: String (@NotBlank @Size(max=128)), motivo?: String (@Size(max=500)) }`
