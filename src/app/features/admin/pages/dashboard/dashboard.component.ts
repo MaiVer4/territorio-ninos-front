@@ -540,6 +540,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (typeof aOrPct === 'object' && aOrPct !== null) {
       if (aOrPct.estado === 'INACTIVO') return 'Inactiva';
       if (aOrPct.estado === 'MANTENIMIENTO') return 'Mantenimiento';
+      if (aOrPct.estado === 'FUERA_DE_SERVICIO') return 'Fuera de servicio';
       const pct = maybePct ?? this.getOccupancyPct(aOrPct);
       if (pct >= 100) return 'Lleno (100%)';
       if (pct >= 70) return 'Alta ocupación';
@@ -555,6 +556,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     if (typeof aOrPct === 'object' && aOrPct !== null) {
       if (aOrPct.estado === 'INACTIVO') return 'bg-slate-100 text-slate-500 border border-slate-200';
       if (aOrPct.estado === 'MANTENIMIENTO') return 'bg-amber-100 text-amber-700 border border-amber-200';
+      if (aOrPct.estado === 'FUERA_DE_SERVICIO') return 'bg-rose-100 text-rose-700 border border-rose-200';
       const pct = maybePct ?? this.getOccupancyPct(aOrPct);
       if (pct >= 100) return 'bg-rose-100 text-rose-700 border border-rose-200 animate-pulse';
       if (pct >= 70) return 'bg-amber-100 text-amber-700 border border-amber-200';
