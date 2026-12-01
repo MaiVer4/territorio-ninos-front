@@ -93,14 +93,24 @@ describe('TicketConsultaService (HU-23.04 / HU-23.05)', () => {
       expect(service.obtenerEstadoVisual({ ...mockTicketPagado, estado: 'GENERADO' })).toBe('PAGADO');
     });
 
-    it('should map EN_USO to EN_USO', () => {
+    it('should map EN_USO and PAUSADO to EN_USO', () => {
       expect(service.obtenerEstadoVisual(mockTicketEnUso)).toBe('EN_USO');
+      expect(service.obtenerEstadoVisual({ ...mockTicketEnUso, estado: 'PAUSADO' })).toBe('EN_USO');
     });
 
-    it('should map CONSUMIDO, FINALIZADO, ANULADO to CONSUMIDO', () => {
+    it('should map CONSUMIDO, FINALIZADO, ANULADO, VENCIDO and backend estadoTicket/estadoActual to CONSUMIDO', () => {
       expect(service.obtenerEstadoVisual(mockTicketConsumido)).toBe('CONSUMIDO');
       expect(service.obtenerEstadoVisual({ ...mockTicketConsumido, estado: 'FINALIZADO' })).toBe('CONSUMIDO');
       expect(service.obtenerEstadoVisual({ ...mockTicketConsumido, estado: 'ANULADO' })).toBe('CONSUMIDO');
+      expect(service.obtenerEstadoVisual({ ...mockTicketConsumido, estado: 'VENCIDO' })).toBe('CONSUMIDO');
+      expect(
+        service.obtenerEstadoVisual({
+          ...mockTicketPagado,
+          estado: undefined as unknown as Ticket['estado'],
+          estadoTicket: 'CONSUMIDO',
+          estadoActual: 'CONSUMIDO'
+        })
+      ).toBe('CONSUMIDO');
     });
   });
 
@@ -184,6 +194,44 @@ describe('TicketConsultaService (HU-23.04 / HU-23.05)', () => {
 
       const req = httpMock.expectOne(r => r.url.includes('/tickets/buscar'));
       req.flush([mockTicketPagado, mockTicketEnUso, mockTicketConsumido]);
+    });
+
+    it('should normalize backend TicketConsultaDTO estadoTicket/estadoActual and let remote CONSUMIDO override stale local ticket', () => {
+      const staleLocal: Ticket = {
+        ...mockTicketPagado,
+        uuid: '44444444-aaaa-bbbb-cccc-444444444444',
+        codigoBoleta: 'TDN-1-44444444-001',
+        estado: 'PAGADO'
+      };
+      colaEmisionService.historialTicketsTurno.set([staleLocal]);
+
+      service.buscarTickets('1098765432', 'CONSUMIDO').subscribe(tickets => {
+        expect(tickets.length).toBe(1);
+        expect(tickets[0].uuid).toBe('44444444-aaaa-bbbb-cccc-444444444444');
+        expect(tickets[0].estado).toBe('CONSUMIDO');
+        expect(tickets[0].duracionMinutos).toBe(30);
+        expect(tickets[0].codigoBoleta).toBe('TDN-1-44444444-001');
+      });
+
+      const req = httpMock.expectOne(r => r.url.includes('/tickets/buscar'));
+      req.flush([
+        {
+          uuidCodigo: '44444444-aaaa-bbbb-cccc-444444444444',
+          uuid: '44444444-aaaa-bbbb-cccc-444444444444',
+          id: '44444444-aaaa-bbbb-cccc-444444444444',
+          estadoTicket: 'CONSUMIDO',
+          estadoActual: 'CONSUMIDO',
+          minutosContratados: 30,
+          fechaEmision: '2026-12-01T15:00:00',
+          atraccionId: 1,
+          atraccionNombre: 'PISCINA DE PELOTAS',
+          tipoTarifa: 'TIEMPO',
+          menorNombre: 'Mateo Ruiz',
+          clienteDocumento: '1098765432',
+          clienteNombre: 'Carlos Ruiz',
+          ventaId: 55
+        }
+      ]);
     });
   });
 });

@@ -21,12 +21,15 @@ export class TicketConsultaService {
   obtenerEstadoVisual(ticket: Ticket): EstadoVisualTicket {
     if (!ticket) return 'PAGADO';
 
-    const estado = ticket.estado;
-    if (estado === 'CONSUMIDO' || estado === 'FINALIZADO' || estado === 'ANULADO') {
+    const estado = (ticket.estado || ticket.estadoTicket || ticket.estadoActual || '')
+      .toString()
+      .trim()
+      .toUpperCase();
+    if (estado === 'CONSUMIDO' || estado === 'FINALIZADO' || estado === 'ANULADO' || estado === 'VENCIDO') {
       return 'CONSUMIDO';
     }
 
-    if (estado === 'EN_USO') {
+    if (estado === 'EN_USO' || estado === 'PAUSADO') {
       return 'EN_USO';
     }
 
@@ -127,12 +130,31 @@ export class TicketConsultaService {
       map(remotos => {
         const normalizados = (remotos || []).map(r => {
           const u = r.uuid || r.uuidCodigo || (typeof r.id === 'string' ? r.id : undefined);
+          const estado = (r.estado || r.estadoTicket || r.estadoActual || 'PAGADO') as Ticket['estado'];
+          const duracionMinutos = r.duracionMinutos ?? r.minutosContratados ?? undefined;
+          const tipoAtraccion =
+            r.tipoAtraccion ??
+            (r.tipoTarifa === 'EVENTO' ? 'EVENTOS_CAIDAS' : r.tipoTarifa ? 'TEMPORIZADA' : undefined);
+          const modalidadEtiqueta =
+            r.modalidadEtiqueta ||
+            (r.tipoTarifa === 'EVENTO'
+              ? 'Por caídas / evento'
+              : duracionMinutos
+                ? `${duracionMinutos} min`
+                : 'Estándar');
+
           return {
             ...r,
             uuid: u,
             uuidCodigo: u,
             codigoQr: r.codigoQr || u,
             codigoBoleta: r.codigoBoleta || (u ? `BOL-${u.substring(0, 6).toUpperCase()}` : ''),
+            estado,
+            duracionMinutos,
+            tipoAtraccion,
+            modalidadEtiqueta,
+            horaCompra: r.horaCompra || r.fechaEmision,
+            idVenta: r.idVenta ?? r.ventaId,
             horaIngresoEstimada: r.horaIngresoEstimada ?? null,
             ingresoTexto: r.ingresoTexto?.trim() || 'AHORA'
           };
@@ -167,21 +189,49 @@ export class TicketConsultaService {
 
   /**
    * Combina resultados remotos con boletas emitidas en el turno actual en memoria.
+   * Los resultados remotos tienen prioridad sobre el caché local del turno para reflejar
+   * el estado real (ej. CONSUMIDO / EN_USO tras escaneo en atracciones).
    */
   private combinarConLocales(remotos: Ticket[], termLimpio: string): Ticket[] {
     const locales = this.filtrarLocales(termLimpio);
     const mapa = new Map<string, Ticket>();
 
-    // Primero los remotos
-    for (const t of remotos) {
+    // Primero los locales de la sesión
+    for (const t of locales) {
       const key = (t.uuid || t.idTicket || t.id || t.codigoBoleta || '').toString();
       if (key) mapa.set(key, t);
     }
 
-    // Luego los locales (sobrescriben con estado más reciente de la sesión si coinciden)
-    for (const t of locales) {
+    // Luego los remotos (el servidor es la fuente de verdad para estado, cupo y tiempos)
+    for (const t of remotos) {
       const key = (t.uuid || t.idTicket || t.id || t.codigoBoleta || '').toString();
-      if (key) mapa.set(key, t);
+      if (!key) continue;
+      const localPrevio = mapa.get(key);
+      if (localPrevio) {
+        const remoteGenericModalidad = !t.modalidadEtiqueta || t.modalidadEtiqueta === 'Estándar';
+        const remoteGenericBoleta = !t.codigoBoleta || t.codigoBoleta.startsWith('BOL-');
+        mapa.set(key, {
+          ...localPrevio,
+          ...t,
+          codigoBoleta:
+            remoteGenericBoleta && localPrevio.codigoBoleta
+              ? localPrevio.codigoBoleta
+              : t.codigoBoleta,
+          modalidadEtiqueta:
+            remoteGenericModalidad && localPrevio.modalidadEtiqueta
+              ? localPrevio.modalidadEtiqueta
+              : t.modalidadEtiqueta,
+          precioUnitario: t.precioUnitario || localPrevio.precioUnitario,
+          estado: t.estado,
+          horaIngresoEstimada: t.horaIngresoEstimada ?? localPrevio.horaIngresoEstimada ?? null,
+          ingresoTexto: t.ingresoTexto || localPrevio.ingresoTexto || 'AHORA',
+          duracionMinutos: t.duracionMinutos ?? localPrevio.duracionMinutos,
+          tiempoRestanteMinutos: t.tiempoRestanteMinutos ?? localPrevio.tiempoRestanteMinutos,
+          caidasRestantes: t.caidasRestantes ?? localPrevio.caidasRestantes
+        });
+      } else {
+        mapa.set(key, t);
+      }
     }
 
     return Array.from(mapa.values());

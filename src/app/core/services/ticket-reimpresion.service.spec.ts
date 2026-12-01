@@ -61,7 +61,7 @@ describe('TicketReimpresionService', () => {
     });
   });
 
-  it('should block reimpresion and return HTTP 409 Conflict if ticket is CONSUMIDO', () => {
+  it('should block reimpresion and return HTTP 409 Conflict if ticket is CONSUMIDO, VENCIDO or estadoTicket is CONSUMIDO', () => {
     const consumedTicket: Ticket = {
       ...mockTicket,
       estado: 'CONSUMIDO'
@@ -74,9 +74,34 @@ describe('TicketReimpresionService', () => {
         expect(err.error.message).toContain('CONSUMIDO');
       }
     });
+
+    service.solicitarReimpresion({ ...mockTicket, estado: 'VENCIDO' }, { motivo: 'Atasco de papel' }).subscribe({
+      next: () => expect.unreachable('Should have failed with 409 for VENCIDO'),
+      error: (err) => {
+        expect(err.status).toBe(409);
+        expect(err.error.message).toContain('VENCIDO');
+      }
+    });
+
+    service
+      .solicitarReimpresion(
+        {
+          ...mockTicket,
+          estado: undefined as unknown as Ticket['estado'],
+          estadoTicket: 'CONSUMIDO'
+        },
+        { motivo: 'Atasco de papel' }
+      )
+      .subscribe({
+        next: () => expect.unreachable('Should have failed with 409 for estadoTicket=CONSUMIDO'),
+        error: (err) => {
+          expect(err.status).toBe(409);
+          expect(err.error.message).toContain('CONSUMIDO');
+        }
+      });
   });
 
-  it('should send POST to /api/tickets/{uuid}/reimprimir and return EventoReimpresionDTO with marca visible', () => {
+  it('should send POST to /api/tickets/{uuid}/reimprimir and handle JSON or text/plain ESC/POS payload', () => {
     const mockResponse: EventoReimpresionDTO = {
       idLog: 'LOG-777',
       ticketUuid: mockTicket.uuid!,
@@ -98,8 +123,20 @@ describe('TicketReimpresionService', () => {
 
     const req = httpMock.expectOne(r => r.url.includes(`/tickets/${mockTicket.uuid}/reimprimir`));
     expect(req.request.method).toBe('POST');
+    expect(req.request.responseType).toBe('text');
     expect(req.request.body).toEqual({ motivo: 'Atasco de papel en rodillo' });
-    req.flush(mockResponse);
+    req.flush(JSON.stringify(mockResponse));
+
+    service.solicitarReimpresion(mockTicket, { motivo: 'Boleta ilegible' }).subscribe(res => {
+      expect(res.ticketUuid).toBe(mockTicket.uuid);
+      expect(res.codigoBoleta).toBe(mockTicket.codigoBoleta);
+      expect(res.marcaImpresion).toBe('** REIMPRESIÓN **');
+      expect(res.motivo).toBe('Boleta ilegible');
+      expect(service.historialReimpresiones().length).toBe(2);
+    });
+
+    const reqText = httpMock.expectOne(r => r.url.includes(`/tickets/${mockTicket.uuid}/reimprimir`));
+    reqText.flush('** REIMPRESIÓN **\nTERRITORIO DE NIÑOS');
   });
 
   it('should reject reimpresion and propagate error when backend responds with 404 Not Found', () => {

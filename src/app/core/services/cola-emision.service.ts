@@ -139,7 +139,7 @@ export class ColaEmisionService {
           precioUnitario: item.precioUnitario ?? 0,
           metodoPago: item.metodoPago ?? origenDTO.metodoPago ?? contexto?.metodoPago,
           fechaEmision: item.fechaEmision ?? origenDTO.fecha ?? contexto?.fechaEmision ?? new Date(),
-          estado: (item.estado as EstadoTicket) ?? 'GENERADO',
+          estado: (item.estado || item.estadoTicket || item.estadoActual || 'GENERADO') as EstadoTicket,
           observaciones: item.observaciones,
           horaIngresoEstimada: item.horaIngresoEstimada ?? null,
           ingresoTexto: item.ingresoTexto?.trim() || 'AHORA'
@@ -367,6 +367,8 @@ export class ColaEmisionService {
               ? 'AHORA'
               : b.ingresoTexto || 'AHORA';
 
+        const estadoSrv = srv.estado || srv.estadoTicket || srv.estadoActual;
+
         return {
           ...b,
           id: srv.id ?? srv.idTicket ?? b.id,
@@ -376,6 +378,7 @@ export class ColaEmisionService {
           uuidCodigo: srvUuid || b.uuidCodigo,
           codigoQr: srv.codigoQr || srvUuid || b.codigoQr,
           codigoBoleta: srv.codigoBoleta || b.codigoBoleta,
+          estado: (estadoSrv as EstadoTicket) || b.estado,
           clienteDocumento: res.clienteDocumento || b.clienteDocumento,
           menorNombre: srv.menorNombre?.trim() || b.menorNombre,
           horaIngresoEstimada,

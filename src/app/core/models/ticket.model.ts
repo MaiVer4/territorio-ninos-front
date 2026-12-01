@@ -9,7 +9,9 @@ export type EstadoTicket =
   | 'ACTIVO'
   | 'PAGADO'
   | 'EN_USO'
+  | 'PAUSADO'
   | 'CONSUMIDO'
+  | 'VENCIDO'
   | 'FINALIZADO'
   | 'ANULADO';
 
@@ -54,6 +56,11 @@ export interface Ticket {
   metodoPago?: MetodoPagoPOS;
   fechaEmision?: Date | string;
   estado: EstadoTicket;
+  estadoTicket?: EstadoTicket;
+  estadoActual?: EstadoTicket;
+  minutosContratados?: number | null;
+  tipoTarifa?: string;
+  ventaId?: number | string;
   observaciones?: string;
 
   // Hora estimada de ingreso cuando el aforo está lleno (venta con espera)

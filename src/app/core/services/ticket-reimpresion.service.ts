@@ -51,9 +51,18 @@ export class TicketReimpresionService {
       return throwError(() => new Error('El ticket no cuenta con un identificador o UUID válido.'));
     }
 
-    // 3. Validación de estado: bloquear si se encuentra CONSUMIDO, FINALIZADO o ANULADO (HU-22.04 / SCRUM-380: HTTP 409)
-    if (ticket.estado === 'CONSUMIDO' || ticket.estado === 'FINALIZADO' || ticket.estado === 'ANULADO') {
-      const errorMsg = `No se puede reimprimir la boleta #${ticket.codigoBoleta} porque se encuentra en estado ${ticket.estado}.`;
+    // 3. Validación de estado: bloquear si se encuentra CONSUMIDO, FINALIZADO, ANULADO o VENCIDO (HU-22.04 / SCRUM-380: HTTP 409)
+    const estadoActual = (ticket.estado || ticket.estadoTicket || ticket.estadoActual || '')
+      .toString()
+      .trim()
+      .toUpperCase();
+    if (
+      estadoActual === 'CONSUMIDO' ||
+      estadoActual === 'FINALIZADO' ||
+      estadoActual === 'ANULADO' ||
+      estadoActual === 'VENCIDO'
+    ) {
+      const errorMsg = `No se puede reimprimir la boleta #${ticket.codigoBoleta} porque se encuentra en estado ${estadoActual}.`;
       return throwError(() => new HttpErrorResponse({
         error: { message: errorMsg },
         status: 409,
@@ -68,16 +77,28 @@ export class TicketReimpresionService {
       motivo: motivoLimpio
     };
 
-    return this.http.post<EventoReimpresionDTO>(`${this.apiUrl}/${uuid}/reimprimir`, payload).pipe(
-      map(response => {
+    return this.http.post(`${this.apiUrl}/${uuid}/reimprimir`, payload, { responseType: 'text' }).pipe(
+      map(rawText => {
+        const trimmed = (rawText || '').trim();
+        let parsed: Partial<EventoReimpresionDTO> = {};
+        if (trimmed.startsWith('{')) {
+          try {
+            parsed = JSON.parse(trimmed) as Partial<EventoReimpresionDTO>;
+          } catch {
+            parsed = {};
+          }
+        }
         // Garantizar marca visible en el payload (HU-22.05 / Notion: CA-02)
         const evento: EventoReimpresionDTO = {
-          ...response,
-          ticketUuid: response.ticketUuid || uuid,
-          codigoBoleta: response.codigoBoleta || ticket.codigoBoleta,
-          motivo: response.motivo || motivoLimpio,
-          marcaImpresion: response.marcaImpresion || '** REIMPRESIÓN **',
-          fechaReimpresion: response.fechaReimpresion || new Date().toISOString()
+          ...parsed,
+          idLog: parsed.idLog ?? `LOG-${Date.now()}`,
+          ticketUuid: parsed.ticketUuid || uuid,
+          codigoBoleta: parsed.codigoBoleta || ticket.codigoBoleta,
+          usuarioId: parsed.usuarioId ?? this.authService?.currentUser()?.correo,
+          usuarioNombre: parsed.usuarioNombre ?? this.authService?.currentUserName(),
+          motivo: parsed.motivo || motivoLimpio,
+          marcaImpresion: parsed.marcaImpresion || '** REIMPRESIÓN **',
+          fechaReimpresion: parsed.fechaReimpresion || new Date().toISOString()
         };
         return evento;
       }),
@@ -152,9 +173,13 @@ export class TicketReimpresionService {
         return of(null);
       }
       const ticketUuid = accion.ticketUuid || (accion.payload?.['ticketUuid'] as string);
-      return this.http.post(`${this.apiUrl}/${ticketUuid}/reimprimir`, {
-        motivo: accion.payload?.['motivo'] || 'Reimpresión contingencia sincronizada'
-      });
+      return this.http.post(
+        `${this.apiUrl}/${ticketUuid}/reimprimir`,
+        {
+          motivo: accion.payload?.['motivo'] || 'Reimpresión contingencia sincronizada'
+        },
+        { responseType: 'text' }
+      );
     });
   }
 
