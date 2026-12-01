@@ -114,4 +114,20 @@ describe('errorInterceptor', () => {
 
     expect(notificationServiceSpy.error).toHaveBeenCalledWith('Conflicto: Ya existe un turno activo para este cajero');
   });
+
+  it('should NOT call authService.logout when /auth/reset-password or /auth/forgot-password returns 401', () => {
+    httpClient.patch('/api/auth/reset-password', {}).subscribe({
+      error: () => {}
+    });
+    const reqReset = httpTesting.expectOne('/api/auth/reset-password');
+    reqReset.flush('Token expired', { status: 401, statusText: 'Unauthorized' });
+
+    httpClient.post('/api/auth/forgot-password', {}).subscribe({
+      error: () => {}
+    });
+    const reqForgot = httpTesting.expectOne('/api/auth/forgot-password');
+    reqForgot.flush('Rate limited', { status: 401, statusText: 'Unauthorized' });
+
+    expect(authServiceSpy.logout).not.toHaveBeenCalled();
+  });
 });

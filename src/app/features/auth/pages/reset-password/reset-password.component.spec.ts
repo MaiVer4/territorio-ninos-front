@@ -38,9 +38,15 @@ describe('ResetPasswordComponent', () => {
     await fixture.whenStable();
   });
 
-  it('should create and capture token from queryParams', () => {
+  it('should create and capture token from queryParams and strip token from URL', () => {
+    const router = TestBed.inject(Router);
     expect(component).toBeTruthy();
     expect(component.token).toBe('test-token-123');
+    expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+      queryParams: { token: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    }));
   });
 
   describe('strictPasswordValidator', () => {

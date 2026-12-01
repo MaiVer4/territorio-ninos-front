@@ -12,7 +12,12 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
       // Si el backend responde 401 y no es petición de autenticación o tienda pública
-      const isPublicUrl = req.url.includes('/auth/login') || req.url.includes('/auth/logout') || req.url.includes('/tienda/');
+      const isPublicUrl =
+        req.url.includes('/auth/login') ||
+        req.url.includes('/auth/logout') ||
+        req.url.includes('/auth/reset-password') ||
+        req.url.includes('/auth/forgot-password') ||
+        req.url.includes('/tienda/');
       if (error.status === 401 && !isPublicUrl) {
         // Cierre preventivo forzado inmediato sin disparar llamada HTTP circular
         authService.logout(true);

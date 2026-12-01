@@ -5,6 +5,9 @@ import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { NotificationService } from './notification.service';
 import { CajaService } from './caja.service';
+import { OperacionService } from './operacion.service';
+import { OfflineQueueService } from './offline-queue.service';
+import { AdminNotificacionesService } from './admin-notificaciones.service';
 import { AuthResponse } from '../models/auth.model';
 
 describe('AuthService', () => {
@@ -47,17 +50,18 @@ describe('AuthService', () => {
   });
 
   it('should save token and update currentUser upon successful login', () => {
+    const adminJwt = 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJleHAiOjk5OTk5OTk5OTksInJvbCI6IkFETUlOSVNUUkFET1IifQ.';
     const mockResponse: AuthResponse = {
-      token: 'jwt-test-token',
+      token: adminJwt,
       tipoToken: 'Bearer',
       correo: 'admin@tdn.com.co',
       rol: 'ADMINISTRADOR'
     };
 
     service.login({ correo: 'admin@tdn.com.co', password: 'Password123' }).subscribe(res => {
-      expect(res.token).toBe('jwt-test-token');
+      expect(res.token).toBe(adminJwt);
       expect(service.currentUser()?.correo).toBe('admin@tdn.com.co');
-      expect(service.getToken()).toBe('jwt-test-token');
+      expect(service.getToken()).toBe(adminJwt);
       expect(service.getRole()).toBe('ADMINISTRADOR');
     });
 
@@ -181,6 +185,51 @@ describe('AuthService', () => {
       }));
 
       expect(service.getRole()).toBe('OPERARIO');
+    });
+
+    it('should fail closed in isAuthenticated and getRole for missing exp or unverified localStorage fallback', () => {
+      const jwtWithoutExp = 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJyb2wiOiJBRE1JTklTVFJBRE9SIn0.';
+      localStorage.setItem(TOKEN_KEY, JSON.stringify({
+        token: jwtWithoutExp,
+        rol: 'ADMINISTRADOR'
+      }));
+      expect(service.isAuthenticated()).toBe(false);
+      expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+
+      localStorage.setItem(TOKEN_KEY, JSON.stringify({
+        token: 'opaque-untrusted-token',
+        rol: 'ADMINISTRADOR'
+      }));
+      expect(service.getRole()).toBeNull();
+    });
+
+    it('should clear OperacionService, OfflineQueueService and AdminNotificacionesService state on clearSessionAndRedirect', () => {
+      TestBed.resetTestingModule();
+      const opSpy = { limpiarEstacionLocal: vi.fn() };
+      const queueSpy = { limpiarCola: vi.fn() };
+      const notifAdminSpy = { limpiarEstado: vi.fn() };
+
+      TestBed.configureTestingModule({
+        providers: [
+          AuthService,
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: Router, useValue: routerSpy },
+          { provide: NotificationService, useValue: notificationSpy },
+          { provide: CajaService, useValue: cajaServiceSpy },
+          { provide: OperacionService, useValue: opSpy },
+          { provide: OfflineQueueService, useValue: queueSpy },
+          { provide: AdminNotificacionesService, useValue: notifAdminSpy }
+        ]
+      });
+
+      const authWithDeps = TestBed.inject(AuthService);
+      authWithDeps.clearSessionAndRedirect();
+
+      expect(cajaServiceSpy.limpiarEstado).toHaveBeenCalled();
+      expect(opSpy.limpiarEstacionLocal).toHaveBeenCalled();
+      expect(queueSpy.limpiarCola).toHaveBeenCalled();
+      expect(notifAdminSpy.limpiarEstado).toHaveBeenCalled();
     });
   });
 });

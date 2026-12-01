@@ -178,8 +178,16 @@ export class ResetPasswordComponent {
 
   constructor() {
     this.route.queryParams.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      this.token = params['token'] || '';
-      if (!this.token) {
+      const queryToken = params['token'];
+      if (queryToken) {
+        this.token = queryToken;
+        this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { token: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true
+        });
+      } else if (!this.token) {
         this.notificationService.error('El enlace de recuperación es inválido o no incluye el token requerido.');
         this.cdr.markForCheck();
       }

@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import { Injectable, Injector, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { AuthResponse, LoginRequest } from '../models/auth.model';
@@ -11,6 +11,9 @@ import { jwtDecode } from 'jwt-decode';
 import { NotificationService } from './notification.service';
 import { CajaService } from './caja.service';
 import { LoggerService } from './logger.service';
+import { OperacionService } from './operacion.service';
+import { OfflineQueueService } from './offline-queue.service';
+import { AdminNotificacionesService } from './admin-notificaciones.service';
 import { extractInitials } from '../utils/initials.util';
 
 export interface JwtPayload {
@@ -26,6 +29,7 @@ export interface JwtPayload {
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private injector = inject(Injector);
   private notificationService = inject(NotificationService);
   private cajaService = inject(CajaService, { optional: true });
   private logger = inject(LoggerService);
@@ -129,7 +133,19 @@ export class AuthService {
     }
     this.currentUser.set(null);
     this.cajaService?.limpiarEstado();
+    this.injector.get(OperacionService, null, { optional: true })?.limpiarEstacionLocal();
+    this.injector.get(OfflineQueueService, null, { optional: true })?.limpiarCola();
+    this.injector.get(AdminNotificacionesService, null, { optional: true })?.limpiarEstado();
     this.router.navigate(['/login']);
+  }
+
+  private limpiarTokenStorageInvalido(): void {
+    try {
+      localStorage.removeItem(this.TOKEN_KEY);
+    } catch (e) {
+      this.logger.error('Error limpiando token inválido', e);
+    }
+    this.currentUser.set(null);
   }
 
   getToken(): string | null {
@@ -151,21 +167,20 @@ export class AuthService {
 
     try {
       const decodedToken = jwtDecode<JwtPayload>(token);
-      // Verificar si el token ya expiró
-      const isExpired = (decodedToken.exp * 1000) < Date.now();
+      if (typeof decodedToken?.exp !== 'number' || !Number.isFinite(decodedToken.exp)) {
+        this.limpiarTokenStorageInvalido();
+        return false;
+      }
+      const isExpired = (decodedToken.exp * 1000) <= Date.now();
       if (isExpired) {
-        try {
-          localStorage.removeItem(this.TOKEN_KEY);
-        } catch (e) {
-          this.logger.error('Error limpiando token expirado', e);
-        }
-        this.currentUser.set(null);
+        this.limpiarTokenStorageInvalido();
         return false;
       }
       return true;
     } catch (error) {
       this.logger.error('Token inválido', error);
-      return false; // Si el token está mal formado
+      this.limpiarTokenStorageInvalido();
+      return false;
     }
   }
 
@@ -175,32 +190,13 @@ export class AuthService {
       return null;
     }
 
-    // Si el token tiene estructura JWT estándar (header.payload.signature), confiar exclusivamente en el payload firmado
-    if (token.split('.').length === 3) {
-      try {
-        const decoded = jwtDecode<JwtPayload>(token);
-        const claimRole = (decoded?.rol || (decoded as Record<string, unknown>)?.['role']) as RolUsuario | undefined;
-        return claimRole || null;
-      } catch {
-        return null;
-      }
-    }
-
-    // Fallback para tokens opacos o mock en pruebas unitarias
-    const currentRole = this.currentUser()?.rol as RolUsuario | undefined;
-    if (currentRole) {
-      return currentRole;
-    }
     try {
-      const authData = localStorage.getItem(this.TOKEN_KEY);
-      if (authData) {
-        const response: AuthResponse = JSON.parse(authData);
-        return (response.rol as RolUsuario) || null;
-      }
-    } catch (e) {
-      this.logger.error('Error leyendo rol de localStorage', e);
+      const decoded = jwtDecode<JwtPayload>(token);
+      const claimRole = (decoded?.rol || (decoded as Record<string, unknown>)?.['role']) as RolUsuario | undefined;
+      return claimRole || null;
+    } catch {
+      return null;
     }
-    return null;
   }
 
   private loadTokenFromStorage(): void {
