@@ -171,20 +171,25 @@ describe('TicketConsultaService (HU-23.04 / HU-23.05)', () => {
       req.flush(mockResultados);
     });
 
-    it('should fallback to local queue tickets when backend returns error or 404', () => {
+    it('should propagate HTTP error when searching by document so stale local cache does not mask real state', () => {
       // Seed local queue
       colaEmisionService.historialTicketsTurno.set([mockTicketPagado, mockTicketConsumido]);
 
-      service.buscarTickets('1098765432').subscribe(tickets => {
-        expect(tickets.length).toBe(1);
-        expect(tickets[0].uuid).toBe(mockTicketPagado.uuid);
+      let recibioError = false;
+      service.buscarTickets('1098765432').subscribe({
+        next: () => expect.unreachable('Should have propagated backend error'),
+        error: (err) => {
+          recibioError = true;
+          expect(err.status).toBe(500);
+        }
       });
 
       const req = httpMock.expectOne(r => r.url.includes('/tickets/buscar'));
-      req.flush('Not Found', { status: 404, statusText: 'Not Found' });
+      req.flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+      expect(recibioError).toBe(true);
     });
 
-    it('should filter results by visual state pill (PAGADO, EN_USO, CONSUMIDO)', () => {
+    it('should filter local queue without HTTP call when search term is empty', () => {
       colaEmisionService.historialTicketsTurno.set([mockTicketPagado, mockTicketEnUso, mockTicketConsumido]);
 
       service.buscarTickets('', 'CONSUMIDO').subscribe(tickets => {
@@ -192,14 +197,13 @@ describe('TicketConsultaService (HU-23.04 / HU-23.05)', () => {
         expect(tickets[0].codigoBoleta).toBe(mockTicketConsumido.codigoBoleta);
       });
 
-      const req = httpMock.expectOne(r => r.url.includes('/tickets/buscar'));
-      req.flush([mockTicketPagado, mockTicketEnUso, mockTicketConsumido]);
+      httpMock.expectNone(r => r.url.includes('/tickets/buscar'));
     });
 
-    it('should normalize backend TicketConsultaDTO estadoTicket/estadoActual and let remote CONSUMIDO override stale local ticket', () => {
+    it('should merge case-insensitively by UUID and let remote CONSUMIDO override stale local ticket', () => {
       const staleLocal: Ticket = {
         ...mockTicketPagado,
-        uuid: '44444444-aaaa-bbbb-cccc-444444444444',
+        uuid: '44444444-AAAA-BBBB-CCCC-444444444444',
         codigoBoleta: 'TDN-1-44444444-001',
         estado: 'PAGADO'
       };
@@ -209,7 +213,10 @@ describe('TicketConsultaService (HU-23.04 / HU-23.05)', () => {
         expect(tickets.length).toBe(1);
         expect(tickets[0].uuid).toBe('44444444-aaaa-bbbb-cccc-444444444444');
         expect(tickets[0].estado).toBe('CONSUMIDO');
+        expect(tickets[0].estadoTicket).toBe('CONSUMIDO');
+        expect(tickets[0].estadoActual).toBe('CONSUMIDO');
         expect(tickets[0].duracionMinutos).toBe(30);
+        expect(tickets[0].tiempoRestanteMinutos).toBe(0);
         expect(tickets[0].codigoBoleta).toBe('TDN-1-44444444-001');
       });
 
@@ -222,6 +229,8 @@ describe('TicketConsultaService (HU-23.04 / HU-23.05)', () => {
           estadoTicket: 'CONSUMIDO',
           estadoActual: 'CONSUMIDO',
           minutosContratados: 30,
+          tiempoRestanteMinutos: 0,
+          tiempoRestanteSegundos: 0,
           fechaEmision: '2026-12-01T15:00:00',
           atraccionId: 1,
           atraccionNombre: 'PISCINA DE PELOTAS',

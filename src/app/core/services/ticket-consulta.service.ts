@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { EstadoVisualTicket, Ticket, TiempoRestanteInfo } from '../models/ticket.model';
 import { ColaEmisionService } from './cola-emision.service';
@@ -124,47 +124,55 @@ export class TicketConsultaService {
     filtroEstado: 'TODOS' | EstadoVisualTicket = 'TODOS'
   ): Observable<Ticket[]> {
     const termLimpio = (termino || '').trim().toLowerCase();
-    const params = new HttpParams().set('criterio', termLimpio);
 
-    return this.http.get<Ticket[]>(`${this.apiUrl}/buscar`, { params }).pipe(
-      map(remotos => {
-        const normalizados = (remotos || []).map(r => {
-          const u = r.uuid || r.uuidCodigo || (typeof r.id === 'string' ? r.id : undefined);
-          const estado = (r.estado || r.estadoTicket || r.estadoActual || 'PAGADO') as Ticket['estado'];
-          const duracionMinutos = r.duracionMinutos ?? r.minutosContratados ?? undefined;
-          const tipoAtraccion =
-            r.tipoAtraccion ??
-            (r.tipoTarifa === 'EVENTO' ? 'EVENTOS_CAIDAS' : r.tipoTarifa ? 'TEMPORIZADA' : undefined);
-          const modalidadEtiqueta =
-            r.modalidadEtiqueta ||
-            (r.tipoTarifa === 'EVENTO'
-              ? 'Por caídas / evento'
-              : duracionMinutos
-                ? `${duracionMinutos} min`
-                : 'Estándar');
+    const fuente$ = !termLimpio
+      ? of(this.filtrarLocales(''))
+      : this.http.get<Ticket[]>(`${this.apiUrl}/buscar`, {
+          params: new HttpParams().set('criterio', termLimpio)
+        }).pipe(
+          map(remotos => {
+            const normalizados = (remotos || []).map(r => {
+              const u = r.uuid || r.uuidCodigo || (typeof r.id === 'string' ? r.id : undefined);
+              const estado = (r.estado || r.estadoTicket || r.estadoActual || 'PAGADO') as Ticket['estado'];
+              const duracionMinutos = r.duracionMinutos ?? r.minutosContratados ?? undefined;
+              const tipoAtraccion =
+                r.tipoAtraccion ??
+                (r.tipoTarifa === 'EVENTO' ? 'EVENTOS_CAIDAS' : r.tipoTarifa ? 'TEMPORIZADA' : undefined);
+              const modalidadEtiqueta =
+                r.modalidadEtiqueta ||
+                (r.tipoTarifa === 'EVENTO'
+                  ? 'Por caídas / evento'
+                  : duracionMinutos
+                    ? `${duracionMinutos} min`
+                    : 'Estándar');
 
-          return {
-            ...r,
-            uuid: u,
-            uuidCodigo: u,
-            codigoQr: r.codigoQr || u,
-            codigoBoleta: r.codigoBoleta || (u ? `BOL-${u.substring(0, 6).toUpperCase()}` : ''),
-            estado,
-            duracionMinutos,
-            tipoAtraccion,
-            modalidadEtiqueta,
-            horaCompra: r.horaCompra || r.fechaEmision,
-            idVenta: r.idVenta ?? r.ventaId,
-            horaIngresoEstimada: r.horaIngresoEstimada ?? null,
-            ingresoTexto: r.ingresoTexto?.trim() || 'AHORA'
-          };
-        });
-        return this.combinarConLocales(normalizados, termLimpio);
-      }),
-      catchError(() => {
-        // En caso de que el backend no tenga el endpoint activo, consultar sobre el historial local del turno
-        return of(this.filtrarLocales(termLimpio));
-      }),
+              return {
+                ...r,
+                uuid: u,
+                uuidCodigo: u,
+                codigoQr: r.codigoQr || u,
+                codigoBoleta: r.codigoBoleta || (u ? `BOL-${u.substring(0, 6).toUpperCase()}` : ''),
+                estado,
+                estadoTicket: r.estadoTicket ?? estado,
+                estadoActual: r.estadoActual ?? estado,
+                duracionMinutos,
+                tipoAtraccion,
+                modalidadEtiqueta,
+                horaCompra: r.horaCompra || r.fechaEmision,
+                idVenta: r.idVenta ?? r.ventaId,
+                horaIngresoEstimada: r.horaIngresoEstimada ?? null,
+                ingresoTexto: r.ingresoTexto?.trim() || 'AHORA',
+                tiempoRestanteMinutos: r.tiempoRestanteMinutos ?? undefined,
+                tiempoRestanteSegundos: r.tiempoRestanteSegundos ?? undefined,
+                caidasPermitidas: r.caidasPermitidas ?? undefined,
+                caidasRestantes: r.caidasRestantes ?? undefined
+              };
+            });
+            return this.combinarConLocales(normalizados, termLimpio);
+          })
+        );
+
+    return fuente$.pipe(
       map(tickets => {
         if (filtroEstado === 'TODOS') return tickets;
         return tickets.filter(t => this.obtenerEstadoVisual(t) === filtroEstado);
@@ -187,6 +195,13 @@ export class TicketConsultaService {
     );
   }
 
+  private normalizarClaveTicket(t: Ticket): string {
+    return (t.uuid || t.uuidCodigo || t.idTicket || t.id || t.codigoBoleta || '')
+      .toString()
+      .trim()
+      .toLowerCase();
+  }
+
   /**
    * Combina resultados remotos con boletas emitidas en el turno actual en memoria.
    * Los resultados remotos tienen prioridad sobre el caché local del turno para reflejar
@@ -198,13 +213,13 @@ export class TicketConsultaService {
 
     // Primero los locales de la sesión
     for (const t of locales) {
-      const key = (t.uuid || t.idTicket || t.id || t.codigoBoleta || '').toString();
+      const key = this.normalizarClaveTicket(t);
       if (key) mapa.set(key, t);
     }
 
     // Luego los remotos (el servidor es la fuente de verdad para estado, cupo y tiempos)
     for (const t of remotos) {
-      const key = (t.uuid || t.idTicket || t.id || t.codigoBoleta || '').toString();
+      const key = this.normalizarClaveTicket(t);
       if (!key) continue;
       const localPrevio = mapa.get(key);
       if (localPrevio) {
@@ -223,10 +238,14 @@ export class TicketConsultaService {
               : t.modalidadEtiqueta,
           precioUnitario: t.precioUnitario || localPrevio.precioUnitario,
           estado: t.estado,
+          estadoTicket: t.estadoTicket ?? t.estado,
+          estadoActual: t.estadoActual ?? t.estado,
           horaIngresoEstimada: t.horaIngresoEstimada ?? localPrevio.horaIngresoEstimada ?? null,
           ingresoTexto: t.ingresoTexto || localPrevio.ingresoTexto || 'AHORA',
           duracionMinutos: t.duracionMinutos ?? localPrevio.duracionMinutos,
           tiempoRestanteMinutos: t.tiempoRestanteMinutos ?? localPrevio.tiempoRestanteMinutos,
+          tiempoRestanteSegundos: t.tiempoRestanteSegundos ?? localPrevio.tiempoRestanteSegundos,
+          caidasPermitidas: t.caidasPermitidas ?? localPrevio.caidasPermitidas,
           caidasRestantes: t.caidasRestantes ?? localPrevio.caidasRestantes
         });
       } else {
