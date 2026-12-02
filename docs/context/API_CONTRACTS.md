@@ -1,5 +1,5 @@
 # Contratos de API REST, Seguridad y WebSocket
-> Fuente de verdad: `src/main/java/com/software/territoriodeninos/controller/*Controller.java`, `*Api.java`, `dto/*.java`, `config/SecurityConfig.java`, `config/WebSocketConfig.java`, `exception/GlobalExceptionHandler.java`. Última sincronización: 2026-12-01 (commit 830b25d).
+> Fuente de verdad: `src/main/java/com/software/territoriodeninos/controller/*Controller.java`, `*Api.java`, `dto/*.java`, `config/SecurityConfig.java`, `config/WebSocketConfig.java`, `exception/GlobalExceptionHandler.java`. Última sincronización: 2026-12-02 (commit 3cd5346).
 
 ## 1. Configuración Global, Seguridad y Errores
 - **Context Path del Servidor:** `/territorioninos` (`server.port=8080`). Todas las rutas de controladores empiezan con `/api/...`, por lo que la URL completa en local es `http://localhost:8080/territorioninos/api/...`.
@@ -247,7 +247,7 @@
   - `EscaneoQrRequestDTO`: `{ uuid: String (@JsonAlias("codigo","uuidTicket","codigoBoleta","codigoQr")), atraccionId: Long, timestamp?: LocalDateTime }`
   - `ValidacionTicketResponseDTO`: `{ valido, mensaje, uuidTicket, estadoActual, atraccionId, atraccionNombre, tipoAtraccion, menorId, menorNombre, menorEdad, acudienteNombre, acudienteDocumento, acudienteTelefono, tipoTarifa, minutosAutorizados, intentosAutorizados, duracionMinutosBase, toleranciaMinutos, caidasLimite, fechaEmision }`
   - `InicioSesionRequestDTO`: `{ uuidTicket: UUID (@JsonAlias("ticketUuid","ticket_uuid")), atraccionId: Long, timestamp?: LocalDateTime }`
-  - `SesionJuegoResponseDTO`: `{ sesionId, ticketUuid, atraccionId, atraccionNombre, menorId, menorNombre, menorEdad, acudienteNombre, acudienteTelefono, acudienteDocumento, operarioNombre, operarioCorreo, horaInicio, horaFin, duracionSegundos, segundosRestantes, tiempoRestantePausa, fechaPausa, estadoSesion, segundosExceso, intentosTotales, intentosRestantes, alertaPreExpiracion, tiempoExpirado }`
+  - `SesionJuegoResponseDTO`: `{ sesionId, ticketUuid, atraccionId, atraccionNombre, menorId, menorNombre, menorEdad, acudienteNombre, acudienteTelefono, acudienteDocumento, operarioNombre, operarioCorreo, horaInicio, horaFin, duracionSegundos, segundosRestantes, tiempoRestantePausa, fechaPausa, estadoSesion, segundosExceso, intentosTotales, intentosRestantes, alertaPreExpiracion, tiempoExpirado, tipoAtraccion }`
   - `RotacionAtraccionDTO`: `{ atraccionId, nombreAtraccion, nombre (alias), tipoAtraccion, tipo (alias), capacidadMaxima, cantidadTotalUsos, volumenVisitas (alias), ingresosBrutos, tiempoPromedioMinutos, porcentajeOcupacion, ocupacionPromedioPorcentaje (alias), horaMayorAfluencia }`
   - `ReporteGraficosDTO`: `{ ventasPorHora: List<VentaPorHoraDTO>, evolucionSemanal: List<EvolucionSemanalDTO>, evolucionMensual: List<EvolucionMensualDTO> }` (`EvolucionMensualDTO = { etiquetaSemana, ingresosCop }`)
 
@@ -265,3 +265,7 @@
 - **WebSocket (`WebSocketConfig`, `WebSocketSessionRegistry`):** manejo de comandos `STOMP` y `DISCONNECT`, expulsión inmediata de sesiones activas al hacer logout, inactivar usuario, cambiar rol/correo o reasignar estación.
 - **Scoping de Tickets y Reportes (`TicketController`, `ReporteController`, `AuditoriaController`):** `OPERARIO` solo puede consultar tickets de su atracción asignada activa (`TicketServiceImpl`); eliminado alias muerto `'ADMIN'` en `@PreAuthorize` de `ReporteController` y `AuditoriaController` (`hasRole('ADMINISTRADOR')`); `ExportacionReporteServiceImpl` restringe rango máximo a 366 días y evita ocultar fallos internos como `400`.
 - **Tienda Pública, Webhook y Alquileres (`TiendaPublicaController`, `WebhookPagoTiendaResponseDTO`):** `POST /api/tienda/pagos/webhook` valida ventana ±300s y monto exacto y responde `WebhookPagoTiendaResponseDTO` mínimo (sin PII ni QR); `ReservaAlquilerRequestDTO.items` limitado con `@Size(max = 20)`; endpoints públicos de alquiler usan `ReservaAlquilerResponseDTO.fromEntityPublico` (`notasAdmin = null`); `POST /api/operacion/autorizar-sobreaforo` valida correo explícito de supervisor o `SUPERVISOR_PIN` sin escaneo global BCrypt.
+
+## 6. Alquileres con Hora Adicional y Operación Multi-Atracción (2026-12-02)
+- **Alquileres (`PaqueteAlquilerDTO`, `PaqueteAlquilerRequestDTO`, `ReservaAlquilerResponseDTO`, `ReservaAlquilerItemDTO`):** `precioHoraAdicional` configurable por paquete; las reservas y sus ítems exponen `subtotalBase`, `costoHorasAdicionales`, `precioHoraAdicional` y `subtotalHorasAdicionales`.
+- **Operación (`AforoCompletoException`, `GlobalExceptionHandler`):** en HTTP `409 Conflict` por aforo completo retorna `codigo`, `mensaje`, `detalles`, `timestamp` junto con `atraccionId`, `atraccionNombre`, `ocupacionActual` y `capacidadMaxima` para habilitar autorización de sobreaforo desde el escáner.
