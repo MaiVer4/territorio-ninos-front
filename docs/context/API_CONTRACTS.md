@@ -1,5 +1,5 @@
 # Contratos de API REST, Seguridad y WebSocket
-> Fuente de verdad: `src/main/java/com/software/territoriodeninos/controller/*Controller.java`, `*Api.java`, `dto/*.java`, `config/SecurityConfig.java`, `config/WebSocketConfig.java`, `exception/GlobalExceptionHandler.java`. Última sincronización: 2026-12-01 (commit 4a0e5e6).
+> Fuente de verdad: `src/main/java/com/software/territoriodeninos/controller/*Controller.java`, `*Api.java`, `dto/*.java`, `config/SecurityConfig.java`, `config/WebSocketConfig.java`, `exception/GlobalExceptionHandler.java`. Última sincronización: 2026-12-01 (commit 830b25d).
 
 ## 1. Configuración Global, Seguridad y Errores
 - **Context Path del Servidor:** `/territorioninos` (`server.port=8080`). Todas las rutas de controladores empiezan con `/api/...`, por lo que la URL completa en local es `http://localhost:8080/territorioninos/api/...`.
@@ -240,7 +240,7 @@
   - `DetalleVentaRequestDTO`: `{ atraccionId, menorId?, tipoTarifa, tarifaTiempoId?, tarifaEventoId?, cantidad, precioUnitario, subtotal?, uuid? (@JsonAlias("uuidCodigo","codigoQr")), codigoBoleta?, menorNombre?, menorEdad? }`
   - `VentaResponseDTO`: `{ id, ventaId (alias), clienteId, clienteDocumento, clienteNombreCompleto, clienteNombre (alias), turnoCajaId, subtotal, descuento, impuestos, montoTotal, montoRecibido, cambio, metodoPago, estadoVenta, fechaVenta, congelada, observaciones, detalles: List<DetalleVentaResponseDTO>, tickets: List<TicketResponseDTO> }`
   - `TicketResponseDTO`: `{ uuidCodigo, id (alias), uuid (alias), codigoQr (alias), codigoBoleta (alias TDN-{atrId}-{uuidPrefix}-001), detalleVentaId, atraccionId, atraccionNombre, menorId, menorNombre, tipoTarifa, estadoTicket, estado (alias), fechaEmision, horaIngresoEstimada, ingresoTexto }`
-  - `TicketConsultaDTO`: `{ uuidCodigo, id (alias), uuid (alias), estadoTicket, estadoActual (alias), estado (alias), minutosContratados, fechaEmision, horaEmision (alias), menorId, menorNombre, menorDocumento, atraccionId, atraccionNombre, tipoTarifa, ventaId, detalleVentaId, clienteId, clienteDocumento, clienteNombre, horaIngresoEstimada, ingresoTexto }`
+  - `TicketConsultaDTO`: `{ uuidCodigo, id (alias), uuid (alias), estadoTicket, estadoActual (alias), estado (alias), minutosContratados, fechaEmision, horaEmision (alias), menorId, menorNombre, menorDocumento, atraccionId, atraccionNombre, tipoTarifa, ventaId, detalleVentaId, clienteId, clienteDocumento, clienteNombre, horaIngresoEstimada, ingresoTexto, tiempoRestanteMinutos?, tiempoRestanteSegundos?, caidasPermitidas?, caidasRestantes? }`
 - **Operación, Reportes y Auditoría:**
   - `VincularEstacionRequestDTO`: `{ atraccionId: Long (@NotNull) }`
   - `AutorizarSobreaforoRequestDTO`: `{ atraccionId: Long (@NotNull), claveSupervisor: String (@NotBlank @Size(max=128)), motivo?: String (@Size(max=500)) }`
