@@ -184,6 +184,7 @@ export interface PaqueteAlquiler {
   descripcion: string | null;
   imagenUrl: string | null;
   precio: number | null;
+  precioHoraAdicional?: number | null;
   bajoCotizacion: boolean;
   horasIncluidas: number;
   operariosIncluidos: number;
@@ -201,6 +202,7 @@ export interface PaqueteAlquilerRequest {
   descripcion?: string | null;
   imagenUrl?: string | null;
   precio?: number | null;
+  precioHoraAdicional?: number | null;
   bajoCotizacion: boolean;
   horasIncluidas: number;
   operariosIncluidos: number;
@@ -243,7 +245,9 @@ export interface ReservaAlquilerItem {
   nombrePaquete: string;
   cantidad: number;
   precioUnitario: number | null;
+  precioHoraAdicional?: number | null;
   subtotal: number;
+  subtotalHorasAdicionales?: number;
   bajoCotizacion: boolean;
 }
 
@@ -264,6 +268,8 @@ export interface ReservaAlquilerResponse {
   metodoPago?: string | null;
   codigoReferenciaPago?: string | null;
   porcentajeAnticipo: number;
+  subtotalBase?: number;
+  costoHorasAdicionales?: number;
   totalEstimado: number;
   montoPagado: number;
   saldoPendiente: number;

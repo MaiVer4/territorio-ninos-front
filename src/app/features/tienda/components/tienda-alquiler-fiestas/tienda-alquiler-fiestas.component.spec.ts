@@ -33,6 +33,7 @@ describe('TiendaAlquilerFiestasComponent', () => {
       descripcion: 'Rodeo inflable',
       imagenUrl: '/images/toro-mecanico.webp',
       precio: 650000,
+      precioHoraAdicional: 160000,
       bajoCotizacion: false,
       horasIncluidas: 4,
       operariosIncluidos: 1,
@@ -100,5 +101,13 @@ describe('TiendaAlquilerFiestasComponent', () => {
     emptyFixture.detectChanges();
 
     expect(emptyComp.paquetesFiltrados().length).toBe(2);
+  });
+
+  it('debe mostrar el valor por hora extra en tarjetas de paquetes con precio fijo', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const badgeHoraExtra = el.querySelector('[data-testid="card-precio-hora-extra"]');
+    expect(badgeHoraExtra).toBeTruthy();
+    expect(badgeHoraExtra?.textContent).toContain('160,000');
+    expect(badgeHoraExtra?.textContent).toContain('/h extra');
   });
 });

@@ -102,15 +102,30 @@ export interface ItemSeleccionadoFiesta {
               </div>
               <div class="border-t border-[#102542]/15 pt-2 space-y-1">
                 @for (it of res.items; track it.id) {
-                  <div class="flex justify-between">
+                  <div class="flex justify-between gap-2">
                     <span class="text-[#102542]">{{ it.nombrePaquete }} × {{ it.cantidad }}</span>
-                    <span class="font-bold text-[#102542] tabular-nums">
+                    <span class="font-bold text-[#102542] tabular-nums text-right">
                       {{ it.bajoCotizacion ? 'Bajo cotización' : ('$' + (it.subtotal | number)) }}
+                      @if ((it.subtotalHorasAdicionales || 0) > 0) {
+                        <span class="block text-[11px] font-semibold text-[#0F4C97]">
+                          +\${{ it.subtotalHorasAdicionales | number }} (+{{ res.horasAdicionales }}h extra)
+                        </span>
+                      }
                     </span>
                   </div>
                 }
               </div>
               <div class="border-t border-[#102542]/15 pt-2 space-y-1">
+                @if ((res.costoHorasAdicionales || 0) > 0) {
+                  <div class="flex justify-between">
+                    <span class="text-[#435773] font-semibold">Subtotal base (4h):</span>
+                    <span class="font-bold text-[#102542] tabular-nums">\${{ (res.subtotalBase ?? 0) | number }} COP</span>
+                  </div>
+                  <div class="flex justify-between text-[#0F4C97]">
+                    <span class="font-semibold">Horas adicionales (+{{ res.horasAdicionales }}h):</span>
+                    <span class="font-bold tabular-nums">+\${{ res.costoHorasAdicionales | number }} COP</span>
+                  </div>
+                }
                 <div class="flex justify-between">
                   <span class="text-[#435773] font-semibold">Total estimado:</span>
                   <span class="font-bold text-[#102542] tabular-nums">\${{ res.totalEstimado | number }} COP</span>
@@ -170,6 +185,11 @@ export interface ItemSeleccionadoFiesta {
                     <div>
                       <span class="font-bold text-[#102542]">{{ item.paquete.nombre }}</span>
                       <span class="text-[#435773] ml-1">× {{ item.cantidad }}</span>
+                      @if (!item.paquete.bajoCotizacion && item.paquete.precioHoraAdicional) {
+                        <span class="block text-[11px] font-semibold text-[#435773] tabular-nums">
+                          Hora extra: +\${{ item.paquete.precioHoraAdicional | number }}/h c/u
+                        </span>
+                      }
                     </div>
                     <span class="font-bold tabular-nums text-[#0F4C97]">
                       @if (item.paquete.bajoCotizacion || item.paquete.precio == null) {
@@ -181,6 +201,26 @@ export interface ItemSeleccionadoFiesta {
                   </div>
                 }
               </div>
+              @if (subtotalBase() > 0 || horasAdicionales() > 0) {
+                <div class="border-t border-[#102542]/15 pt-2.5 space-y-1 text-xs">
+                  <div class="flex justify-between text-[#435773]">
+                    <span>Subtotal base (4h):</span>
+                    <span class="font-bold text-[#102542] tabular-nums">\${{ subtotalBase() | number }} COP</span>
+                  </div>
+                  @if (horasAdicionales() > 0) {
+                    <div class="flex justify-between text-[#0F4C97] font-bold">
+                      <span>Horas adicionales (+{{ horasAdicionales() }}h):</span>
+                      <span class="tabular-nums" data-testid="resumen-costo-horas-extra">
+                        {{ costoHorasAdicionales() > 0 ? ('+$' + (costoHorasAdicionales() | number) + ' COP') : 'Por cotizar' }}
+                      </span>
+                    </div>
+                  }
+                  <div class="flex justify-between text-[#102542] font-extrabold pt-1 border-t border-dashed border-[#102542]/20">
+                    <span>Total estimado:</span>
+                    <span class="tabular-nums" data-testid="resumen-total-estimado">\${{ totalEstimado() | number }} COP</span>
+                  </div>
+                </div>
+              }
             </div>
 
             <!-- Datos del evento -->
@@ -212,10 +252,11 @@ export interface ItemSeleccionadoFiesta {
                   (ngModelChange)="horasAdicionales.set(+$event)"
                   class="w-full min-h-[44px] px-3 py-2 rounded-xl border-2 border-[#102542]/25 bg-white text-[#102542] text-base sm:text-sm">
                   <option [value]="0">Solo 4 horas base</option>
-                  <option [value]="1">+1 hora (5h total)</option>
-                  <option [value]="2">+2 horas (6h total)</option>
-                  <option [value]="3">+3 horas (7h total)</option>
-                  <option [value]="4">+4 horas (8h total)</option>
+                  @for (h of opcionesHorasExtra; track h) {
+                    <option [value]="h">
+                      +{{ h }} {{ h === 1 ? 'hora' : 'horas' }} ({{ 4 + h }}h total){{ valorUnaHoraExtra() > 0 ? (' · +$' + ((valorUnaHoraExtra() * h) | number)) : '' }}
+                    </option>
+                  }
                 </select>
               </div>
             </div>
@@ -448,6 +489,7 @@ export class AlquilerReservaModalComponent {
 
   readonly fechaMinima = getLocalDateIso();
   readonly municipios = MUNICIPIOS_QUINDIO;
+  readonly opcionesHorasExtra = [1, 2, 3, 4];
 
   readonly fechaEvento = signal<string>(getLocalDateIso());
   readonly horaInicio = signal<string>('14:00');
@@ -472,11 +514,26 @@ export class AlquilerReservaModalComponent {
     this._items().reduce((acc, it) => acc + it.cantidad, 0)
   );
 
-  readonly totalEstimado = computed(() =>
+  readonly subtotalBase = computed(() =>
     this._items().reduce((acc, it) => {
       if (it.paquete.bajoCotizacion || it.paquete.precio == null) return acc;
       return acc + Number(it.paquete.precio) * it.cantidad;
     }, 0)
+  );
+
+  readonly valorUnaHoraExtra = computed(() =>
+    this._items().reduce((acc, it) => {
+      if (it.paquete.bajoCotizacion || it.paquete.precio == null || !it.paquete.precioHoraAdicional) return acc;
+      return acc + Number(it.paquete.precioHoraAdicional) * it.cantidad;
+    }, 0)
+  );
+
+  readonly costoHorasAdicionales = computed(() =>
+    this.valorUnaHoraExtra() * (this.horasAdicionales() || 0)
+  );
+
+  readonly totalEstimado = computed(() =>
+    this.subtotalBase() + this.costoHorasAdicionales()
   );
 
   readonly porcentajeAnticipo = computed(() => this._configPublica()?.porcentajeAnticipoAlquiler || 50);

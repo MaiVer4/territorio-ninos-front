@@ -170,6 +170,11 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
                     <p class="mt-2.5 text-xs font-extrabold text-[#0B6647]">
                       {{ paq.horasIncluidas }}h servicio · {{ paq.operariosIncluidos }} operario · {{ paq.incluyeTransporteArmenia ? 'Transporte Armenia gratis' : 'Según destino' }}
                     </p>
+                    @if (!paq.bajoCotizacion && paq.precioHoraAdicional) {
+                      <p data-testid="card-precio-hora-extra" class="mt-1 text-xs font-bold text-[#0F4C97] tabular-nums">
+                        +\${{ paq.precioHoraAdicional | number }}/h extra
+                      </p>
+                    }
                   </div>
                 </div>
 
@@ -355,8 +360,12 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
                   Pago pendiente de confirmación
                 </p>
               }
-              <p><strong>Evento:</strong> {{ r.fechaEvento }} · {{ r.horaInicio }} ({{ r.municipio }})</p>
+              <p><strong>Evento:</strong> {{ r.fechaEvento }} · {{ r.horaInicio }} ({{ 4 + (r.horasAdicionales || 0) }}h · {{ r.municipio }})</p>
               <p><strong>Dirección:</strong> {{ r.direccionEvento }}</p>
+              @if ((r.costoHorasAdicionales || 0) > 0) {
+                <p class="tabular-nums"><strong>Subtotal base (4h):</strong> \${{ (r.subtotalBase ?? r.totalEstimado) | number }} COP</p>
+                <p class="tabular-nums"><strong>Horas adicionales (+{{ r.horasAdicionales }}h):</strong> \${{ r.costoHorasAdicionales | number }} COP</p>
+              }
               <p class="tabular-nums"><strong>Total estimado:</strong> \${{ r.totalEstimado | number }} COP</p>
               <p class="tabular-nums"><strong>Pagado:</strong> \${{ r.montoPagado | number }} COP · <strong>Saldo:</strong> \${{ r.saldoPendiente | number }} COP</p>
             </div>

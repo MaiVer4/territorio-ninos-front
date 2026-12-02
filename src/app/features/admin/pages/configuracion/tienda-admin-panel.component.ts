@@ -108,9 +108,16 @@ import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.
                   <div class="p-4 space-y-1.5">
                     <div class="flex items-start justify-between gap-2">
                       <h4 class="font-bold text-slate-800 text-sm">{{ paq.nombre }}</h4>
-                      <span class="text-xs font-black text-blue-700 shrink-0 tabular-nums">
-                        {{ paq.bajoCotizacion || paq.precio == null ? 'Cotizar' : ('$' + (paq.precio | number)) }}
-                      </span>
+                      <div class="text-right shrink-0 tabular-nums">
+                        <span class="text-xs font-black text-blue-700 block">
+                          {{ paq.bajoCotizacion || paq.precio == null ? 'Cotizar' : ('$' + (paq.precio | number)) }}
+                        </span>
+                        @if (!paq.bajoCotizacion && paq.precioHoraAdicional) {
+                          <span class="text-[10px] font-bold text-slate-500 block">
+                            +\${{ paq.precioHoraAdicional | number }}/h extra
+                          </span>
+                        }
+                      </div>
                     </div>
                     <p class="text-[11px] text-slate-400">{{ paq.categoria }} · Orden #{{ paq.ordenVisual }}</p>
                     <p class="text-xs text-slate-600 line-clamp-2">{{ paq.descripcion }}</p>
@@ -165,6 +172,11 @@ import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.
                   </div>
 
                   <div class="text-right text-xs">
+                    @if ((res.costoHorasAdicionales || 0) > 0) {
+                      <p class="text-[11px] text-slate-500 tabular-nums">
+                        Base: \${{ (res.subtotalBase ?? 0) | number }} · +{{ res.horasAdicionales }}h extra: \${{ res.costoHorasAdicionales | number }}
+                      </p>
+                    }
                     <p class="font-bold text-slate-800">Total: \${{ res.totalEstimado | number }} COP</p>
                     <p class="text-emerald-700 font-semibold">Pagado: \${{ res.montoPagado | number }} ({{ res.modalidadPago }})</p>
                     <p class="text-amber-700 font-semibold">Saldo: \${{ res.saldoPendiente | number }}</p>
@@ -285,15 +297,21 @@ import { GALERIA_IMAGENES_PARQUE } from '../../../../core/utils/imagenes-parque.
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-              <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer pt-3">
-                <input type="checkbox" [ngModel]="formPaq().bajoCotizacion" (ngModelChange)="patchFormPaq('bajoCotizacion', $event)" />
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+              <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer pb-2">
+                <input type="checkbox" [ngModel]="formPaq().bajoCotizacion" (ngModelChange)="toggleBajoCotizacion($event)" />
                 <span>Bajo cotización</span>
               </label>
               <div>
-                <label class="block font-bold text-slate-700 mb-1">Precio (COP)</label>
+                <label class="block font-bold text-slate-700 mb-1">Precio base (COP) *</label>
                 <input type="number" min="0" [disabled]="formPaq().bajoCotizacion" [ngModel]="formPaq().precio"
                   (ngModelChange)="patchFormPaq('precio', $event === '' || $event === null || $event === undefined ? null : +$event)"
+                  class="w-full px-3 py-2 border border-slate-200 rounded-xl disabled:bg-slate-100" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Hora extra (COP) *</label>
+                <input type="number" min="0" [disabled]="formPaq().bajoCotizacion" [ngModel]="formPaq().precioHoraAdicional"
+                  (ngModelChange)="patchFormPaq('precioHoraAdicional', $event === '' || $event === null || $event === undefined ? null : +$event)"
                   class="w-full px-3 py-2 border border-slate-200 rounded-xl disabled:bg-slate-100" />
               </div>
               <div>
@@ -473,6 +491,7 @@ export class TiendaAdminPanelComponent implements OnInit {
       descripcion: paq.descripcion || '',
       imagenUrl: paq.imagenUrl || '',
       precio: paq.precio,
+      precioHoraAdicional: paq.precioHoraAdicional ?? null,
       bajoCotizacion: paq.bajoCotizacion,
       horasIncluidas: paq.horasIncluidas,
       operariosIncluidos: paq.operariosIncluidos,
@@ -495,11 +514,30 @@ export class TiendaAdminPanelComponent implements OnInit {
     this.formPaq.update((curr) => ({ ...curr, [campo]: valor }));
   }
 
+  toggleBajoCotizacion(activo: boolean): void {
+    this.formPaq.update((curr) => ({
+      ...curr,
+      bajoCotizacion: activo,
+      precio: activo ? null : curr.precio,
+      precioHoraAdicional: activo ? null : curr.precioHoraAdicional
+    }));
+  }
+
   guardarPaquete(): void {
     const req = this.formPaq();
     if (!req.nombre?.trim()) {
       this.notificationService.error('El nombre del paquete es obligatorio.');
       return;
+    }
+    if (!req.bajoCotizacion) {
+      if (!req.precio || Number(req.precio) <= 0) {
+        this.notificationService.error('Ingresa un precio base mayor a 0 o marca el paquete como Bajo cotización.');
+        return;
+      }
+      if (!req.precioHoraAdicional || Number(req.precioHoraAdicional) <= 0) {
+        this.notificationService.error('Ingresa el valor por hora adicional mayor a 0.');
+        return;
+      }
     }
     this.guardandoPaquete.set(true);
     const id = this.editandoPaqueteId();
@@ -597,6 +635,7 @@ export class TiendaAdminPanelComponent implements OnInit {
       descripcion: '',
       imagenUrl: '',
       precio: 400000,
+      precioHoraAdicional: 100000,
       bajoCotizacion: false,
       horasIncluidas: 4,
       operariosIncluidos: 1,
