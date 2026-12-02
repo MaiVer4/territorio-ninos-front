@@ -607,7 +607,14 @@ export class ScannerQrComponent implements OnInit, OnDestroy {
         video.playsInline = true;
         video.setAttribute('playsinline', 'true');
         video.setAttribute('webkit-playsinline', 'true');
-        await video.play().catch(e => this.logger.warn('Autoplay video aviso:', e));
+        try {
+          const playPromise = video.play?.();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            await playPromise.catch(e => this.logger.warn('Autoplay video aviso:', e));
+          }
+        } catch (e) {
+          this.logger.warn('Autoplay video aviso:', e);
+        }
       }
 
       if (this.destruido) {

@@ -287,30 +287,32 @@ describe('ScannerQrComponent (HU-25.04..07, HU-34.05, HU-34.06)', () => {
       writable: true
     });
 
-    await component.iniciarCamara();
-    fixture.detectChanges();
+    try {
+      await component.iniciarCamara();
+      fixture.detectChanges();
 
-    expect(mockGetUserMedia).toHaveBeenCalledWith(
-      expect.objectContaining({
-        video: { facingMode: { exact: 'environment' } }
-      })
-    );
-    expect(component.camaraActiva()).toBe(true);
-    expect(component.hayMultiplesCamaras()).toBe(true);
-    expect(component.dispositivoCamaraActivoId()).toBe('cam-rear-1');
+      expect(mockGetUserMedia).toHaveBeenCalledWith(
+        expect.objectContaining({
+          video: { facingMode: { exact: 'environment' } }
+        })
+      );
+      expect(component.camaraActiva()).toBe(true);
+      expect(component.hayMultiplesCamaras()).toBe(true);
+      expect(component.dispositivoCamaraActivoId()).toBe('cam-rear-1');
 
-    // Alternar cámara
-    await component.alternarCamara();
-    fixture.detectChanges();
+      // Alternar cámara
+      await component.alternarCamara();
+      fixture.detectChanges();
 
-    expect(component.dispositivoCamaraActivoId()).toBe('cam-front-1');
-    expect(component.modoCamaraTrasera()).toBe(false);
-
-    Object.defineProperty(navigator, 'mediaDevices', {
-      value: originalMediaDevices,
-      configurable: true,
-      writable: true
-    });
+      expect(component.dispositivoCamaraActivoId()).toBe('cam-front-1');
+      expect(component.modoCamaraTrasera()).toBe(false);
+    } finally {
+      Object.defineProperty(navigator, 'mediaDevices', {
+        value: originalMediaDevices,
+        configurable: true,
+        writable: true
+      });
+    }
   });
 
   it('should render toggle camera button in DOM when camaraActiva is true', () => {
