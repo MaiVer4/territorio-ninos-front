@@ -14,6 +14,8 @@ describe('ScannerQrComponent (HU-25.04..07, HU-34.05, HU-34.06)', () => {
     escanerDesbloqueado: ReturnType<typeof signal<boolean>>;
     aforoCompleto: ReturnType<typeof signal<boolean>>;
     modalAforoCompletoAbierto: ReturnType<typeof signal<boolean>>;
+    sobreaforoPendiente: ReturnType<typeof signal<{ atraccionId: number | string; atraccionNombre: string; ocupacionActual?: number; capacidadMaxima?: number } | null>>;
+    estacionActiva: ReturnType<typeof signal<{ atraccionNombre: string } | null>>;
     capacidadMaxima: ReturnType<typeof signal<number>>;
     ocupacionActual: ReturnType<typeof signal<number>>;
     validarTicketQr: ReturnType<typeof vi.fn>;
@@ -30,6 +32,8 @@ describe('ScannerQrComponent (HU-25.04..07, HU-34.05, HU-34.06)', () => {
       escanerDesbloqueado: signal(true),
       aforoCompleto: signal(false),
       modalAforoCompletoAbierto: signal(false),
+      sobreaforoPendiente: signal(null),
+      estacionActiva: signal({ atraccionNombre: 'Carrusel' }),
       capacidadMaxima: signal(12),
       ocupacionActual: signal(3),
       validarTicketQr: vi.fn().mockReturnValue(of({ aprobado: true, uuid: 'TEST-123' })),

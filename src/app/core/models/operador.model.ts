@@ -82,6 +82,7 @@ export interface SesionJuegoMenor {
   ticketUuid: string;
   codigoBoleta: string;
   atraccionId: number | string;
+  atraccionNombre?: string;
   tipoAtraccion: TipoAtraccion;
   menorNombre: string;
   menorEdad?: number;

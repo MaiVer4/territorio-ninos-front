@@ -10,6 +10,7 @@ import {
   SesionJuegoMenor,
   TipoAccionOffline
 } from '../models/operador.model';
+import { TipoAtraccion } from '../models/enums';
 import { AuthService } from './auth.service';
 import { NotificationService } from './notification.service';
 import { SoundNotificationService } from './sound-notification.service';
@@ -23,6 +24,8 @@ interface SesionServidorDTO {
   sesionId: number | string;
   ticketUuid?: string;
   atraccionId?: number | string;
+  atraccionNombre?: string;
+  tipoAtraccion?: string;
   menorNombre?: string;
   menorEdad?: number;
   acudienteNombre?: string;
@@ -70,12 +73,21 @@ export class OperacionService implements OnDestroy {
   readonly colaActiva = signal<SesionJuegoMenor[]>([]);
   readonly resultadoValidacionActual = signal<ResultadoValidacionQr | null>(null);
   readonly modalAforoCompletoAbierto = signal<boolean>(false);
+  readonly sobreaforoPendiente = signal<{
+    atraccionId: number | string;
+    atraccionNombre: string;
+    ocupacionActual?: number;
+    capacidadMaxima?: number;
+  } | null>(null);
   readonly ingresoForzadoSupervisor = signal<boolean>(false);
   readonly paradaEmergenciaActiva = signal<boolean>(false);
 
   // Computed Signals Reactivos
   readonly ocupacionActual = computed<number>(() => {
-    return this.colaActiva().filter(s => !s.saliendo).length;
+    const estacionId = this.estacionActiva()?.atraccionId;
+    return this.colaActiva().filter(
+      s => !s.saliendo && (estacionId == null || String(s.atraccionId) === String(estacionId))
+    ).length;
   });
 
   readonly capacidadMaxima = computed<number>(() => {
@@ -231,11 +243,13 @@ export class OperacionService implements OnDestroy {
         return this.mapearSesionServidor(dto, previa);
       });
       const ticketsServidor = new Set(servidor.map(s => s.ticketUuid));
-      // Conservar inicios locales aún no confirmados por el backend
-      const pendientesLocales = actual.filter(
-        s => this.offlineSync.tienePendienteLocal(s.idSesion) && !ticketsServidor.has(s.ticketUuid)
-      );
-      this.colaActiva.set([...pendientesLocales, ...servidor]);
+      // Conservar inicios locales aún no confirmados por el backend y sesiones activas de otras atracciones
+      const otrasOPendientes = actual.filter(s => {
+        if (ticketsServidor.has(s.ticketUuid)) return false;
+        if (this.offlineSync.tienePendienteLocal(s.idSesion)) return true;
+        return cola.atraccionId != null && String(s.atraccionId) !== String(cola.atraccionId);
+      });
+      this.colaActiva.set([...otrasOPendientes, ...servidor]);
     });
   }
 
@@ -250,7 +264,12 @@ export class OperacionService implements OnDestroy {
       ticketUuid: String(dto.ticketUuid ?? previa?.ticketUuid ?? ''),
       codigoBoleta: previa?.codigoBoleta ?? String(dto.ticketUuid ?? ''),
       atraccionId: dto.atraccionId ?? previa?.atraccionId ?? this.estacionActiva()?.atraccionId ?? 1,
-      tipoAtraccion: previa?.tipoAtraccion ?? this.estacionActiva()?.tipoAtraccion ?? 'TEMPORIZADA',
+      atraccionNombre: dto.atraccionNombre ?? previa?.atraccionNombre,
+      tipoAtraccion:
+        (dto.tipoAtraccion as TipoAtraccion | undefined) ??
+        previa?.tipoAtraccion ??
+        this.estacionActiva()?.tipoAtraccion ??
+        'TEMPORIZADA',
       menorNombre: dto.menorNombre ?? previa?.menorNombre ?? 'Menor en Juego',
       menorEdad: dto.menorEdad ?? previa?.menorEdad,
       acudienteNombre: dto.acudienteNombre ?? previa?.acudienteNombre ?? 'Acudiente',
@@ -300,9 +319,10 @@ export class OperacionService implements OnDestroy {
     endpoint: string,
     payload: Record<string, unknown>,
     idSesion?: string,
-    ticketUuid?: string
+    ticketUuid?: string,
+    atraccionIdOverride?: number | string
   ): void {
-    const atraccionId = this.estacionActiva()?.atraccionId || 1;
+    const atraccionId = atraccionIdOverride ?? this.estacionActiva()?.atraccionId ?? 1;
     this.offlineSync.despacharEventoOperativo(
       atraccionId,
       tipo,
@@ -617,20 +637,7 @@ export class OperacionService implements OnDestroy {
       return of(resp);
     }
 
-    // 1. Regla: Aforo Completo (HU-34.05)
-    if (this.aforoCompleto() && !this.ingresoForzadoSupervisor()) {
-      this.modalAforoCompletoAbierto.set(true);
-      const resp: ResultadoValidacionQr = {
-        aprobado: false,
-        uuid: codigoLimpio,
-        causaRechazo: 'AFORO_COMPLETO',
-        mensajeExplicativo: 'Aforo completo en la atracción. Espere a que se libere un cupo.'
-      };
-      this.resultadoValidacionActual.set(resp);
-      return of(resp);
-    }
-
-    // 2. Regla: Boleto ya en uso o consumido en la atracción activa
+    // 1. Boleto ya en uso o consumido en la cola activa
     const yaEnCola = this.colaActiva().find(s => s.ticketUuid === codigoLimpio || s.codigoBoleta === codigoLimpio);
     if (yaEnCola) {
       const resp: ResultadoValidacionQr = {
@@ -645,7 +652,7 @@ export class OperacionService implements OnDestroy {
       return of(resp);
     }
 
-    // 3. Consulta al backend (POST /api/operacion/escanear) con distinción estricta entre rechazo HTTP y modo offline
+    // 2. Consulta al backend (POST /api/operacion/escanear) con validación autoritativa de atracción y aforo
     return this.http.post<ResultadoValidacionQr & {
       valido?: boolean;
       uuidTicket?: string;
@@ -693,7 +700,18 @@ export class OperacionService implements OnDestroy {
             } else if (error.status === 404 || lowerMsg.includes('no encontrado') || lowerMsg.includes('inexistente')) {
               causa = 'BOLETO_NO_ENCONTRADO';
             } else if (error.status === 409) {
-              causa = lowerMsg.includes('aforo') ? 'AFORO_COMPLETO' : 'BOLETO_YA_CONSUMIDO';
+              causa = (lowerMsg.includes('aforo') || error.error?.atraccionId != null)
+                ? 'AFORO_COMPLETO'
+                : 'BOLETO_YA_CONSUMIDO';
+              if (causa === 'AFORO_COMPLETO') {
+                this.sobreaforoPendiente.set({
+                  atraccionId: error.error?.atraccionId ?? estacion?.atraccionId ?? 1,
+                  atraccionNombre: error.error?.atraccionNombre ?? estacion?.atraccionNombre ?? 'Atracción',
+                  ocupacionActual: error.error?.ocupacionActual,
+                  capacidadMaxima: error.error?.capacidadMaxima
+                });
+                this.modalAforoCompletoAbierto.set(true);
+              }
             } else if (error.status === 422) {
               causa = (lowerMsg.includes('edad') || lowerMsg.includes('años')) ? 'EDAD_FUERA_RANGO' : 'ATRACCION_INCORRECTA';
             } else {
@@ -756,6 +774,7 @@ export class OperacionService implements OnDestroy {
       ticketUuid: val.uuid,
       codigoBoleta: val.codigoBoleta || val.uuid,
       atraccionId: val.atraccionId || this.estacionActiva()?.atraccionId || 1,
+      atraccionNombre: val.atraccionNombre || this.estacionActiva()?.atraccionNombre,
       tipoAtraccion: val.tipoAtraccion || this.estacionActiva()?.tipoAtraccion || 'TEMPORIZADA',
       menorNombre: val.menorNombre || 'Menor en Juego',
       menorEdad: val.menorEdad,
@@ -786,7 +805,14 @@ export class OperacionService implements OnDestroy {
       this.notificationService.success(`Ingreso permitido para ${nuevaSesion.menorNombre}`);
     }
 
-    this.despacharEventoOperativo('INICIAR_SESION', 'iniciar-sesion', { sesion: nuevaSesion }, nuevaSesion.idSesion, nuevaSesion.ticketUuid);
+    this.despacharEventoOperativo(
+      'INICIAR_SESION',
+      'iniciar-sesion',
+      { sesion: nuevaSesion },
+      nuevaSesion.idSesion,
+      nuevaSesion.ticketUuid,
+      nuevaSesion.atraccionId
+    );
 
     return nuevaSesion;
   }
@@ -795,6 +821,7 @@ export class OperacionService implements OnDestroy {
    * Pausa individual de sesión con selector de motivo (HU-29.07, HU-29.09).
    */
   pausarSesion(idSesion: string, motivo: string): void {
+    const sesion = this.colaActiva().find(s => s.idSesion === idSesion);
     this.colaActiva.update(cola =>
       cola.map(s => {
         if (s.idSesion === idSesion) {
@@ -811,13 +838,21 @@ export class OperacionService implements OnDestroy {
       })
     );
 
-    this.despacharEventoOperativo('PAUSAR_SESION', `sesiones/${idSesion}/pausar`, { idSesion, motivo }, idSesion);
+    this.despacharEventoOperativo(
+      'PAUSAR_SESION',
+      `sesiones/${idSesion}/pausar`,
+      { idSesion, motivo },
+      idSesion,
+      sesion?.ticketUuid,
+      sesion?.atraccionId
+    );
   }
 
   /**
    * Reanuda la sesión individual previamente pausada (HU-29.07).
    */
   reanudarSesion(idSesion: string): void {
+    const sesion = this.colaActiva().find(s => s.idSesion === idSesion);
     this.colaActiva.update(cola =>
       cola.map(s => {
         if (s.idSesion === idSesion && s.enPausa) {
@@ -839,7 +874,14 @@ export class OperacionService implements OnDestroy {
       })
     );
 
-    this.despacharEventoOperativo('REANUDAR_SESION', `sesiones/${idSesion}/reanudar`, { idSesion }, idSesion);
+    this.despacharEventoOperativo(
+      'REANUDAR_SESION',
+      `sesiones/${idSesion}/reanudar`,
+      { idSesion },
+      idSesion,
+      sesion?.ticketUuid,
+      sesion?.atraccionId
+    );
   }
 
   /**
@@ -909,7 +951,8 @@ export class OperacionService implements OnDestroy {
       `sesiones/${idSesion}/salida`,
       { idSesion, ticketUuid: sesion.ticketUuid },
       idSesion,
-      sesion.ticketUuid
+      sesion.ticketUuid,
+      sesion.atraccionId
     );
 
     return of(true);
@@ -919,6 +962,7 @@ export class OperacionService implements OnDestroy {
    * Registra caída o consume intento en Modo Evento / Toro Mecánico (HU-33.06..08).
    */
   registrarCaidaModoEvento(idSesion: string, segundosRonda = 0): void {
+    const sesion = this.colaActiva().find(s => s.idSesion === idSesion);
     this.colaActiva.update(cola =>
       cola.map(s => {
         if (s.idSesion === idSesion) {
@@ -944,7 +988,9 @@ export class OperacionService implements OnDestroy {
       'REGISTRAR_CAIDA',
       `sesiones/${idSesion}/descontar-intento`,
       { idSesion, segundosRonda },
-      idSesion
+      idSesion,
+      sesion?.ticketUuid,
+      sesion?.atraccionId
     );
   }
 
@@ -955,7 +1001,7 @@ export class OperacionService implements OnDestroy {
       return of(false);
     }
 
-    const atraccionId = this.estacionActiva()?.atraccionId;
+    const atraccionId = this.sobreaforoPendiente()?.atraccionId ?? this.estacionActiva()?.atraccionId;
     if (!atraccionId) {
       this.notificationService.error('No hay una estación de trabajo activa seleccionada.');
       return of(false);
@@ -970,6 +1016,7 @@ export class OperacionService implements OnDestroy {
     }).pipe(
       map(() => {
         this.ingresoForzadoSupervisor.set(true);
+        this.sobreaforoPendiente.set(null);
         this.modalAforoCompletoAbierto.set(false);
         this.notificationService.warn('Ingreso forzado autorizado por supervisor/administrador');
         return true;

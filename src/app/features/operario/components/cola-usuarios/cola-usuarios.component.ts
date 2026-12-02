@@ -103,6 +103,11 @@ import {
                       [ngClass]="obtenerBadgeSemaforo(sesion)">
                       {{ obtenerEtiquetaBadge(sesion) }}
                     </span>
+                    @if (sesion.atraccionNombre && sesion.atraccionNombre !== operacionService.estacionActiva()?.atraccionNombre) {
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 truncate max-w-[140px]">
+                        {{ sesion.atraccionNombre }}
+                      </span>
+                    }
                     @if (sesion.menorEdad) {
                       <span class="text-xs text-slate-500 font-bold tabular-nums">{{ sesion.menorEdad }} años</span>
                     }
@@ -264,7 +269,7 @@ export class ColaUsuariosComponent {
   readonly filtroActivo = signal<'TODOS' | 'URGENTES' | 'PAUSADOS'>('TODOS');
 
   readonly sesionesBase = computed<SesionJuegoMenor[]>(() =>
-    this.operacionService.colaOrdenadaPorUrgencia()
+    this.operacionService.colaOrdenadaPorUrgencia().filter(s => s.tipoAtraccion !== 'EVENTOS_CAIDAS')
   );
 
   readonly totalUrgentes = computed<number>(

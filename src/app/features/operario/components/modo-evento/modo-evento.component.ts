@@ -3,6 +3,7 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  computed,
   inject,
   signal
 } from '@angular/core';
@@ -40,13 +41,13 @@ import { formatearMmSs } from '../../../../core/utils/time.utils';
         <div class="text-right shrink-0">
           <span class="text-[10px] uppercase font-bold text-purple-300 block">En Pista</span>
           <span class="text-base sm:text-lg font-black font-mono tabular-nums leading-none">
-            {{ operacionService.ocupacionActual() }} activos
+            {{ sesionesEvento().length }} activos
           </span>
         </div>
       </div>
 
       <!-- Listado de Participantes en Pista -->
-      @if (operacionService.colaActiva().length === 0) {
+      @if (sesionesEvento().length === 0) {
         <div class="bg-white surface-card rounded-[20px] p-8 text-center text-slate-500">
           <svg class="w-11 h-11 op-icon mx-auto mb-2.5 text-purple-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -56,7 +57,7 @@ import { formatearMmSs } from '../../../../core/utils/time.utils';
         </div>
       } @else {
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          @for (sesion of operacionService.colaActiva(); track sesion.idSesion) {
+          @for (sesion of sesionesEvento(); track sesion.idSesion) {
             <div
               [attr.data-testid]="'tarjeta-toro-' + sesion.idSesion"
               class="bg-white surface-card rounded-[20px] p-3 space-y-3 relative overflow-hidden"
@@ -66,6 +67,11 @@ import { formatearMmSs } from '../../../../core/utils/time.utils';
               <!-- Datos del Participante -->
               <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
                 <div class="min-w-0">
+                  @if (sesion.atraccionNombre && sesion.atraccionNombre !== operacionService.estacionActiva()?.atraccionNombre) {
+                    <span class="inline-block mb-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+                      {{ sesion.atraccionNombre }}
+                    </span>
+                  }
                   <h3 class="text-base font-black text-slate-900 leading-tight truncate">
                     {{ sesion.menorNombre }}
                   </h3>
@@ -176,6 +182,9 @@ export class ModoEventoComponent implements OnInit, OnDestroy {
   operacionService = inject(OperacionService);
 
   readonly segundosRondaPorSesion = signal<Record<string, number>>({});
+  readonly sesionesEvento = computed<SesionJuegoMenor[]>(() =>
+    this.operacionService.colaActiva().filter(s => s.tipoAtraccion === 'EVENTOS_CAIDAS' && !s.saliendo)
+  );
   private timerStopwatch: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
@@ -197,7 +206,7 @@ export class ModoEventoComponent implements OnInit, OnDestroy {
 
   private iniciarStopwatch(): void {
     this.timerStopwatch = setInterval(() => {
-      const cola = this.operacionService.colaActiva();
+      const cola = this.sesionesEvento();
       if (cola.length > 0 && !this.operacionService.paradaEmergenciaActiva()) {
         this.segundosRondaPorSesion.update(mapa => {
           const nuevo = { ...mapa };

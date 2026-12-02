@@ -136,11 +136,13 @@ import { ModoEventoComponent } from '../../components/modo-evento/modo-evento.co
             <!-- Panel Cola Activa / Modo Evento (Mantiene cronómetros vivos en el DOM) -->
             <section
               aria-label="Control de participantes en juego"
+              class="space-y-4"
               [ngClass]="vistaMovilActiva() === 'COLA' ? 'block' : 'hidden md:block'">
-              @if (operacionService.estacionActiva()?.tipoAtraccion === 'EVENTOS_CAIDAS') {
-                <app-modo-evento></app-modo-evento>
-              } @else {
+              @if (operacionService.estacionActiva()?.tipoAtraccion !== 'EVENTOS_CAIDAS' || tieneSesionesTemporizadas()) {
                 <app-cola-usuarios></app-cola-usuarios>
+              }
+              @if (operacionService.estacionActiva()?.tipoAtraccion === 'EVENTOS_CAIDAS' || tieneSesionesEvento()) {
+                <app-modo-evento></app-modo-evento>
               }
             </section>
           </div>
@@ -291,6 +293,14 @@ export class OperarioSeleccionComponent implements OnInit {
     this.operacionService
       .colaOrdenadaPorUrgencia()
       .filter(s => !s.saliendo && !s.enPausa && s.segundosRestantes > 0 && s.segundosRestantes <= 120)
+  );
+
+  readonly tieneSesionesTemporizadas = computed(() =>
+    this.operacionService.colaActiva().some(s => !s.saliendo && s.tipoAtraccion !== 'EVENTOS_CAIDAS')
+  );
+
+  readonly tieneSesionesEvento = computed(() =>
+    this.operacionService.colaActiva().some(s => !s.saliendo && s.tipoAtraccion === 'EVENTOS_CAIDAS')
   );
 
   readonly totalUrgentes = computed(() => this.sesionesAgotadas().length + this.sesionesPorExpirar().length);

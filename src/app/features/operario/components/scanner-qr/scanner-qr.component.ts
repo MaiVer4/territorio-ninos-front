@@ -166,26 +166,23 @@ import { LoggerService } from '../../../../core/services/logger.service';
           (change)="onFileCaptured($event)"
           class="hidden" />
 
-        <!-- Bloqueo por Aforo Completo (HU-34.05 / Notion: CA-02) -->
+        <!-- Aviso no bloqueante por Aforo Completo en estación base (HU-34.05 / Operario multi-atracción) -->
         @if (!operacionService.escanerDesbloqueado() && operacionService.aforoCompleto()) {
           <div
             data-testid="overlay-aforo-completo"
-            class="absolute inset-0 bg-slate-950/90 backdrop-blur-xs flex flex-col items-center justify-center p-5 text-center z-20">
-            <div class="w-12 h-12 rounded-xl bg-red-950 text-red-400 border border-red-700 flex items-center justify-center mb-3">
-              <svg class="w-7 h-7 op-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
+            class="absolute inset-x-2.5 bottom-2.5 bg-slate-950/90 backdrop-blur-xs rounded-2xl border border-red-500/50 px-3.5 py-2.5 flex items-center justify-between gap-3 z-20 shadow-lg">
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-red-300 leading-tight">AFORO COMPLETO (Estación base)</p>
+              <p class="text-[11px] text-slate-300 truncate">
+                <span class="font-mono tabular-nums font-bold">{{ operacionService.ocupacionActual() }}/{{ operacionService.capacidadMaxima() }}</span> · Puedes seguir escaneando otras atracciones.
+              </p>
             </div>
-            <h3 class="text-base font-extrabold text-white mb-1">AFORO COMPLETO</h3>
-            <p class="text-xs text-slate-300 max-w-xs mb-4 leading-relaxed">
-              Capacidad máxima alcanzada (<span class="font-mono tabular-nums font-bold">{{ operacionService.capacidadMaxima() }}/{{ operacionService.capacidadMaxima() }}</span>). Se desbloqueará al confirmar una salida.
-            </p>
             <button
               type="button"
               data-testid="btn-abrir-override-supervisor"
               (click)="operacionService.modalAforoCompletoAbierto.set(true)"
-              class="min-h-[44px] px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition-[transform,background-color] duration-150 ease-out motion-safe:enabled:active:scale-[0.96] cursor-pointer">
-              Ingreso Forzado (Supervisor)
+              class="min-h-[40px] px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] rounded-xl shadow-md shrink-0 cursor-pointer">
+              Supervisor
             </button>
           </div>
         }
@@ -308,7 +305,8 @@ import { LoggerService } from '../../../../core/services/logger.service';
               </div>
               <h3 id="titulo-aforo-completo" class="text-lg font-black text-slate-900">Capacidad Máxima Alcanzada</h3>
               <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                No hay cupos disponibles (<span class="font-mono tabular-nums font-bold">{{ operacionService.ocupacionActual() }}/{{ operacionService.capacidadMaxima() }}</span>). El ingreso forzado requiere PIN de supervisor.
+                No hay cupos disponibles en <strong class="text-slate-800">{{ operacionService.sobreaforoPendiente()?.atraccionNombre || operacionService.estacionActiva()?.atraccionNombre || 'la atracción' }}</strong>
+                (<span class="font-mono tabular-nums font-bold">{{ operacionService.sobreaforoPendiente()?.ocupacionActual ?? operacionService.ocupacionActual() }}/{{ operacionService.sobreaforoPendiente()?.capacidadMaxima ?? operacionService.capacidadMaxima() }}</span>). El ingreso forzado requiere PIN de supervisor.
               </p>
             </div>
 
