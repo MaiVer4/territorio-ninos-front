@@ -113,6 +113,23 @@ describe('ReimpresionModalComponent (HU-22.06 / SCRUM-382)', () => {
     expect(btnConfirmar.nativeElement.disabled).toBe(true);
   });
 
+  it('should block modal if ticket is VENCIDO or only has estadoTicket=CONSUMIDO', () => {
+    component.ticket = {
+      ...mockTicket,
+      estado: 'VENCIDO'
+    };
+    fixture.detectChanges();
+    expect(component.esTicketInvalido()).toBe(true);
+
+    component.ticket = {
+      ...mockTicket,
+      estado: undefined as unknown as Ticket['estado'],
+      estadoTicket: 'CONSUMIDO'
+    };
+    fixture.detectChanges();
+    expect(component.esTicketInvalido()).toBe(true);
+  });
+
   it('should emit cancelar when clicking cancel or close buttons', () => {
     const cancelSpy = vi.spyOn(component.cancelar, 'emit');
 

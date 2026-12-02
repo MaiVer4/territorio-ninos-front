@@ -245,8 +245,12 @@ export class ReimpresionModalComponent {
   readonly estaProcesando = computed(() => this.enviando() || this._procesandoExterno());
 
   readonly esTicketInvalido = computed(() => {
-    const estado = this._ticket()?.estado;
-    return estado === 'CONSUMIDO' || estado === 'FINALIZADO' || estado === 'ANULADO';
+    const ticket = this._ticket();
+    const estado = (ticket?.estado || ticket?.estadoTicket || ticket?.estadoActual || '')
+      .toString()
+      .trim()
+      .toUpperCase();
+    return estado === 'CONSUMIDO' || estado === 'FINALIZADO' || estado === 'ANULADO' || estado === 'VENCIDO';
   });
 
   readonly puedeConfirmar = computed(() => {
