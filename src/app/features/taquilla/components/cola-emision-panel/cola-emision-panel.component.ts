@@ -30,6 +30,19 @@ import { formatearCOP } from '../../../../core/utils/pos.util';
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            data-testid="toggle-incluir-factura-cola"
+            [attr.aria-pressed]="printService.incluirFactura()"
+            (click)="cambiarIncluirFactura.emit(!printService.incluirFactura())"
+            [class]="printService.incluirFactura()
+              ? 'bg-blue-600 text-white border-blue-600'
+              : 'bg-white text-slate-600 border-amber-200 hover:text-slate-900'"
+            class="px-2 py-0.5 rounded-lg border text-[10px] font-bold transition-colors duration-150 ease-out cursor-pointer"
+            title="Incluir o quitar la hoja de factura/comprobante al imprimir la orden">
+            {{ printService.incluirFactura() ? '✓ Factura' : '+ Factura' }}
+          </button>
+
           <div class="flex items-center bg-white border border-amber-200 p-0.5 rounded-lg text-[10px]" data-testid="selector-ancho-papel-pos">
             <button
               type="button"
@@ -250,6 +263,7 @@ export class ColaEmisionPanelComponent {
 
   @Output() readonly cerrar = new EventEmitter<void>();
   @Output() readonly cambiarAnchoPapel = new EventEmitter<58 | 80>();
+  @Output() readonly cambiarIncluirFactura = new EventEmitter<boolean>();
   @Output() readonly imprimirYEntregar = new EventEmitter<OrdenEmisionFisica>();
   @Output() readonly reimprimirOrden = new EventEmitter<OrdenEmisionFisica>();
   @Output() readonly emitirOrden = new EventEmitter<string>();

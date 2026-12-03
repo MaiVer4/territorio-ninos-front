@@ -33,11 +33,13 @@ describe('PrintService (HU-21.05 / Notion: CA-04)', () => {
   };
 
   beforeEach(() => {
+    localStorage.removeItem('tdn_pos_incluir_factura');
     TestBed.configureTestingModule({});
     service = TestBed.inject(PrintService);
   });
 
   afterEach(() => {
+    localStorage.removeItem('tdn_pos_incluir_factura');
     vi.restoreAllMocks();
   });
 
@@ -47,7 +49,25 @@ describe('PrintService (HU-21.05 / Notion: CA-04)', () => {
     expect(service.ordenEnImpresion()).toBeNull();
     expect(service.boletasEnImpresion().length).toBe(0);
     expect(service.anchoPapelMm()).toBe(80);
+    expect(service.incluirFactura()).toBe(false);
     expect(service.totalImpresionesSesion()).toBe(0);
+  });
+
+  it('should persist incluirFactura preference in localStorage and restore it on new instance', () => {
+    expect(service.incluirFactura()).toBe(false);
+
+    service.configurarIncluirFactura(true);
+    expect(service.incluirFactura()).toBe(true);
+    expect(localStorage.getItem('tdn_pos_incluir_factura')).toBe('true');
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const restoredService = TestBed.inject(PrintService);
+    expect(restoredService.incluirFactura()).toBe(true);
+
+    restoredService.configurarIncluirFactura(false);
+    expect(restoredService.incluirFactura()).toBe(false);
+    expect(localStorage.getItem('tdn_pos_incluir_factura')).toBe('false');
   });
 
   it('should update paper width via configurarAnchoPapel', () => {

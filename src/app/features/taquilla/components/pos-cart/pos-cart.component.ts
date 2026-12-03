@@ -339,7 +339,7 @@ import { getClaveMenor, formatearCOP as formatCopUtil } from '../../../../core/u
             </div>
           }
 
-          <!-- Auto-imprimir + Botón Principal Cobrar -->
+          <!-- Auto-imprimir + Factura opcional + Botón Principal Cobrar -->
           <div class="space-y-1.5">
             <label class="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 px-1 cursor-pointer select-none">
               <span>Auto-imprimir tirilla al cobrar</span>
@@ -349,6 +349,16 @@ import { getClaveMenor, formatearCOP as formatCopUtil } from '../../../../core/u
                 [checked]="_autoImprimir()"
                 (change)="onToggleAutoImprimir($event)"
                 class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer" />
+            </label>
+
+            <label class="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600 px-1 cursor-pointer select-none">
+              <span>Incluir factura / comprobante</span>
+              <input
+                type="checkbox"
+                data-testid="toggle-incluir-factura"
+                [checked]="_incluirFactura()"
+                (change)="onToggleIncluirFactura($event)"
+                class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" />
             </label>
 
             <button
@@ -417,6 +427,15 @@ export class PosCartComponent {
   }
   readonly _autoImprimir = signal<boolean>(false);
   @Output() readonly autoImprimirChange = new EventEmitter<boolean>();
+
+  @Input() set incluirFactura(val: boolean | null | undefined) {
+    this._incluirFactura.set(!!val);
+  }
+  get incluirFactura(): boolean {
+    return this._incluirFactura();
+  }
+  readonly _incluirFactura = signal<boolean>(false);
+  @Output() readonly incluirFacturaChange = new EventEmitter<boolean>();
 
   @Output() readonly itemsChange = new EventEmitter<SeleccionCatalogoPOS[]>();
   @Output() readonly liquidarOrden = new EventEmitter<ResumenLiquidacionPOS>();
@@ -504,6 +523,12 @@ export class PosCartComponent {
     const checked = (event.target as HTMLInputElement).checked;
     this._autoImprimir.set(checked);
     this.autoImprimirChange.emit(checked);
+  }
+
+  onToggleIncluirFactura(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this._incluirFactura.set(checked);
+    this.incluirFacturaChange.emit(checked);
   }
 
   incrementarCantidad(index: number): void {

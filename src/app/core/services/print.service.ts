@@ -6,6 +6,8 @@ import { Ticket } from '../models/ticket.model';
 import { ConfiguracionParque, CONFIG_PARQUE_DEFAULT } from '../models/configuracion.model';
 import { ConfiguracionService } from './configuracion.service';
 
+const STORAGE_KEY_INCLUIR_FACTURA = 'tdn_pos_incluir_factura';
+
 @Injectable({
   providedIn: 'root'
 })
@@ -17,6 +19,7 @@ export class PrintService {
   readonly ordenEnImpresion = signal<OrdenEmisionFisica | null>(null);
   readonly boletasEnImpresion = signal<Ticket[]>([]);
   readonly anchoPapelMm = signal<58 | 80>(80);
+  readonly incluirFactura = signal<boolean>(this.leerPreferenciaIncluirFactura());
   readonly configParque = signal<Partial<ConfiguracionParque> | null>(CONFIG_PARQUE_DEFAULT);
   readonly totalImpresionesSesion = signal<number>(0);
 
@@ -80,11 +83,40 @@ export class PrintService {
   }
 
   /**
+   * Configura si se incluye la hoja de factura/comprobante de venta junto con las boletas QR en taquilla.
+   */
+  configurarIncluirFactura(incluir: boolean): void {
+    const valor = !!incluir;
+    this.incluirFactura.set(valor);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY_INCLUIR_FACTURA, String(valor));
+      }
+    } catch {
+      // Ignorar errores de almacenamiento en entornos restringidos
+    }
+  }
+
+  private leerPreferenciaIncluirFactura(): boolean {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        return localStorage.getItem(STORAGE_KEY_INCLUIR_FACTURA) === 'true';
+      }
+    } catch {
+      // Ignorar errores de acceso a localStorage
+    }
+    return false;
+  }
+
+  /**
    * Carga una orden completa y dispara el comando de impresión nativo del navegador (HU-21.05 / HU-21.06).
    */
-  imprimirOrden(orden: OrdenEmisionFisica, anchoPapel?: 58 | 80): boolean {
+  imprimirOrden(orden: OrdenEmisionFisica, anchoPapel?: 58 | 80, incluirFactura?: boolean): boolean {
     if (anchoPapel) {
       this.anchoPapelMm.set(anchoPapel);
+    }
+    if (typeof incluirFactura === 'boolean') {
+      this.configurarIncluirFactura(incluirFactura);
     }
     this.ordenEnImpresion.set(orden);
     this.boletasEnImpresion.set(orden.boletas ?? []);

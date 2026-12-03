@@ -101,6 +101,7 @@ describe('TaquillaPosComponent', () => {
   };
 
   beforeEach(async () => {
+    localStorage.removeItem('tdn_pos_incluir_factura');
     authServiceSpy = {
       currentUser: signal({ correo: 'taquillero@tdn.com.co', rol: 'TAQUILLERO' }),
       currentUserName: signal('Taquillero Principal'),
@@ -1818,6 +1819,67 @@ describe('TaquillaPosComponent', () => {
       expect(notificationServiceSpy.info).toHaveBeenCalledWith(
         'Configuración de facturación actualizada por Administración.'
       );
+    });
+
+    it('debe omitir la hoja de factura por defecto en Taquilla POS y permitir activarla/sincronizarla desde carrito y cola', async () => {
+      await setupComponent(mockTurno);
+      component.colaEmisionService.limpiarTodo();
+
+      const resumen: ResumenLiquidacionPOS = {
+        items: [
+          {
+            atraccion: mockAtraccion1,
+            modalidad: { tipo: 'TEMPORIZADA', etiqueta: '15 min', valor: 15, precio: 9000 },
+            cantidad: 1
+          }
+        ],
+        totalBoletas: 1,
+        subtotal: 9000,
+        porcentajeIva: 0,
+        impuestos: 0,
+        granTotal: 9000,
+        metodoPago: 'EFECTIVO',
+        montoRecibido: 10000,
+        cambio: 1000
+      };
+
+      component.colaEmisionService.encolarVenta(resumen, 'Luis Gómez');
+      component.itemsSeleccionados.set(resumen.items);
+      component.mostrarColaEmision.set(true);
+      fixture.detectChanges();
+
+      // Por defecto, solo se renderiza la boleta QR y se omite la factura
+      expect(component.printService.incluirFactura()).toBe(false);
+      expect(fixture.debugElement.query(By.css('[data-testid="print-ticket-sheet-0"]'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('[data-testid="print-invoice-sheet"]'))).toBeFalsy();
+
+      const toggleCart = fixture.debugElement.query(By.css('[data-testid="toggle-incluir-factura"]'))
+        .nativeElement as HTMLInputElement;
+      const toggleCola = fixture.debugElement.query(By.css('[data-testid="toggle-incluir-factura-cola"]'))
+        .nativeElement as HTMLButtonElement;
+
+      expect(toggleCart.checked).toBe(false);
+      expect(toggleCola.getAttribute('aria-pressed')).toBe('false');
+
+      // Activar desde el botón en Cola de Emisión
+      toggleCola.click();
+      fixture.detectChanges();
+
+      expect(component.printService.incluirFactura()).toBe(true);
+      expect(toggleCart.checked).toBe(true);
+      expect(toggleCola.getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.debugElement.query(By.css('[data-testid="print-invoice-sheet"]'))).toBeTruthy();
+
+      // Desactivar desde el checkbox del Carrito
+      toggleCart.checked = false;
+      toggleCart.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(component.printService.incluirFactura()).toBe(false);
+      expect(toggleCola.getAttribute('aria-pressed')).toBe('false');
+      expect(fixture.debugElement.query(By.css('[data-testid="print-invoice-sheet"]'))).toBeFalsy();
+
+      localStorage.removeItem('tdn_pos_incluir_factura');
     });
   });
 });

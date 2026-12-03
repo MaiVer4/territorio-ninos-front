@@ -410,6 +410,7 @@ import { getClaveMenor } from '../../../../core/utils/pos.util';
             <app-cola-emision-panel
               (cerrar)="mostrarColaEmision.set(false)"
               (cambiarAnchoPapel)="cambiarAnchoPapelPos($event)"
+              (cambiarIncluirFactura)="cambiarIncluirFacturaPos($event)"
               (imprimirYEntregar)="imprimirYEntregarOrden($event)"
               (reimprimirOrden)="reimprimirOrdenFisica($event)"
               (emitirOrden)="emitirOrdenFisica($event)"
@@ -426,6 +427,8 @@ import { getClaveMenor } from '../../../../core/utils/pos.util';
             [procesando]="procesandoPago()"
             [autoImprimir]="autoImprimirAlCobrar()"
             (autoImprimirChange)="autoImprimirAlCobrar.set($event)"
+            [incluirFactura]="printService.incluirFactura()"
+            (incluirFacturaChange)="cambiarIncluirFacturaPos($event)"
             (itemsChange)="itemsSeleccionados.set($event)"
             (liquidarOrden)="onLiquidarOrden($event)">
           </app-pos-cart>
@@ -477,6 +480,7 @@ import { getClaveMenor } from '../../../../core/utils/pos.util';
           [orden]="printService.boletasEnImpresion().length > 0 ? printService.ordenEnImpresion() : colaEmisionService.ordenReciente()"
           [boletas]="printService.boletasEnImpresion().length > 0 ? printService.boletasEnImpresion() : boletasGeneradas()"
           [paperWidthMm]="printService.anchoPapelMm()"
+          [incluirFactura]="printService.incluirFactura()"
           [config]="printService.configParque()">
         </app-ticket-print-template>
       </div>
@@ -1030,6 +1034,10 @@ export class TaquillaPosComponent implements OnInit {
   cambiarAnchoPapelPos(ancho: 58 | 80): void {
     this.printService.configurarAnchoPapel(ancho);
     this.notificationService?.info(`Formato de impresión térmica configurado a ${ancho}mm.`);
+  }
+
+  cambiarIncluirFacturaPos(incluir: boolean): void {
+    this.printService.configurarIncluirFactura(incluir);
   }
 
   toggleColaEmision(): void {

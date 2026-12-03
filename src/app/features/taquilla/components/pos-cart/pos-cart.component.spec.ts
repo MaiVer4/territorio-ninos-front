@@ -522,5 +522,29 @@ describe('PosCartComponent', () => {
       expect(badge).toBeTruthy();
       expect(badge.nativeElement.textContent).toContain('16:10 (aprox.)');
     });
+
+    it('should reflect incluirFactura input and emit incluirFacturaChange when toggled', () => {
+      component.items = [mockItem1];
+      component.incluirFactura = false;
+      fixture.detectChanges();
+
+      const emitted: boolean[] = [];
+      component.incluirFacturaChange.subscribe(val => emitted.push(val));
+
+      const toggleEl = fixture.debugElement.query(By.css('[data-testid="toggle-incluir-factura"]'))
+        .nativeElement as HTMLInputElement;
+      expect(toggleEl.checked).toBe(false);
+
+      toggleEl.checked = true;
+      toggleEl.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      expect(component.incluirFactura).toBe(true);
+      expect(emitted).toEqual([true]);
+
+      component.incluirFactura = false;
+      fixture.detectChanges();
+      expect(toggleEl.checked).toBe(false);
+    });
   });
 });
