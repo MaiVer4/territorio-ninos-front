@@ -30,6 +30,8 @@ import {
   TarifaTiempoItem
 } from '../../../../core/models/tienda.model';
 import { DialogA11yDirective } from '../../../../shared/directives/dialog-a11y.directive';
+import { FlipIndicatorDirective } from '../../../../shared/directives/flip-indicator.directive';
+import { NumericPulseDirective } from '../../../../shared/directives/numeric-pulse.directive';
 import { ModalidadModalComponent } from '../../components/modalidad-modal/modalidad-modal.component';
 import { NormasModalComponent } from '../../components/normas-modal/normas-modal.component';
 import { CarritoDrawerComponent } from '../../components/carrito-drawer/carrito-drawer.component';
@@ -48,6 +50,8 @@ export type FiltroCategoria = FiltroCategoriaTienda;
     RouterModule,
     FormsModule,
     DialogA11yDirective,
+    FlipIndicatorDirective,
+    NumericPulseDirective,
     ModalidadModalComponent,
     NormasModalComponent,
     CarritoDrawerComponent,
@@ -56,7 +60,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
     TiendaFaqFooterComponent
   ],
   template: `
-    <div class="min-h-screen overflow-x-hidden bg-[#FFF9EE] text-[#102542] font-sans">
+    <div class="min-h-screen overflow-x-clip bg-[#FFF9EE] text-[#102542] font-sans">
 
       <!-- Skip link para teclado y lectores de pantalla (R-32 / R-39) -->
       <a
@@ -75,7 +79,9 @@ export type FiltroCategoria = FiltroCategoriaTienda;
       </aside>
 
       <!-- 2. Header Sticky Limpio (sin blur innecesario) -->
-      <header class="sticky top-0 z-40 bg-[#FFF9EE] border-b-2 border-[#102542]">
+      <header
+        [class.tdn-header-elevated]="headerElevado()"
+        class="sticky top-0 z-40 bg-[#FFF9EE] border-b-2 border-[#102542] transition-shadow duration-200">
         <div class="mx-auto flex h-16 sm:h-[78px] max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
 
           <a
@@ -129,7 +135,9 @@ export type FiltroCategoria = FiltroCategoriaTienda;
               </svg>
               <span class="hidden sm:inline">Tu Boletera</span>
               @if (tiendaService.totalItems() > 0) {
-                <span class="tdn-pop grid h-5 min-w-5 place-items-center rounded-md bg-[#C9381E] px-1.5 text-[11px] font-black text-white tabular-nums">
+                <span
+                  [appNumericPulse]="tiendaService.totalItems()"
+                  class="tdn-pop grid h-5 min-w-5 place-items-center rounded-md bg-[#C9381E] px-1.5 text-[11px] font-black text-white tabular-nums">
                   {{ tiendaService.totalItems() }}
                 </span>
               }
@@ -158,11 +166,13 @@ export type FiltroCategoria = FiltroCategoriaTienda;
         <!-- Menú Móvil Accesible con Escape + Focus Trap -->
         @if (menuMovilAbierto()) {
           <div
+            animate.leave="op-backdrop-leave"
             class="fixed inset-0 top-16 sm:top-[78px] bg-[#102542]/50 xl:hidden z-40 op-backdrop-enter"
             (click)="menuMovilAbierto.set(false)"
             aria-hidden="true"></div>
           <div
             id="menu-movil-panel"
+            animate.leave="op-sheet-leave"
             appDialogA11y
             [lockBodyScroll]="true"
             (escapeClose)="menuMovilAbierto.set(false)"
@@ -189,6 +199,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
             </div>
           </div>
         }
+        <div class="tdn-scroll-progress pointer-events-none" aria-hidden="true"></div>
       </header>
 
       <main id="contenido-principal" tabindex="-1">
@@ -202,7 +213,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
             height="1024"
             fetchpriority="high"
             decoding="async"
-            class="absolute inset-0 h-full w-full object-cover object-[68%_center]" />
+            class="tdn-hero-parallax absolute inset-0 h-full w-full object-cover object-[68%_center]" />
 
           <!-- Scrim contenido únicamente detrás del contenido textual para mantener visible el parque soleado -->
           <div
@@ -212,18 +223,18 @@ export type FiltroCategoria = FiltroCategoriaTienda;
           <div class="relative z-10 mx-auto grid max-w-[1360px] items-center gap-8 px-4 pt-10 pb-16 sm:px-6 sm:pt-14 sm:pb-24 lg:grid-cols-[1.08fr_.92fr] lg:gap-10 lg:px-8 lg:pt-16 lg:pb-28">
 
             <!-- Columna Narrativa -->
-            <div class="max-w-xl">
-              <p class="font-sans text-sm font-extrabold uppercase tracking-wider text-[#FFD23F]">
+            <div class="tdn-hero-depth-copy max-w-xl">
+              <p class="tdn-hero-stagger font-sans text-sm font-extrabold uppercase tracking-wider text-[#FFD23F]" style="--stagger-i: 0;">
                 Parque infantil al aire libre · Armenia, Quindío
               </p>
-              <h1 class="mt-3 font-display text-[40px] font-bold leading-[1.02] tracking-[-0.02em] sm:text-6xl lg:text-[66px] text-white">
+              <h1 class="tdn-hero-stagger mt-3 font-display text-[40px] font-bold leading-[1.02] tracking-[-0.02em] sm:text-6xl lg:text-[66px] text-white" style="--stagger-i: 1;">
                 Pequeñas aventuras, <span class="text-[#FFD23F]">grandes historias.</span>
               </h1>
-              <p class="mt-5 max-w-lg text-base leading-relaxed text-[#FFF9EE]">
+              <p class="tdn-hero-stagger mt-5 max-w-lg text-base leading-relaxed text-[#FFF9EE]" style="--stagger-i: 2;">
                 Compra tus boletas en línea y recibe tu código QR al instante en pantalla y correo. Al llegar al parque, presenta tu QR directamente al operario de la atracción.
               </p>
 
-              <div class="mt-7 flex flex-col sm:flex-row sm:items-center gap-3.5">
+              <div class="tdn-hero-stagger mt-7 flex flex-col sm:flex-row sm:items-center gap-3.5" style="--stagger-i: 3;">
                 <a
                   href="#atracciones"
                   class="tdn-btn-tactile inline-flex min-h-[52px] items-center justify-center rounded-2xl bg-[#C9381E] hover:bg-[#A82B14] px-7 py-3.5 text-sm font-extrabold text-white">
@@ -236,7 +247,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                 </a>
               </div>
 
-              <ul class="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold text-[#CBE0FF]">
+              <ul class="tdn-hero-stagger mt-7 flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold text-[#CBE0FF]" style="--stagger-i: 4;">
                 <li class="inline-flex items-center gap-1.5">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" class="text-[#FFD23F] shrink-0" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
                   <span>Ingreso directo con código QR</span>
@@ -253,7 +264,8 @@ export type FiltroCategoria = FiltroCategoriaTienda;
             </div>
 
             <!-- Columna Derecha: Boleto Express del Día (Único configurador rápido) -->
-            <div class="tdn-card-ticket rounded-[28px] bg-[#FFF9EE] text-[#102542] p-5 sm:p-7 min-w-0">
+            <div class="tdn-hero-depth-card min-w-0">
+            <div class="tdn-hero-stagger tdn-card-ticket rounded-[28px] bg-[#FFF9EE] text-[#102542] p-5 sm:p-7 min-w-0" style="--stagger-i: 2;">
               <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-dashed border-[#102542]/20">
                 <div>
                   <span class="block text-xs font-extrabold uppercase tracking-wider text-[#B83118]">Boleto Express del Día</span>
@@ -285,7 +297,9 @@ export type FiltroCategoria = FiltroCategoriaTienda;
               @if (atraccionesReales().length > 0) {
                 <div class="mt-4">
                   <p class="mb-2 text-xs font-bold text-[#435773]">1. Elige la atracción:</p>
-                  <div class="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-none snap-x snap-mandatory">
+                  <div
+                    [appFlipIndicator]="atraccionHeroSeleccionada()?.id"
+                    class="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-none snap-x snap-mandatory">
                     @for (atr of atraccionesReales(); track atr.id) {
                       <button
                         type="button"
@@ -326,7 +340,9 @@ export type FiltroCategoria = FiltroCategoriaTienda;
 
                 <div class="text-right shrink-0">
                   <span class="block text-xs font-bold text-[#435773]">Valor unitario</span>
-                  <span class="font-display text-2xl font-bold text-[#0F4C97] tabular-nums">
+                  <span
+                    [appNumericPulse]="precioUnitarioHero()"
+                    class="inline-block font-display text-2xl font-bold text-[#0F4C97] tabular-nums">
                     \${{ precioUnitarioHero() | number }}
                   </span>
                 </div>
@@ -336,7 +352,9 @@ export type FiltroCategoria = FiltroCategoriaTienda;
               @if (atraccionHeroSeleccionada(); as atrActual) {
                 <div class="mt-4">
                   <p class="mb-2 text-xs font-bold text-[#435773]">2. Elige duración o paquetes:</p>
-                  <div class="grid grid-cols-2 gap-2">
+                  <div
+                    [appFlipIndicator]="tarifaHeroSeleccionada()?.id"
+                    class="grid grid-cols-2 gap-2">
                     @for (t of atrActual.tarifasTiempo; track t.id) {
                       <button
                         type="button"
@@ -377,7 +395,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                     -
                   </button>
                   <span class="min-w-16 text-center tabular-nums">
-                    <b class="font-display text-xl font-bold text-[#102542]">{{ cantidadHero() }}</b>
+                    <b [appNumericPulse]="cantidadHero()" class="inline-block font-display text-xl font-bold text-[#102542]">{{ cantidadHero() }}</b>
                     <span class="ml-1 text-xs font-bold text-[#435773]">{{ cantidadHero() === 1 ? 'boleta' : 'boletas' }}</span>
                   </span>
                   <button
@@ -392,7 +410,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
 
                 <div class="text-right">
                   <span class="block text-xs font-bold text-[#435773]">Total (IVA {{ tiendaService.porcentajeImpuesto() }}% incl.)</span>
-                  <span class="font-display text-2xl font-bold text-[#102542] tabular-nums">
+                  <span [appNumericPulse]="totalHeroCalculado()" class="inline-block font-display text-2xl font-bold text-[#102542] tabular-nums">
                     \${{ totalHeroCalculado() | number }} COP
                   </span>
                 </div>
@@ -409,7 +427,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </button>
 
-                @if (atraccionHeroSeleccionada(); as atr) {
+                    @if (atraccionHeroSeleccionada(); as atr) {
                   <div class="flex items-center justify-between gap-2 text-xs">
                     <span class="font-semibold text-[#435773]">Acompañante adulto gratis</span>
                     <button
@@ -421,6 +439,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                   </div>
                 }
               </div>
+            </div>
             </div>
           </div>
 
@@ -472,12 +491,16 @@ export type FiltroCategoria = FiltroCategoriaTienda;
             (click)="tiendaService.abrirCarrito()"
             class="tdn-btn-tactile pointer-events-auto flex w-full min-h-[54px] items-center justify-between gap-3 rounded-2xl bg-[#0C3A75] text-white ps-4 pe-3.5 py-2.5">
             <div class="flex items-center gap-3 min-w-0">
-              <span class="grid h-8 min-w-8 px-1.5 place-items-center rounded-lg bg-[#FFD23F] text-xs font-black text-[#102542] tabular-nums">
+              <span
+                [appNumericPulse]="tiendaService.totalItems()"
+                class="grid h-8 min-w-8 px-1.5 place-items-center rounded-lg bg-[#FFD23F] text-xs font-black text-[#102542] tabular-nums">
                 {{ tiendaService.totalItems() }}
               </span>
               <div class="text-left min-w-0">
                 <span class="block text-[11px] font-bold uppercase tracking-wider text-[#CBE0FF]">Tu Boletera</span>
-                <span class="block text-sm font-black tabular-nums truncate">\${{ tiendaService.totalPagar() | number }} COP</span>
+                <span
+                  [appNumericPulse]="tiendaService.totalPagar()"
+                  class="block text-sm font-black tabular-nums truncate">\${{ tiendaService.totalPagar() | number }} COP</span>
               </div>
             </div>
             <span class="inline-flex items-center gap-1.5 rounded-xl bg-[#C9381E] px-3.5 py-2 text-xs font-extrabold text-white shrink-0">
@@ -492,6 +515,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
     <!-- Modal de Configuración Detallada de Boleta -->
     @if (atraccionSeleccionada()) {
       <app-modalidad-modal
+        animate.leave="op-backdrop-leave"
         [atraccion]="atraccionSeleccionada()"
         (close)="atraccionSeleccionada.set(null)"
         (addToCart)="onItemAgregado($event)" />
@@ -500,6 +524,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
     <!-- Modal de Normas y Detalles -->
     @if (atraccionNormas()) {
       <app-normas-modal
+        animate.leave="op-backdrop-leave"
         [atraccion]="atraccionNormas()"
         (cerrar)="atraccionNormas.set(null)"
         (comprar)="onComprarDesdeNormas()" />
@@ -508,6 +533,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
     <!-- Drawer de Tu Boletera con Checkout Completo -->
     @if (tiendaService.carritoAbierto()) {
       <app-carrito-drawer
+        animate.leave="op-backdrop-leave"
         (close)="tiendaService.cerrarCarrito()"
         (configurarAtraccion)="abrirModalAtraccion($event)" />
     }
@@ -522,6 +548,7 @@ export class TiendaLandingComponent implements OnInit {
   readonly atraccionNormas = signal<CatalogoAtraccionOnline | null>(null);
   readonly filtroActivo = signal<FiltroCategoria>('TODAS');
   readonly menuMovilAbierto = signal<boolean>(false);
+  readonly headerElevado = signal<boolean>(false);
 
   // Fecha de visita (vigente para hoy en zona horaria local)
   readonly fechaMinima = getLocalDateIso();
@@ -646,6 +673,47 @@ export class TiendaLandingComponent implements OnInit {
 
   ngOnInit(): void {
     this.recargarCatalogo();
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+      const rootStyle = document.documentElement.style;
+      const prefersReduced =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let rafId: number | null = null;
+
+      const syncScrollState = () => {
+        rafId = null;
+        const y = window.scrollY || 0;
+        const elevado = y > 24;
+        if (elevado !== this.headerElevado()) {
+          this.headerElevado.set(elevado);
+        }
+        if (!prefersReduced && window.innerWidth >= 1024) {
+          const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+          rootStyle.setProperty('--tdn-scroll-progress', Math.min(1, Math.max(0, y / maxScroll)).toFixed(4));
+          rootStyle.setProperty('--tdn-hero-progress', Math.min(1, Math.max(0, y / 680)).toFixed(4));
+        } else {
+          rootStyle.removeProperty('--tdn-scroll-progress');
+          rootStyle.removeProperty('--tdn-hero-progress');
+        }
+      };
+
+      const onScroll = () => {
+        if (rafId !== null) return;
+        rafId = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(syncScrollState) : 0;
+        if (rafId === 0) syncScrollState();
+      };
+
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll, { passive: true });
+      this.destroyRef.onDestroy(() => {
+        if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+        window.removeEventListener('scroll', onScroll);
+        window.removeEventListener('resize', onScroll);
+        rootStyle.removeProperty('--tdn-scroll-progress');
+        rootStyle.removeProperty('--tdn-hero-progress');
+      });
+      syncScrollState();
+    }
     this.tiendaService
       .obtenerConfiguracionPublica()
       .pipe(takeUntilDestroyed(this.destroyRef))

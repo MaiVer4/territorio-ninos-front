@@ -68,8 +68,10 @@ interface TicketConQr extends TicketOnline {
           } @else {
             <div data-testid="banner-compra-exitosa" class="p-5 rounded-3xl bg-emerald-600 text-white shadow-xl shadow-emerald-600/20 space-y-2 no-print">
               <div class="flex items-center gap-2">
-                <span class="w-6 h-6 rounded-full bg-white text-emerald-700 font-black text-xs flex items-center justify-center">
-                  ✓
+                <span class="w-6 h-6 rounded-full bg-white text-emerald-700 font-black text-xs flex items-center justify-center" aria-hidden="true">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <path class="tdn-check-draw" d="M5 13l4 4L19 7" />
+                  </svg>
                 </span>
                 <h2 class="text-base sm:text-lg font-black tracking-tight">
                   ¡Compra Exitosa! Orden #{{ orden.codigoOrden }}
@@ -267,8 +269,10 @@ interface TicketConQr extends TicketOnline {
           } @else {
             <!-- Tarjetas de Boletos -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-              @for (ticket of boletosConQr(); track ticket.uuidCodigo) {
-                <div class="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between space-y-4 relative overflow-hidden">
+              @for (ticket of boletosConQr(); track ticket.uuidCodigo; let idx = $index) {
+                <div
+                  [style.--stagger-i]="idx"
+                  class="tdn-ticket-in p-5 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between space-y-4 relative overflow-hidden">
 
                   <!-- Header del Ticket -->
                   <div class="flex items-start justify-between">
@@ -358,11 +362,13 @@ interface TicketConQr extends TicketOnline {
       <!-- Modal QR Pantalla Completa para Escaneo Óptico en Molinete/Android -->
       @if (ticketAmpliado()) {
         <div
-          class="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4 overscroll-contain"
+          animate.leave="op-backdrop-leave"
+          class="op-backdrop-enter fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4 overscroll-contain"
           (click)="ticketAmpliado.set(null)">
 
           <div
-            class="bg-white rounded-[32px] p-6 max-w-sm w-full text-center space-y-4 shadow-2xl"
+            animate.leave="op-sheet-leave"
+            class="tdn-qr-zoom-in bg-white rounded-[32px] p-6 max-w-sm w-full text-center space-y-4 shadow-2xl"
             (click)="$event.stopPropagation()">
 
             <div class="flex items-center justify-between pb-2 border-b border-slate-100">

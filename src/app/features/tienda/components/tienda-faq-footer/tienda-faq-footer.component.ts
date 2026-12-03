@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { CONFIG_PARQUE_DEFAULT } from '../../../../core/models/configuracion.model';
 import { TIENDA_CONFIG_PUBLICA_DEFAULT, TiendaConfigPublica } from '../../../../core/models/tienda.model';
 import { FaqItemTienda } from '../../../../core/utils/tienda.util';
+import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on-scroll.directive';
 
 /**
  * Afiche promocional Miércoles 2x1, preguntas frecuentes reales, ubicación y pie de página del parque.
@@ -12,11 +13,14 @@ import { FaqItemTienda } from '../../../../core/utils/tienda.util';
   selector: 'app-tienda-faq-footer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, RevealOnScrollDirective],
   template: `
     @if (datosPublicos.promoMiercolesActiva) {
       <section id="promociones" class="scroll-mt-24 px-4 pt-14 sm:px-6 sm:pt-20 lg:px-8">
-        <div class="tdn-card-ticket mx-auto grid max-w-[1360px] overflow-hidden rounded-[28px] bg-[#FFD23F] lg:grid-cols-[1.15fr_.85fr] items-center">
+        <div
+          appRevealOnScroll
+          revealVariant="poster"
+          class="tdn-card-ticket mx-auto grid max-w-[1360px] overflow-hidden rounded-[28px] bg-[#FFD23F] lg:grid-cols-[1.15fr_.85fr] items-center">
           <div class="flex flex-col justify-center px-6 py-10 sm:px-12 sm:py-14">
             <span class="inline-flex w-fit items-center rounded-lg border-2 border-[#102542] bg-[#9E1B5E] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
               Afiche Semanal · Punto Físico
@@ -59,7 +63,7 @@ import { FaqItemTienda } from '../../../../core/utils/tienda.util';
     <!-- Preguntas Frecuentes -->
     <section id="preguntas" class="scroll-mt-24 px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
       <div class="mx-auto grid max-w-[1160px] gap-8 sm:gap-12 lg:grid-cols-[.75fr_1.25fr]">
-        <div>
+        <div appRevealOnScroll revealVariant="clean">
           <p class="text-xs font-extrabold uppercase tracking-wider text-[#B83118]">Antes de venir</p>
           <h2 class="mt-1 font-display text-[32px] sm:text-4xl font-bold leading-tight text-[#102542]">
             Preguntas frecuentes
@@ -72,7 +76,7 @@ import { FaqItemTienda } from '../../../../core/utils/tienda.util';
           </a>
         </div>
 
-        <div class="divide-y-2 divide-[#102542]/15 border-y-2 border-[#102542]/15">
+        <div appRevealOnScroll revealVariant="clean" [revealDelay]="90" class="divide-y-2 divide-[#102542]/15 border-y-2 border-[#102542]/15">
           @for (faq of faqs; track faq.pregunta; let idx = $index) {
             <div>
               <button
@@ -109,7 +113,10 @@ import { FaqItemTienda } from '../../../../core/utils/tienda.util';
 
     <!-- Ubicación del Parque -->
     <section id="ubicacion" class="scroll-mt-24 px-4 pb-16 sm:px-6 lg:px-8">
-      <div class="tdn-card-ticket mx-auto flex max-w-[1160px] flex-col items-start justify-between gap-6 rounded-[26px] bg-[#E3F6EE] p-6 sm:p-8 md:flex-row md:items-center">
+      <div
+        appRevealOnScroll
+        revealVariant="clean"
+        class="tdn-card-ticket mx-auto flex max-w-[1160px] flex-col items-start justify-between gap-6 rounded-[26px] bg-[#E3F6EE] p-6 sm:p-8 md:flex-row md:items-center">
         <div class="flex items-start sm:items-center gap-4 sm:gap-5">
           <span class="grid h-14 w-14 sm:h-16 sm:w-16 place-items-center rounded-2xl border-2 border-[#102542] bg-[#0F4C97] text-white shrink-0" aria-hidden="true">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ui-icon">

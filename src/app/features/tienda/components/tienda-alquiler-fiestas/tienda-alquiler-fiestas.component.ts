@@ -20,6 +20,8 @@ import { NotificationService } from '../../../../core/services/notification.serv
 import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.util';
 import { DialogA11yDirective } from '../../../../shared/directives/dialog-a11y.directive';
 import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on-scroll.directive';
+import { FlipIndicatorDirective } from '../../../../shared/directives/flip-indicator.directive';
+import { NumericPulseDirective } from '../../../../shared/directives/numeric-pulse.directive';
 import {
   AlquilerReservaModalComponent,
   ItemSeleccionadoFiesta
@@ -36,13 +38,18 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
     FormsModule,
     DialogA11yDirective,
     RevealOnScrollDirective,
+    FlipIndicatorDirective,
+    NumericPulseDirective,
     AlquilerReservaModalComponent
   ],
   template: `
     <section id="alquiler-fiestas" class="scroll-mt-24 bg-[#E6F0FF] border-y-2 border-[#102542] px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
       <div class="mx-auto max-w-[1360px]">
 
-        <div class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div
+          appRevealOnScroll
+          revealVariant="clean"
+          class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div>
             <p class="text-xs font-extrabold uppercase tracking-wider text-[#B83118]">Llevamos la feria a tu evento</p>
             <h2 class="mt-1 font-display text-[32px] font-bold leading-tight text-[#102542] sm:text-5xl">
@@ -66,21 +73,21 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
 
         <!-- 3 Stickers de Beneficios Incluidos -->
         <div class="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div class="flex items-center gap-3 rounded-2xl border-2 border-[#102542] bg-white p-4 shadow-[0_4px_0_#102542]">
+          <div appRevealOnScroll revealVariant="clean" [revealDelay]="0" class="flex items-center gap-3 rounded-2xl border-2 border-[#102542] bg-white p-4 shadow-[0_4px_0_#102542]">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-[#102542] bg-[#FFD23F] text-[#102542] font-display font-bold text-sm">4h</span>
             <div class="text-xs">
               <p class="font-extrabold text-[#102542]">4 horas de servicio</p>
               <p class="text-[#435773]">Opción de sumar horas extra al reservar</p>
             </div>
           </div>
-          <div class="flex items-center gap-3 rounded-2xl border-2 border-[#102542] bg-white p-4 shadow-[0_4px_0_#102542]">
+          <div appRevealOnScroll revealVariant="clean" [revealDelay]="80" class="flex items-center gap-3 rounded-2xl border-2 border-[#102542] bg-white p-4 shadow-[0_4px_0_#102542]">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-[#102542] bg-[#0F4C97] text-white font-display font-bold text-sm">1+</span>
             <div class="text-xs">
               <p class="font-extrabold text-[#102542]">1 operario incluido</p>
               <p class="text-[#435773]">Instalación y supervisión en todo el evento</p>
             </div>
           </div>
-          <div class="flex items-center gap-3 rounded-2xl border-2 border-[#102542] bg-white p-4 shadow-[0_4px_0_#102542]">
+          <div appRevealOnScroll revealVariant="clean" [revealDelay]="160" class="flex items-center gap-3 rounded-2xl border-2 border-[#102542] bg-white p-4 shadow-[0_4px_0_#102542]">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border-2 border-[#102542] bg-[#0E7A56] text-white font-display font-bold text-sm" aria-hidden="true">✓</span>
             <div class="text-xs">
               <p class="font-extrabold text-[#102542]">Transporte en Armenia gratis</p>
@@ -90,7 +97,9 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
         </div>
 
         <!-- Filtros de Categoría -->
-        <div class="mt-7 flex items-center gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none" role="group" aria-label="Filtrar paquetes de alquiler">
+        <div
+          [appFlipIndicator]="filtroActivo()"
+          class="mt-7 flex items-center gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none" role="group" aria-label="Filtrar paquetes de alquiler">
           @for (f of filtros; track f.id) {
             <button
               type="button"
@@ -128,10 +137,11 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
             @for (paq of paquetesFiltrados(); track paq.id; let idx = $index) {
               <article
                 appRevealOnScroll
-                [revealDelay]="(idx % 3) * 70"
-                class="tdn-card-ticket flex flex-col justify-between overflow-hidden rounded-[24px] bg-white">
+                revealVariant="ticket"
+                [revealDelay]="(idx % 3) * 85"
+                class="tdn-card-ticket tdn-card-interactive flex flex-col justify-between overflow-hidden rounded-[24px] bg-white">
                 <div>
-                  <div class="relative aspect-[16/10] w-full overflow-hidden bg-[#0C3A75] outline outline-1 -outline-offset-1 outline-black/10">
+                  <div class="tdn-reveal-media relative aspect-[16/10] w-full overflow-hidden bg-[#0C3A75] outline outline-1 -outline-offset-1 outline-black/10">
                     @if (obtenerImagen(paq); as imgUrl) {
                       <img
                         [src]="imgUrl"
@@ -189,7 +199,9 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
                           aria-label="Disminuir cantidad">
                           -
                         </button>
-                        <span class="min-w-8 text-center font-display text-lg font-bold text-[#102542] tabular-nums">
+                        <span
+                          [appNumericPulse]="cantidadSeleccionada(paq.id)"
+                          class="inline-block min-w-8 text-center font-display text-lg font-bold text-[#102542] tabular-nums">
                           {{ cantidadSeleccionada(paq.id) }}
                         </span>
                         <button
@@ -239,7 +251,9 @@ type FiltroAlquiler = 'TODOS' | 'INFLABLES' | 'MECANICOS' | 'MODULAR_CAMA' | 'BA
               <p class="text-xs font-extrabold uppercase tracking-wider text-[#FFD23F]">
                 Tu Paquete de Fiesta ({{ totalUnidadesSeleccionadas() }} {{ totalUnidadesSeleccionadas() === 1 ? 'atracción' : 'atracciones' }})
               </p>
-              <p class="mt-1 font-display text-2xl sm:text-3xl font-bold tabular-nums">
+              <p
+                [appNumericPulse]="totalEstimadoSeleccionado()"
+                class="mt-1 font-display text-2xl sm:text-3xl font-bold tabular-nums">
                 @if (totalEstimadoSeleccionado() > 0) {
                   \${{ totalEstimadoSeleccionado() | number }} COP
                   @if (hayItemsBajoCotizacion()) {

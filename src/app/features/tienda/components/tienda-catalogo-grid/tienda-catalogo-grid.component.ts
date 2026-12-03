@@ -13,6 +13,8 @@ import {
 } from '../../../../core/utils/tienda.util';
 import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.util';
 import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on-scroll.directive';
+import { FlipIndicatorDirective } from '../../../../shared/directives/flip-indicator.directive';
+import { NumericPulseDirective } from '../../../../shared/directives/numeric-pulse.directive';
 
 /**
  * Vitrina asimétrica de atracciones con estética de boletos troquelados, fotos reales y selector rápido de tarifas.
@@ -21,7 +23,7 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
   selector: 'app-tienda-catalogo-grid',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RevealOnScrollDirective],
+  imports: [CommonModule, RevealOnScrollDirective, FlipIndicatorDirective, NumericPulseDirective],
   template: `
     <section id="atracciones" class="scroll-mt-24 bg-[#FFF9EE] px-4 pt-6 pb-16 sm:px-6 sm:pt-10 sm:pb-24 lg:px-8">
       <div class="mx-auto max-w-[1360px]">
@@ -51,7 +53,10 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
           </svg>
         </div>
 
-        <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div
+          appRevealOnScroll
+          revealVariant="clean"
+          class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <p class="text-xs font-extrabold uppercase tracking-wider text-[#B83118]">Mapa de atracciones del parque</p>
             <h2 class="mt-1 font-display text-[32px] font-bold leading-tight text-[#102542] sm:text-5xl">
@@ -64,7 +69,9 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
         </div>
 
         <!-- Filtros por categoría con aria-pressed -->
-        <div class="mt-7 flex items-center gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none snap-x snap-mandatory" role="group" aria-label="Filtrar atracciones por modalidad o edad">
+        <div
+          [appFlipIndicator]="filtroActivo"
+          class="mt-7 flex items-center gap-2 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none snap-x snap-mandatory" role="group" aria-label="Filtrar atracciones por modalidad o edad">
           <button
             type="button"
             [attr.aria-pressed]="filtroActivo === 'TODAS'"
@@ -122,9 +129,10 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
           @for (atr of atraccionesFiltradas; track atr.id; let idx = $index) {
             <article
               appRevealOnScroll
-              [revealDelay]="(idx % 3) * 70"
+              revealVariant="ticket"
+              [revealDelay]="(idx % 3) * 85"
               [class.lg:col-span-2]="idx === 0 && atraccionesFiltradas.length >= 2"
-              class="tdn-card-ticket flex flex-col justify-between overflow-hidden rounded-[26px] bg-white">
+              class="tdn-card-ticket tdn-card-interactive flex flex-col justify-between overflow-hidden rounded-[26px] bg-white">
 
               <!-- Cinta Superior de Color WCAG AA -->
               <div
@@ -148,7 +156,7 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
                 <!-- Fotografía real del parque con outline-black/10 -->
                 <div class="p-4 sm:p-5 pb-0 lg:pb-4">
                   @if (obtenerImagenAtraccion(atr); as imgUrl) {
-                    <div class="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#F5ECDA] outline outline-1 -outline-offset-1 outline-black/10">
+                    <div class="tdn-reveal-media relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#F5ECDA] outline outline-1 -outline-offset-1 outline-black/10">
                       <img
                         [src]="imgUrl"
                         [alt]="atr.nombre"
@@ -187,7 +195,9 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
                     </p>
 
                     @if (atr.tarifasTiempo.length) {
-                      <div class="mt-4 flex flex-wrap gap-2">
+                      <div
+                        [appFlipIndicator]="obtenerTarifaActual(atr)?.id"
+                        class="mt-4 flex flex-wrap gap-2">
                         @for (tarifa of atr.tarifasTiempo; track tarifa.id) {
                           <button
                             type="button"
@@ -202,7 +212,9 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
                         }
                       </div>
                     } @else if (atr.tarifasEvento.length) {
-                      <div class="mt-4 flex flex-wrap gap-2">
+                      <div
+                        [appFlipIndicator]="obtenerTarifaActual(atr)?.id"
+                        class="mt-4 flex flex-wrap gap-2">
                         @for (tarifa of atr.tarifasEvento; track tarifa.id) {
                           <button
                             type="button"
@@ -233,7 +245,9 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
                       aria-label="Restar una boleta">
                       -
                     </button>
-                    <span class="min-w-8 text-center font-display text-lg font-bold text-[#102542] tabular-nums">
+                    <span
+                      [appNumericPulse]="obtenerCantidad(atr.id)"
+                      class="inline-block min-w-8 text-center font-display text-lg font-bold text-[#102542] tabular-nums">
                       {{ obtenerCantidad(atr.id) }}
                     </span>
                     <button
@@ -248,7 +262,9 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
 
                   <div class="text-right">
                     <span class="block text-[11px] font-bold uppercase tracking-wider text-[#435773]">Subtotal</span>
-                    <span class="font-display text-xl font-bold text-[#102542] tabular-nums">
+                    <span
+                      [appNumericPulse]="obtenerSubtotal(atr)"
+                      class="inline-block font-display text-xl font-bold text-[#102542] tabular-nums">
                       \${{ obtenerSubtotal(atr) | number }} COP
                     </span>
                   </div>

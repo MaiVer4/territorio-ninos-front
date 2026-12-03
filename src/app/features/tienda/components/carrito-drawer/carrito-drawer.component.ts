@@ -23,6 +23,7 @@ import {
   ItemCompraOnlineDTO
 } from '../../../../core/models/tienda.model';
 import { DialogA11yDirective } from '../../../../shared/directives/dialog-a11y.directive';
+import { NumericPulseDirective } from '../../../../shared/directives/numeric-pulse.directive';
 import {
   PasarelaModalComponent,
   ResultadoPagoSimulado
@@ -32,7 +33,7 @@ import {
   selector: 'app-carrito-drawer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, DialogA11yDirective, PasarelaModalComponent],
+  imports: [CommonModule, FormsModule, DialogA11yDirective, NumericPulseDirective, PasarelaModalComponent],
   template: `
     <!-- Overlay Backdrop -->
     <div
@@ -326,7 +327,9 @@ import {
               </div>
               <div class="pt-2 border-t border-[#102542]/15 flex justify-between items-baseline font-extrabold text-[#102542] text-sm">
                 <span>Total a pagar:</span>
-                <span class="font-display text-lg text-[#0F4C97] font-bold tabular-nums">
+                <span
+                  [appNumericPulse]="tiendaService.totalPagar()"
+                  class="inline-block font-display text-lg text-[#0F4C97] font-bold tabular-nums">
                   \${{ tiendaService.totalPagar() | number }} COP
                 </span>
               </div>
@@ -366,6 +369,7 @@ import {
     <!-- Modal Simulador de Pasarela de Pago -->
     @if (mostrarPasarela()) {
       <app-pasarela-modal
+        animate.leave="op-backdrop-leave"
         [totalPagar]="tiendaService.totalPagar()"
         (pagoCompletado)="onPagoExitoso($event)"
         (cancelar)="mostrarPasarela.set(false)" />
