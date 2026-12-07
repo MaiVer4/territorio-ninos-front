@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal
 } from '@angular/core';
@@ -38,6 +40,7 @@ import { CarritoDrawerComponent } from '../../components/carrito-drawer/carrito-
 import { TiendaCatalogoGridComponent } from '../../components/tienda-catalogo-grid/tienda-catalogo-grid.component';
 import { TiendaAlquilerFiestasComponent } from '../../components/tienda-alquiler-fiestas/tienda-alquiler-fiestas.component';
 import { TiendaFaqFooterComponent } from '../../components/tienda-faq-footer/tienda-faq-footer.component';
+import { TiendaScrollMotionService } from '../../services/tienda-scroll-motion.service';
 
 export type FiltroCategoria = FiltroCategoriaTienda;
 
@@ -45,6 +48,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
   selector: 'app-tienda-landing',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [TiendaScrollMotionService],
   imports: [
     CommonModule,
     RouterModule,
@@ -199,7 +203,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
             </div>
           </div>
         }
-        <div class="tdn-scroll-progress pointer-events-none" aria-hidden="true"></div>
+        <div data-motion-progress class="tdn-scroll-progress pointer-events-none" aria-hidden="true"></div>
       </header>
 
       <main id="contenido-principal" tabindex="-1">
@@ -207,6 +211,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
         <!-- 3. Hero Soleado Asimétrico con Boleto Express del Día integrado -->
         <section id="boletos" class="relative overflow-hidden bg-[#0C3A75] text-white scroll-mt-20">
           <img
+            data-motion-hero-img
             src="/parque-hero.webp"
             alt="Familias disfrutando del carrusel y la rueda de Chicago al atardecer en Territorio de Niños"
             width="1536"
@@ -223,7 +228,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
           <div class="relative z-10 mx-auto grid max-w-[1360px] items-center gap-8 px-4 pt-10 pb-16 sm:px-6 sm:pt-14 sm:pb-24 lg:grid-cols-[1.08fr_.92fr] lg:gap-10 lg:px-8 lg:pt-16 lg:pb-28">
 
             <!-- Columna Narrativa -->
-            <div class="tdn-hero-depth-copy max-w-xl">
+            <div data-motion-hero-copy class="max-w-xl">
               <p class="tdn-hero-stagger font-sans text-sm font-extrabold uppercase tracking-wider text-[#FFD23F]" style="--stagger-i: 0;">
                 Parque infantil al aire libre · Armenia, Quindío
               </p>
@@ -264,7 +269,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
             </div>
 
             <!-- Columna Derecha: Boleto Express del Día (Único configurador rápido) -->
-            <div class="tdn-hero-depth-card min-w-0">
+            <div data-motion-hero-card class="min-w-0">
             <div class="tdn-hero-stagger tdn-card-ticket rounded-[28px] bg-[#FFF9EE] text-[#102542] p-5 sm:p-7 min-w-0" style="--stagger-i: 2;">
               <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-dashed border-[#102542]/20">
                 <div>
@@ -308,7 +313,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                         [class]="atraccionHeroSeleccionada()?.id === atr.id
                           ? 'bg-[#0F4C97] text-white border-[#102542]'
                           : 'bg-white text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
-                        class="min-h-[44px] px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
+                        class="tdn-touch-press min-h-[44px] px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
                         {{ atr.nombre }}
                       </button>
                     }
@@ -363,7 +368,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                         [class]="tarifaHeroSeleccionada()?.id === t.id
                           ? 'border-[#102542] bg-[#0F4C97] text-white'
                           : 'border-[#102542]/20 bg-white text-[#102542] hover:border-[#102542]'"
-                        class="min-h-[44px] px-3 py-2 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
+                        class="tdn-touch-press min-h-[44px] px-3 py-2 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
                         {{ t.duracionMinutos }} min · \${{ t.precio | number }}
                       </button>
                     }
@@ -375,7 +380,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                         [class]="tarifaHeroSeleccionada()?.id === e.id
                           ? 'border-[#102542] bg-[#0F4C97] text-white'
                           : 'border-[#102542]/20 bg-white text-[#102542] hover:border-[#102542]'"
-                        class="min-h-[44px] px-3 py-2 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
+                        class="tdn-touch-press min-h-[44px] px-3 py-2 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
                         {{ e.intentos }} caídas · \${{ e.precio | number }}
                       </button>
                     }
@@ -390,7 +395,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                     type="button"
                     (click)="disminuirCantidadHero()"
                     [disabled]="cantidadHero() <= 1"
-                    class="grid h-11 w-11 place-items-center rounded-xl border-2 border-[#102542] bg-white text-base font-black text-[#102542] hover:bg-[#FFD23F] disabled:opacity-40"
+                    class="tdn-touch-press grid h-11 w-11 place-items-center rounded-xl border-2 border-[#102542] bg-white text-base font-black text-[#102542] hover:bg-[#FFD23F] disabled:opacity-40"
                     aria-label="Restar una boleta">
                     -
                   </button>
@@ -402,7 +407,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
                     type="button"
                     (click)="aumentarCantidadHero()"
                     [disabled]="cantidadHero() >= 10"
-                    class="grid h-11 w-11 place-items-center rounded-xl border-2 border-[#102542] bg-[#0F4C97] text-base font-black text-white hover:bg-[#0C3A75] disabled:opacity-40"
+                    class="tdn-touch-press grid h-11 w-11 place-items-center rounded-xl border-2 border-[#102542] bg-[#0F4C97] text-base font-black text-white hover:bg-[#0C3A75] disabled:opacity-40"
                     aria-label="Sumar una boleta">
                     +
                   </button>
@@ -445,7 +450,7 @@ export type FiltroCategoria = FiltroCategoriaTienda;
 
           <!-- Onda orgánica separadora hacia Crema Sol (#FFF9EE) -->
           <div class="pointer-events-none relative z-10 -mb-px w-full overflow-hidden leading-none" aria-hidden="true">
-            <svg viewBox="0 0 1440 72" fill="none" preserveAspectRatio="none" class="block h-9 sm:h-14 w-full">
+            <svg data-motion-hero-wave viewBox="0 0 1440 72" fill="none" preserveAspectRatio="none" class="block h-9 sm:h-14 w-full">
               <path d="M0 32C240 72 480 0 720 32C960 64 1200 12 1440 36V72H0V32Z" fill="#FFF9EE" />
             </svg>
           </div>
@@ -483,9 +488,10 @@ export type FiltroCategoria = FiltroCategoriaTienda;
       <!-- Barra Flotante Móvil de Boletera Activa -->
       @if (tiendaService.totalItems() > 0 && !tiendaService.carritoAbierto()) {
         <div
+          animate.leave="tdn-mobile-bar-leave"
           role="status"
           aria-live="polite"
-          class="fixed bottom-0 inset-x-0 z-30 md:hidden px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] bg-gradient-to-t from-[#FFF9EE] via-[#FFF9EE]/95 to-transparent pointer-events-none">
+          class="tdn-mobile-bar-enter fixed bottom-0 inset-x-0 z-30 md:hidden px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] bg-gradient-to-t from-[#FFF9EE] via-[#FFF9EE]/95 to-transparent pointer-events-none">
           <button
             type="button"
             (click)="tiendaService.abrirCarrito()"
@@ -543,6 +549,9 @@ export class TiendaLandingComponent implements OnInit {
   readonly tiendaService = inject(TiendaService);
   private readonly ventaCalculoService = inject(VentaCalculoService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly hostEl: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly scrollMotion = inject(TiendaScrollMotionService);
+  private motionRafId: number | null = null;
 
   readonly atraccionSeleccionada = signal<CatalogoAtraccionOnline | null>(null);
   readonly atraccionNormas = signal<CatalogoAtraccionOnline | null>(null);
@@ -671,48 +680,50 @@ export class TiendaLandingComponent implements OnInit {
     );
   });
 
+  constructor() {
+    effect(() => {
+      this.atraccionesFiltradas();
+      this.tiendaService.paquetesAlquiler();
+      this.tiendaService.configPublica();
+      this.scheduleMotionRefresh();
+    });
+
+    this.destroyRef.onDestroy(() => {
+      if (this.motionRafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(this.motionRafId);
+        this.motionRafId = null;
+      }
+      this.scrollMotion.destroy();
+    });
+  }
+
+  private scheduleMotionRefresh(): void {
+    if (typeof window === 'undefined') return;
+    if (this.motionRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.motionRafId);
+    }
+    const schedule =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (cb: FrameRequestCallback) => window.setTimeout(cb, 0);
+    this.motionRafId = schedule(() => {
+      this.motionRafId = null;
+      this.scrollMotion.refresh(this.hostEl.nativeElement);
+    });
+  }
+
   ngOnInit(): void {
     this.recargarCatalogo();
-    if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-      const rootStyle = document.documentElement.style;
-      const prefersReduced =
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let rafId: number | null = null;
-
-      const syncScrollState = () => {
-        rafId = null;
-        const y = window.scrollY || 0;
-        const elevado = y > 24;
+    if (typeof window !== 'undefined') {
+      const onScroll = () => {
+        const elevado = (window.scrollY || 0) > 24;
         if (elevado !== this.headerElevado()) {
           this.headerElevado.set(elevado);
         }
-        if (!prefersReduced && window.innerWidth >= 1024) {
-          const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-          rootStyle.setProperty('--tdn-scroll-progress', Math.min(1, Math.max(0, y / maxScroll)).toFixed(4));
-          rootStyle.setProperty('--tdn-hero-progress', Math.min(1, Math.max(0, y / 680)).toFixed(4));
-        } else {
-          rootStyle.removeProperty('--tdn-scroll-progress');
-          rootStyle.removeProperty('--tdn-hero-progress');
-        }
       };
-
-      const onScroll = () => {
-        if (rafId !== null) return;
-        rafId = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(syncScrollState) : 0;
-        if (rafId === 0) syncScrollState();
-      };
-
       window.addEventListener('scroll', onScroll, { passive: true });
-      window.addEventListener('resize', onScroll, { passive: true });
-      this.destroyRef.onDestroy(() => {
-        if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
-        window.removeEventListener('scroll', onScroll);
-        window.removeEventListener('resize', onScroll);
-        rootStyle.removeProperty('--tdn-scroll-progress');
-        rootStyle.removeProperty('--tdn-hero-progress');
-      });
-      syncScrollState();
+      this.destroyRef.onDestroy(() => window.removeEventListener('scroll', onScroll));
+      onScroll();
     }
     this.tiendaService
       .obtenerConfiguracionPublica()

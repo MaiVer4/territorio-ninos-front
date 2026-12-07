@@ -4,7 +4,6 @@ import { RouterModule } from '@angular/router';
 import { CONFIG_PARQUE_DEFAULT } from '../../../../core/models/configuracion.model';
 import { TIENDA_CONFIG_PUBLICA_DEFAULT, TiendaConfigPublica } from '../../../../core/models/tienda.model';
 import { FaqItemTienda } from '../../../../core/utils/tienda.util';
-import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on-scroll.directive';
 
 /**
  * Afiche promocional Miércoles 2x1, preguntas frecuentes reales, ubicación y pie de página del parque.
@@ -13,13 +12,12 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
   selector: 'app-tienda-faq-footer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterModule, RevealOnScrollDirective],
+  imports: [CommonModule, RouterModule],
   template: `
     @if (datosPublicos.promoMiercolesActiva) {
       <section id="promociones" class="scroll-mt-24 px-4 pt-14 sm:px-6 sm:pt-20 lg:px-8">
         <div
-          appRevealOnScroll
-          revealVariant="poster"
+          data-motion-poster
           class="tdn-card-ticket mx-auto grid max-w-[1360px] overflow-hidden rounded-[28px] bg-[#FFD23F] lg:grid-cols-[1.15fr_.85fr] items-center">
           <div class="flex flex-col justify-center px-6 py-10 sm:px-12 sm:py-14">
             <span class="inline-flex w-fit items-center rounded-lg border-2 border-[#102542] bg-[#9E1B5E] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white">
@@ -48,6 +46,7 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
 
           <div class="relative flex items-center justify-center bg-[#0C3A75] p-6 sm:p-10 border-t-2 lg:border-t-0 lg:border-l-2 border-[#102542]">
             <img
+              data-motion-poster-img
               src="/images/promo-miercoles-2x1.webp"
               alt="Promoción Miércoles 2x1 en atracciones y descuentos en Mall de Comidas"
               width="720"
@@ -63,7 +62,7 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
     <!-- Preguntas Frecuentes -->
     <section id="preguntas" class="scroll-mt-24 px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
       <div class="mx-auto grid max-w-[1160px] gap-8 sm:gap-12 lg:grid-cols-[.75fr_1.25fr]">
-        <div appRevealOnScroll revealVariant="clean">
+        <div data-motion-heading>
           <p class="text-xs font-extrabold uppercase tracking-wider text-[#B83118]">Antes de venir</p>
           <h2 class="mt-1 font-display text-[32px] sm:text-4xl font-bold leading-tight text-[#102542]">
             Preguntas frecuentes
@@ -76,9 +75,9 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
           </a>
         </div>
 
-        <div appRevealOnScroll revealVariant="clean" [revealDelay]="90" class="divide-y-2 divide-[#102542]/15 border-y-2 border-[#102542]/15">
+        <div class="divide-y-2 divide-[#102542]/15 border-y-2 border-[#102542]/15">
           @for (faq of faqs; track faq.pregunta; let idx = $index) {
-            <div>
+            <div data-motion-faq>
               <button
                 type="button"
                 (click)="toggleFaq.emit(idx)"
@@ -114,11 +113,10 @@ import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on
     <!-- Ubicación del Parque -->
     <section id="ubicacion" class="scroll-mt-24 px-4 pb-16 sm:px-6 lg:px-8">
       <div
-        appRevealOnScroll
-        revealVariant="clean"
+        data-motion-location
         class="tdn-card-ticket mx-auto flex max-w-[1160px] flex-col items-start justify-between gap-6 rounded-[26px] bg-[#E3F6EE] p-6 sm:p-8 md:flex-row md:items-center">
         <div class="flex items-start sm:items-center gap-4 sm:gap-5">
-          <span class="grid h-14 w-14 sm:h-16 sm:w-16 place-items-center rounded-2xl border-2 border-[#102542] bg-[#0F4C97] text-white shrink-0" aria-hidden="true">
+          <span data-motion-pin class="grid h-14 w-14 sm:h-16 sm:w-16 place-items-center rounded-2xl border-2 border-[#102542] bg-[#0F4C97] text-white shrink-0" aria-hidden="true">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ui-icon">
               <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" />
             </svg>

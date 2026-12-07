@@ -12,7 +12,6 @@ import {
   obtenerTarifaSeleccionadaAtraccion
 } from '../../../../core/utils/tienda.util';
 import { resolverImagenAtraccion } from '../../../../core/utils/imagenes-parque.util';
-import { RevealOnScrollDirective } from '../../../../shared/directives/reveal-on-scroll.directive';
 import { FlipIndicatorDirective } from '../../../../shared/directives/flip-indicator.directive';
 import { NumericPulseDirective } from '../../../../shared/directives/numeric-pulse.directive';
 
@@ -23,14 +22,14 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
   selector: 'app-tienda-catalogo-grid',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RevealOnScrollDirective, FlipIndicatorDirective, NumericPulseDirective],
+  imports: [CommonModule, FlipIndicatorDirective, NumericPulseDirective],
   template: `
     <section id="atracciones" class="scroll-mt-24 bg-[#FFF9EE] px-4 pt-6 pb-16 sm:px-6 sm:pt-10 sm:pb-24 lg:px-8">
       <div class="mx-auto max-w-[1360px]">
 
         <!-- Banderines de Feria Temáticos -->
-        <div class="tdn-bunting-drop mb-6 flex items-center gap-2 overflow-hidden" aria-hidden="true">
-          <svg viewBox="0 0 1200 28" fill="none" class="h-6 w-full min-w-[600px]" preserveAspectRatio="none">
+        <div class="mb-6 flex items-center gap-2 overflow-hidden" aria-hidden="true">
+          <svg data-motion-bunting viewBox="0 0 1200 28" fill="none" class="h-6 w-full min-w-[600px]" preserveAspectRatio="none">
             <path d="M0 2H1200" stroke="#102542" stroke-width="2" />
             <polygon points="20,2 65,2 42.5,24" fill="#C9381E" stroke="#102542" stroke-width="2" />
             <polygon points="85,2 130,2 107.5,24" fill="#FFD23F" stroke="#102542" stroke-width="2" />
@@ -54,8 +53,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
         </div>
 
         <div
-          appRevealOnScroll
-          revealVariant="clean"
+          data-motion-heading
           class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <p class="text-xs font-extrabold uppercase tracking-wider text-[#B83118]">Mapa de atracciones del parque</p>
@@ -79,7 +77,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
             [class]="filtroActivo === 'TODAS'
               ? 'bg-[#102542] text-white border-[#102542]'
               : 'bg-white text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
-            class="min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors tabular-nums">
+            class="tdn-touch-press min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors tabular-nums">
             Todas ({{ totalAtracciones }})
           </button>
           <button
@@ -89,7 +87,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
             [class]="filtroActivo === 'TIEMPO'
               ? 'bg-[#102542] text-white border-[#102542]'
               : 'bg-white text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
-            class="min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
+            class="tdn-touch-press min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
             Por tiempo
           </button>
           <button
@@ -99,7 +97,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
             [class]="filtroActivo === 'CAIDAS'
               ? 'bg-[#102542] text-white border-[#102542]'
               : 'bg-white text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
-            class="min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
+            class="tdn-touch-press min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
             Por intentos / retos
           </button>
           <button
@@ -109,7 +107,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
             [class]="filtroActivo === 'PEQUENOS'
               ? 'bg-[#102542] text-white border-[#102542]'
               : 'bg-white text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
-            class="min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
+            class="tdn-touch-press min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
             Pequeños (1 a 3 años)
           </button>
           <button
@@ -119,7 +117,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
             [class]="filtroActivo === 'GRANDES'
               ? 'bg-[#102542] text-white border-[#102542]'
               : 'bg-white text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
-            class="min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
+            class="tdn-touch-press min-h-[44px] px-4 py-2 rounded-xl border-2 text-xs font-extrabold shrink-0 snap-start transition-colors">
             Niños (4+ años)
           </button>
         </div>
@@ -128,9 +126,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
         <div class="mt-7 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           @for (atr of atraccionesFiltradas; track atr.id; let idx = $index) {
             <article
-              appRevealOnScroll
-              revealVariant="ticket"
-              [revealDelay]="(idx % 3) * 85"
+              data-motion-card
               [class.lg:col-span-2]="idx === 0 && atraccionesFiltradas.length >= 2"
               class="tdn-card-ticket tdn-card-interactive flex flex-col justify-between overflow-hidden rounded-[26px] bg-white">
 
@@ -156,8 +152,9 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
                 <!-- Fotografía real del parque con outline-black/10 -->
                 <div class="p-4 sm:p-5 pb-0 lg:pb-4">
                   @if (obtenerImagenAtraccion(atr); as imgUrl) {
-                    <div class="tdn-reveal-media relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#F5ECDA] outline outline-1 -outline-offset-1 outline-black/10">
+                    <div class="relative aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#F5ECDA] outline outline-1 -outline-offset-1 outline-black/10">
                       <img
+                        data-motion-photo
                         [src]="imgUrl"
                         [alt]="atr.nombre"
                         width="640"
@@ -206,7 +203,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
                             [class]="obtenerTarifaActual(atr)?.id === tarifa.id
                               ? 'bg-[#0F4C97] text-white border-[#102542]'
                               : 'bg-[#FFF9EE] text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
-                            class="min-h-[40px] px-3 py-1.5 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
+                            class="tdn-touch-press min-h-[40px] px-3 py-1.5 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
                             {{ tarifa.duracionMinutos }} min · \${{ tarifa.precio | number }}
                           </button>
                         }
@@ -223,7 +220,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
                             [class]="obtenerTarifaActual(atr)?.id === tarifa.id
                               ? 'bg-[#0F4C97] text-white border-[#102542]'
                               : 'bg-[#FFF9EE] text-[#102542] border-[#102542]/25 hover:border-[#102542]'"
-                            class="min-h-[40px] px-3 py-1.5 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
+                            class="tdn-touch-press min-h-[40px] px-3 py-1.5 rounded-xl border-2 text-xs font-extrabold tabular-nums transition-colors">
                             {{ tarifa.intentos }} caídas · \${{ tarifa.precio | number }}
                           </button>
                         }
@@ -241,7 +238,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
                       type="button"
                       (click)="cambiarCantidad.emit({ atraccionId: atr.id, delta: -1 })"
                       [disabled]="obtenerCantidad(atr.id) <= 1"
-                      class="h-11 w-11 grid place-items-center rounded-xl border-2 border-[#102542] bg-white font-black text-base text-[#102542] hover:bg-[#FFD23F] disabled:opacity-40"
+                      class="tdn-touch-press h-11 w-11 grid place-items-center rounded-xl border-2 border-[#102542] bg-white font-black text-base text-[#102542] hover:bg-[#FFD23F] disabled:opacity-40"
                       aria-label="Restar una boleta">
                       -
                     </button>
@@ -254,7 +251,7 @@ import { NumericPulseDirective } from '../../../../shared/directives/numeric-pul
                       type="button"
                       (click)="cambiarCantidad.emit({ atraccionId: atr.id, delta: 1 })"
                       [disabled]="obtenerCantidad(atr.id) >= 10"
-                      class="h-11 w-11 grid place-items-center rounded-xl border-2 border-[#102542] bg-[#0F4C97] font-black text-base text-white hover:bg-[#0C3A75] disabled:opacity-40"
+                      class="tdn-touch-press h-11 w-11 grid place-items-center rounded-xl border-2 border-[#102542] bg-[#0F4C97] font-black text-base text-white hover:bg-[#0C3A75] disabled:opacity-40"
                       aria-label="Sumar una boleta">
                       +
                     </button>
